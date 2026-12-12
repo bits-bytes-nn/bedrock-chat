@@ -268,9 +268,11 @@ const InputChatContent = forwardRef<HTMLElement, Props>(
       return (
         content.trim() === '' ||
         props.disabledSend ||
-        convertingFiles.length > 0
+        convertingFiles.length > 0 ||
+        // The models arrive with the configuration.
+        !model
       );
-    }, [content, props.disabledSend, convertingFiles.length]);
+    }, [content, props.disabledSend, convertingFiles.length, model]);
 
     const inputRef = useRef<HTMLDivElement>(null);
 

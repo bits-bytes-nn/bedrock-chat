@@ -23,148 +23,120 @@ const translation = {
     },
     model: {
       'claude-v4.8-opus': {
-        label: 'Claude 4.8 (Opus)',
         description:
           'Opus model for complex reasoning, coding, and long-running agentic tasks.',
       },
       'claude-v5-opus': {
-        label: 'Claude 5 (Opus)',
         description:
           'Fifth-generation Opus model for the most demanding reasoning and agentic work.',
       },
       'claude-v5.5-opus': {
-        label: 'Claude 5.5 (Opus)',
         description:
           'Most capable Claude model for complex reasoning, coding, and long-running agents.',
       },
       'claude-v5-sonnet': {
-        label: 'Claude 5 (Sonnet)',
         description:
           'Fifth-generation Sonnet model balancing intelligence, speed, and cost.',
       },
       'claude-v5.5-sonnet': {
-        label: 'Claude 5.5 (Sonnet)',
         description:
           'Latest Sonnet model with strong coding and agentic performance at scale.',
       },
       'claude-v5.5-haiku': {
-        label: 'Claude 5.5 (Haiku)',
         description:
           'Fastest and most cost-efficient Claude model for high-volume tasks.',
       },
       'gpt-5.5': {
-        label: 'GPT-5.5',
         description: 'OpenAI reasoning model for general tasks.',
       },
       'gpt-5.6-luna': {
-        label: 'GPT-5.6 Luna',
         description: 'OpenAI GPT-5.6 model optimized for speed and cost.',
       },
       'gpt-5.6-sol': {
-        label: 'GPT-5.6 Sol',
         description: 'OpenAI GPT-5.6 model for complex reasoning.',
       },
       'gpt-5.6-terra': {
-        label: 'GPT-5.6 Terra',
         description: 'OpenAI GPT-5.6 model balancing capability and cost.',
       },
       'gpt-6-astra': {
-        label: 'GPT-6 Astra',
         description:
           'OpenAI GPT-6 flagship model for the most demanding tasks.',
       },
       'gpt-6-luna': {
-        label: 'GPT-6 Luna',
         description: 'OpenAI GPT-6 model optimized for speed and cost.',
       },
       'gpt-6-sol': {
-        label: 'GPT-6 Sol',
         description: 'OpenAI GPT-6 model for complex reasoning.',
       },
       'gpt-6.1-sol': {
-        label: 'GPT-6.1 Sol',
         description: 'OpenAI GPT-6.1 model for complex reasoning.',
       },
       'gpt-6.1-terra': {
-        label: 'GPT-6.1 Terra',
         description: 'OpenAI GPT-6.1 model balancing capability and cost.',
       },
       'gpt-6.2-astra': {
-        label: 'GPT-6.2 Astra',
         description:
           'Latest OpenAI frontier model for complex, multistep work.',
       },
       'gpt-6.2-sol': {
-        label: 'GPT-6.2 Sol',
         description: 'Latest fast, versatile OpenAI model for everyday work.',
       },
+      'grok-4.7': {
+        description: 'xAI reasoning model with tool use and image input.',
+      },
       'amazon-nova-2-lite': {
-        label: 'Amazon Nova 2 Lite',
         description:
           'Low-cost multimodal Amazon Nova model for fast everyday tasks.',
       },
       'claude-v4.5-opus': {
-        label: 'Claude 4.5 (Opus)',
         description:
           'High-capability Opus model combining strong reasoning with practical performance at a more accessible price point than previous Opus models.',
       },
       'claude-v4.6-opus': {
-        label: 'Claude 4.6 (Opus)',
         description:
           'Flagship model that plans more carefully, sustains agentic tasks longer, and operates reliably in massive codebases with 1M token context window.',
       },
       'claude-v4.7-opus': {
-        label: 'Claude 4.7 (Opus)',
         description:
           'High-capability Opus model built for coding, enterprise workflows, and long-running agentic tasks.',
       },
       'claude-v4.5-sonnet': {
-        label: 'Claude 4.5 (Sonnet)',
         description:
           'Previous-generation Sonnet model with strong coding performance and extended task processing capabilities.',
       },
       'claude-v4.6-sonnet': {
-        label: 'Claude 4.6 (Sonnet)',
         description:
           'Full upgrade of the mid-tier model with improved coding, computer use, long-context reasoning, and agent planning with 1M token context window.',
       },
       'claude-v4.5-haiku': {
-        label: 'Claude 4.5 (Haiku)',
         description:
           'The fastest and most intelligent Haiku model with near-frontier performance and extended thinking capabilities',
       },
       'mistral-large': {
-        label: 'Mistral Large',
         description:
           'Ideal for complex tasks that require substantial reasoning capabilities, or ones that are highly specialized, such as Synthetic Text Generation or Code Generation.',
       },
       'mistral-large-2': {
-        label: 'Mistral Large2',
         description:
           'Advanced LLM supporting dozens of languages and 80+ coding languages, with best-in-class agentive capabilities including native function calling, JSON output, and reasoning.',
       },
       'amazon-nova-pro': {
-        label: 'Amazon Nova Pro',
         description:
           'A highly capable multimodal model with the best combination of accuracy, speed, and cost for a wide range of tasks.',
       },
       'amazon-nova-lite': {
-        label: 'Amazon Nova Lite',
         description:
           'A very low-cost multimodal model that is lightning fast for processing image, video, and text inputs.',
       },
       'amazon-nova-micro': {
-        label: 'Amazon Nova Micro',
         description:
           'A text-only model that delivers the lowest latency responses in the Amazon Nova family of models at a very low cost.',
       },
       'gpt-oss-20b': {
-        label: 'GPT-OSS 20B',
         description:
           'Open-weight 20B parameter model with 128K context window and reasoning capabilities.',
       },
       'gpt-oss-120b': {
-        label: 'GPT-OSS 120B',
         description:
           'Open-weight 120B parameter model with 128K context window and advanced reasoning capabilities.',
       },

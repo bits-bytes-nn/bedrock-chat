@@ -15,8 +15,8 @@ from app.repositories.models.conversation import (
     ContentModel,
     MessageModel,
     SimpleMessageModel,
-    type_model_name,
 )
+from app.model_registry import type_model_name
 from app.repositories.models.custom_bot_guardrails import BedrockGuardrailsModel
 from app.vector_search import SearchResult
 

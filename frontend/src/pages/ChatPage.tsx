@@ -20,16 +20,16 @@ import {
 import Button from '../components/Button';
 import { useTranslation } from 'react-i18next';
 import SwitchBedrockModel from '../components/SwitchBedrockModel';
+import { useModelContext, useModelLabel } from '../hooks/useModel';
 import useSnackbar from '../hooks/useSnackbar';
 import useBotApi from '../hooks/useBotApi';
 import useConversation from '../hooks/useConversation';
-import { ActiveModels, BotSummary } from '../@types/bot';
+import { BotSummary } from '../@types/bot';
 import IconPinnedBot from '../components/IconPinnedBot.tsx';
 
 import { copyBotUrl, isPinnedBot, canBePinned } from '../utils/BotUtils';
 import { getApiErrorMessage } from '../utils/ErrorUtils';
 import { isTemporaryMessageId } from '../utils/MessageUtils';
-import { toCamelCase } from '../utils/StringUtils';
 import { produce } from 'immer';
 import { useSWRConfig } from 'swr';
 import StatusSyncBot from '../components/StatusSyncBot';
@@ -43,11 +43,9 @@ import { BottomHelper } from '../features/helper/components/BottomHelper';
 import { isWindows } from 'react-device-detect';
 import {
   DisplayMessageContent,
-  Model,
   PutFeedbackRequest,
   RelatedDocument,
 } from '../@types/conversation';
-import { AVAILABLE_MODEL_KEYS } from '../constants/index';
 import usePostMessageStreaming from '../hooks/usePostMessageStreaming.ts';
 import useLoginUser from '../hooks/useLoginUser';
 import useBotPinning from '../hooks/useBotPinning';
@@ -153,13 +151,6 @@ const ChatMessageWithRelatedDocuments: React.FC<ChatMessageWithRelatedDocumentsP
     />
   );
 });
-
-// Default model activation settings when no bot is selected
-const defaultActiveModels: ActiveModels = (() => {
-  return Object.fromEntries(
-    AVAILABLE_MODEL_KEYS.map((key: Model) => [toCamelCase(key), true])
-  ) as ActiveModels;
-})();
 
 const NO_TOOLS: AgentToolsProps[] = [];
 const NO_RELATED_DOCUMENTS: RelatedDocument[] = [];
@@ -497,14 +488,8 @@ const ChatPage: React.FC = () => {
     return () => document.removeEventListener('keydown', handleKeyDown);
   });
 
-  const activeModels = useMemo(() => {
-    if (!bot) {
-      return defaultActiveModels;
-    }
-    const isActiveModelsEmpty =
-      Object.keys(bot?.activeModels ?? {}).length === 0;
-    return isActiveModelsEmpty ? defaultActiveModels : bot.activeModels;
-  }, [bot]);
+  useModelContext(botId, bot?.activeModels);
+  const postedModelLabel = useModelLabel(getPostedModel());
 
   const togglePinBot = useCallback(
     (bot: BotSummary) => {
@@ -618,11 +603,7 @@ const ChatPage: React.FC = () => {
           </div>
           {getPostedModel() && (
             <div className="absolute right-2 top-10 text-xs text-dark-gray dark:text-light-gray">
-              {t('app.currentModel', {
-                model: t(`model.${getPostedModel()}.label`, {
-                  defaultValue: getPostedModel(),
-                }),
-              })}
+              {t('app.currentModel', { model: postedModelLabel })}
             </div>
           )}
         </div>
@@ -635,11 +616,7 @@ const ChatPage: React.FC = () => {
               {messages?.length === 0 ? (
                 <div className="relative mb-[45vh]  flex w-full flex-col items-center justify-center">
                   {!loadingConversation && (
-                    <SwitchBedrockModel
-                      className="mb-6 mt-3 w-min"
-                      activeModels={activeModels}
-                      botId={botId}
-                    />
+                    <SwitchBedrockModel className="mb-6 mt-3 w-min" />
                   )}
                   <div className="px-4 text-center md:px-20">
                     <div className="text-lg font-bold">

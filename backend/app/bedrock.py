@@ -18,10 +18,9 @@ import boto3
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 from app.config import DEFAULT_GENERATION_CONFIG
-from app.model_registry import get_model_spec
 from app.repositories.models.custom_bot import GenerationParamsModel
 from app.repositories.models.custom_bot_guardrails import BedrockGuardrailsModel
-from app.routes.schemas.conversation import type_model_name
+from app.model_registry import get_model_spec, type_model_name
 from app.utils import get_bedrock_runtime_client
 
 if TYPE_CHECKING:

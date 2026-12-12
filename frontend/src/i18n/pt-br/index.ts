@@ -19,42 +19,34 @@ const translation = {
     },
     model: {
       'claude-v4.5-opus': {
-        label: 'Claude 4.5 (Opus)',
         description:
           'Modelo Opus de alta capacidade que combina raciocínio robusto com desempenho prático.',
       },
       'claude-v4.6-opus': {
-        label: 'Claude 4.6 (Opus)',
         description:
           'Modelo principal que planeja com mais cuidado, sustenta tarefas de agente por mais tempo e opera de forma confiável em grandes bases de código com janela de contexto de 1M de tokens.',
       },
       'claude-v4.7-opus': {
-        label: 'Claude 4.7 (Opus)',
         description:
           'Modelo Opus de alta capacidade criado para codificação, fluxos de trabalho empresariais e tarefas de agente de longa duração.',
       },
       'mistral-large': {
-        label: 'Mistral Large',
         description:
           'Ideal para tarefas complexas que exigem capacidades substanciais de raciocínio ou que são altamente especializadas, como Geração de Texto Sintético ou Geração de Código.',
       },
       'mistral-large-2': {
-        label: 'Mistral Large2',
         description:
           'LLM avançado que suporta dezenas de idiomas e mais de 80 linguagens de codificação, com capacidades agentivas de classe superior, incluindo chamada de função nativa, saída JSON e raciocínio.',
       },
       'amazon-nova-pro': {
-        label: 'Amazon Nova Pro',
         description:
           'Um modelo multimodal altamente capaz com a melhor combinação de precisão, velocidade e custo para uma ampla variedade de tarefas.',
       },
       'amazon-nova-lite': {
-        label: 'Amazon Nova Lite',
         description:
           'Um modelo multimodal de custo muito baixo que é extremamente rápido para processar entradas de imagem, vídeo e texto.',
       },
       'amazon-nova-micro': {
-        label: 'Amazon Nova Micro',
         description:
           'Um modelo somente de texto que oferece as respostas com menor latência na família de modelos Amazon Nova a um custo muito baixo.',
       },

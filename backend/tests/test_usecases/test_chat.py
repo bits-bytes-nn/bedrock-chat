@@ -40,8 +40,8 @@ from app.routes.schemas.conversation import (
     ImageContent,
     MessageInput,
     TextContent,
-    type_model_name,
 )
+from app.model_registry import type_model_name
 from app.stream import OnStopInput, OnThinking
 from app.usecases.chat import (
     chat,

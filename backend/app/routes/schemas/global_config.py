@@ -1,0 +1,21 @@
+from typing import Literal
+
+from app.routes.schemas.base import BaseSchema
+
+
+class ModelOutput(BaseSchema):
+    """A model that users can choose, with what the chat page offers for it."""
+
+    model_id: str
+    label: str
+    provider: str
+    supports_images: bool
+    supports_documents: bool
+    # "toggle": the user turns reasoning on or off; "always": it is always on.
+    reasoning: Literal["none", "toggle", "always"]
+
+
+class GlobalConfigOutput(BaseSchema):
+    models: list[ModelOutput]
+    default_model: str
+    logo_path: str

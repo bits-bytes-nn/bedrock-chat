@@ -26,7 +26,7 @@ from app.routes.schemas.api_publication import (
     PublishedApiQuota,
     PublishedApiThrottle,
 )
-from app.routes.schemas.conversation import active_model_field_name, type_model_name
+from app.model_registry import MODEL_NAMES, active_model_field_name, type_model_name
 from app.usecases import bot as bot_usecase
 from app.usecases import chat as chat_usecase
 from app.usecases import publication
@@ -193,7 +193,7 @@ class TestValidateModelIsAvailable(unittest.TestCase):
 
     def test_every_model_has_an_active_models_field(self):
         fields = ActiveModelsModel.model_fields
-        for model in get_args(type_model_name):
+        for model in MODEL_NAMES:
             self.assertIn(active_model_field_name(model), fields)
 
     def test_accepts_active_model(self):

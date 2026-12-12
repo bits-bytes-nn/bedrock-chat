@@ -4,13 +4,10 @@ import {
   AgentInput,
 } from '../features/agent/types';
 import { BedrockKnowledgeBase } from '../features/knowledgeBase/types';
-import { Model } from './conversation';
-export type BotKind = 'private' | 'mixed';
 export type SharedScope = 'private' | 'partial' | 'all';
 
-type ActiveModels = {
-  [K in Model]: boolean;
-};
+/** Whether the bot offers each model, by the camelCase model ID. */
+type ActiveModels = Record<string, boolean>;
 
 export type BotMeta = {
   id: string;

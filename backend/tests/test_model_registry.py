@@ -7,9 +7,9 @@ from typing import get_args
 sys.path.insert(0, ".")
 
 from app.bedrock import calculate_price, generation_params_to_converse_configuration
-from app.model_registry import MODELS, RETIRED_MODELS
+from app.model_registry import MODEL_NAMES, MODELS, RETIRED_MODELS, type_model_name
 from app.repositories.models.custom_bot import GenerationParamsModel
-from app.routes.schemas.conversation import type_model_name
+from pydantic import TypeAdapter, ValidationError
 
 FRONTEND = Path(__file__).resolve().parents[2] / "frontend" / "src"
 
@@ -28,43 +28,52 @@ def generation_params(**overrides) -> GenerationParamsModel:
 
 
 class TestRegistryConsistency(unittest.TestCase):
-    def test_model_names_match_registry(self):
-        self.assertEqual(set(get_args(type_model_name)), set(MODELS) | RETIRED_MODELS)
+    def test_model_names_accept_known_and_retired_models_only(self):
+        adapter = TypeAdapter(type_model_name)
+
+        self.assertEqual(
+            adapter.validate_python("claude-v5.5-opus"), "claude-v5.5-opus"
+        )
+        self.assertEqual(adapter.validate_python("claude-v3-opus"), "claude-v3-opus")
+        with self.assertRaises(ValidationError):
+            adapter.validate_python("claude-v9-opus")
+        self.assertEqual(adapter.json_schema()["enum"], list(MODEL_NAMES))
         self.assertFalse(set(MODELS) & RETIRED_MODELS)
 
-    def test_frontend_offers_exactly_the_available_models(self):
-        constants = (FRONTEND / "constants" / "index.ts").read_text()
-        keys_block = re.search(
-            r"AVAILABLE_MODEL_KEYS = \[(.*?)\] as const", constants, re.S
-        )
-        assert keys_block is not None
-        frontend_keys = set(re.findall(r"'([^']+)'", keys_block.group(1)))
+    def test_frontend_names_no_model(self):
+        # The page reads the models from /config/global; a model in its code
+        # would be a second list to keep in sync.
+        sources = [
+            path
+            for path in FRONTEND.rglob("*.ts*")
+            # Tests and stories may use model names as sample data.
+            if not {"__tests__", "i18n"} & set(path.parts)
+            and ".stories." not in path.name
+        ]
+        named = {
+            str(path.relative_to(FRONTEND)): model
+            for path in sources
+            for model in MODELS
+            if f"'{model}'" in path.read_text()
+        }
+        self.assertEqual(named, {})
 
-        use_model = (FRONTEND / "hooks" / "useModel.ts").read_text()
-        ui_models = set(re.findall(r"modelId: '([^']+)'", use_model))
-
-        self.assertEqual(frontend_keys, set(MODELS))
-        self.assertEqual(ui_models, set(MODELS))
-
-    def test_frontend_capabilities_match_registry(self):
-        # The UI forces the reasoning toggle and refuses PDF and Office files from
-        # these flags, so they must follow the request rules of the backend.
-        use_model = (FRONTEND / "hooks" / "useModel.ts").read_text()
-        models_block = use_model[use_model.index("const MODELS") :]
-        models_block = models_block[: models_block.index("\n];")]
-        entries = dict(
-            re.findall(r"modelId: '([^']+)',(.*?)(?=modelId:|\Z)", models_block, re.S)
-        )
-        self.assertEqual(set(entries), set(MODELS))
-        for model, spec in MODELS.items():
-            with self.subTest(model=model):
-                self.assertEqual(
-                    "ALWAYS_REASONING" in entries[model], spec.reasoning == "always"
-                )
-                self.assertEqual(
-                    "supportDocument: false" in entries[model],
-                    not spec.supports_documents,
-                )
+    def test_model_descriptions_are_for_known_models(self):
+        # Descriptions are optional, so a stale one would never be noticed.
+        for locale in (FRONTEND / "i18n").iterdir():
+            index = locale / "index.ts"
+            if not index.exists():
+                continue
+            block = re.search(
+                r"\n    model: \{\n(.*?)\n    \},\n", index.read_text(), re.S
+            )
+            described = (
+                set(re.findall(r"^      '([^']+)': \{", block.group(1), re.M))
+                if block
+                else set()
+            )
+            with self.subTest(locale=locale.name):
+                self.assertEqual(described - set(MODEL_NAMES), set())
 
     def test_frontend_offers_every_search_engine(self):
         from app.routes.schemas.bot import type_search_engine
@@ -76,11 +85,6 @@ class TestRegistryConsistency(unittest.TestCase):
         assert block is not None
         offered = re.findall(r"'([^']+)'", block.group(1))
         self.assertEqual(sorted(offered), sorted(get_args(type_search_engine)))
-
-    def test_frontend_has_english_labels(self):
-        english = (FRONTEND / "i18n" / "en" / "index.ts").read_text()
-        missing = [model for model in MODELS if f"'{model}': {{" not in english]
-        self.assertEqual(missing, [])
 
 
 class TestGenerationParamsToConverseConfiguration(unittest.TestCase):

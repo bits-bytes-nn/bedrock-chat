@@ -296,14 +296,7 @@ npm ci
   - `enableLambdaSnapStart`: Defaults to true. Set to false if deploying to a [region that doesn't support Lambda SnapStart for Python functions](https://docs.aws.amazon.com/lambda/latest/dg/snapstart.html#snapstart-supported-regions).
   - `globalAvailableModels`: Defaults to all. If set (list of model IDs), allows to globally control which models appear in dropdown menus across chats for all users and during bot creation in the Bedrock Chat application.
   - `logoPath`: Relative path under `frontend/public` that points to the image displayed at the top of the application drawer.
-    The following model IDs are supported (please make sure that they are also enabled in the Bedrock console under Model access in your deployment region):
-
-- **Claude Models:** `claude-v4.5-opus`, `claude-v4.6-opus`, `claude-v4.7-opus`, `claude-v4.8-opus`, `claude-v5-opus`, `claude-v5.5-opus`, `claude-v4.5-sonnet`, `claude-v4.6-sonnet`, `claude-v5-sonnet`, `claude-v5.5-sonnet`, `claude-v4.5-haiku`, `claude-v5.5-haiku`
-- **OpenAI Models:** `gpt-5.5`, `gpt-5.6-luna`, `gpt-5.6-sol`, `gpt-5.6-terra`, `gpt-6-astra`, `gpt-6-luna`, `gpt-6-sol`, `gpt-6.1-sol`, `gpt-6.1-terra`, `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-oss-20b`, `gpt-oss-120b`
-- **Amazon Nova Models:** `amazon-nova-pro`, `amazon-nova-lite`, `amazon-nova-micro`, `amazon-nova-2-lite`
-- **Mistral Models:** `mistral-large`, `mistral-large-2`
-
-Model availability differs by region. The parameters sent to each model are defined in [model_registry.py](./backend/app/model_registry.py). Models that Amazon Bedrock no longer offers (Claude 3.x, Claude Opus 4, Opus 4.1 and Sonnet 4, DeepSeek-R1, Llama 3.2 and 3.3, Mistral 7B and Mixtral 8x7B) are kept only so that existing conversations remain readable, and cannot be selected.
+    The model IDs are the keys of `MODELS` in [model_registry.py](./backend/app/model_registry.py), which also defines their labels, capabilities, prices and the parameters sent to each model. Make sure that the models are enabled in the Bedrock console under Model access in your deployment region; models that Bedrock does not offer in the region are left out of the menus. Models that Amazon Bedrock no longer offers (`RETIRED_MODELS`) are kept only so that existing conversations remain readable, and cannot be selected.
 
 - Before deploying the CDK, you will need to work with Bootstrap once for the region you are deploying to.
 

@@ -17,37 +17,30 @@ const translation = {
     },
     model: {
       'claude-v4.5-opus': {
-        label: 'Claude 4.5 (Opus)',
         description:
           'Wysoko wydajny model Opus łączący silne zdolności rozumowania z praktyczną wydajnością.',
       },
       'claude-v4.6-opus': {
-        label: 'Claude 4.6 (Opus)',
         description:
           'Flagowy model, który planuje staranniej, dłużej utrzymuje zadania agentowe i niezawodnie działa w dużych bazach kodu z oknem kontekstu 1M tokenów.',
       },
       'claude-v4.7-opus': {
-        label: 'Claude 4.7 (Opus)',
         description:
           'Wysoko wydajny model Opus stworzony do kodowania, przepływów pracy w przedsiębiorstwach i długotrwałych zadań agentowych.',
       },
       'mistral-large': {
-        label: 'Mistral Large',
         description:
           'Idealny do złożonych zadań wymagających znacznych zdolności rozumowania lub wysoce specjalistycznych, takich jak generowanie tekstu syntetycznego lub generowanie kodu.',
       },
       'amazon-nova-pro': {
-        label: 'Amazon Nova Pro',
         description:
           'Zaawansowany model multimodalny z najlepszą kombinacją dokładności, szybkości oraz kosztu dla szerokiego zakresu zadań.',
       },
       'amazon-nova-lite': {
-        label: 'Amazon Nova Lite',
         description:
           'Tani model multimodalny, który jest błyskawicznie szybki w przetwarzaniu obrazów, wideo i tekstu.',
       },
       'amazon-nova-micro': {
-        label: 'Amazon Nova Micro',
         description:
           'Model tylko tekstowy, który zapewnia najniższe opóźnienia odpowiedzi w rodzinie modeli Amazon Nova przy bardzo niskim koszcie.',
       },

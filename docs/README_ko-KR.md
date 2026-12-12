@@ -230,13 +230,7 @@ npm ci
   - `enableLambdaSnapStart`: 기본값은 true입니다. [Python 함수에 대해 Lambda SnapStart를 지원하지 않는 리전](https://docs.aws.amazon.com/lambda/latest/dg/snapstart.html#snapstart-supported-regions)에 배포하는 경우 false로 설정하세요.
   - `globalAvailableModels`: 기본값은 모두입니다. 설정된 경우(모델 ID 목록), Bedrock Chat 애플리케이션의 모든 사용자의 채팅과 봇 생성 시 드롭다운 메뉴에 나타나는 모델을 전역적으로 제어할 수 있습니다.
   - `logoPath`: 애플리케이션 드로어 상단에 표시되는 이미지를 가리키는 `frontend/public` 아래의 상대 경로.
-다음 모델 ID가 지원됩니다(배포 리전의 Bedrock 콘솔의 Model access에서 활성화되어 있는지 확인하세요):
-- **Claude 모델:** `claude-v4.5-opus`, `claude-v4.6-opus`, `claude-v4.7-opus`, `claude-v4.8-opus`, `claude-v5-opus`, `claude-v5.5-opus`, `claude-v4.5-sonnet`, `claude-v4.6-sonnet`, `claude-v5-sonnet`, `claude-v5.5-sonnet`, `claude-v4.5-haiku`, `claude-v5.5-haiku`
-- **OpenAI 모델:** `gpt-5.5`, `gpt-5.6-luna`, `gpt-5.6-sol`, `gpt-5.6-terra`, `gpt-6-astra`, `gpt-6-luna`, `gpt-6-sol`, `gpt-6.1-sol`, `gpt-6.1-terra`, `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-oss-20b`, `gpt-oss-120b`
-- **Amazon Nova 모델:** `amazon-nova-pro`, `amazon-nova-lite`, `amazon-nova-micro`, `amazon-nova-2-lite`
-- **Mistral 모델:** `mistral-large`, `mistral-large-2`
-
-리전마다 사용할 수 있는 모델이 다릅니다. Amazon Bedrock이 더 이상 제공하지 않는 모델(Claude 3.x, Claude Opus 4·Opus 4.1·Sonnet 4, DeepSeek-R1, Llama 3.2·3.3, Mistral 7B, Mixtral 8x7B)은 기존 대화를 읽기 위해서만 남아 있으며 선택할 수 없습니다. 모델별 파라미터는 [model_registry.py](../backend/app/model_registry.py)에 정의되어 있습니다.
+모델 ID는 [model_registry.py](../backend/app/model_registry.py)의 `MODELS` 키입니다. 이 파일이 모델별 표시 이름, 기능, 가격과 요청 파라미터를 함께 정의합니다. 배포 리전의 Bedrock 콘솔 Model access에서 모델이 활성화되어 있는지 확인하세요. 리전에서 Bedrock이 제공하지 않는 모델은 메뉴에서 빠집니다. Amazon Bedrock이 더 이상 제공하지 않는 모델(`RETIRED_MODELS`)은 기존 대화를 읽기 위해서만 남아 있으며 선택할 수 없습니다.
 
 - CDK를 배포하기 전에 배포하려는 리전에 대해 한 번 Bootstrap 작업을 수행해야 합니다.
 

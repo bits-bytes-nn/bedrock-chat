@@ -237,8 +237,19 @@ class TestGetSelectableModels(unittest.TestCase):
             self.assertEqual(get_selectable_models(), ["claude-v5.5-sonnet"])
 
     @patch.object(global_config, "GLOBAL_AVAILABLE_MODELS", '["gpt-oss-120b"]')
-    def test_never_empty_because_the_frontend_shows_all_models_for_empty(self):
+    def test_never_empty_so_that_the_page_offers_a_model(self):
         with patch.object(
             global_config, "filter_available_models", self.without_gpt_oss
         ):
             self.assertEqual(get_selectable_models(), ["gpt-oss-120b"])
+
+    @patch.object(
+        global_config,
+        "GLOBAL_AVAILABLE_MODELS",
+        '["gpt-6.2-sol", "claude-v3-opus", "claude-v5.5-opus"]',
+    )
+    def test_configured_models_follow_the_registry_order_without_unknown_ones(self):
+        with patch.object(global_config, "filter_available_models", lambda m: m):
+            self.assertEqual(
+                get_selectable_models(), ["claude-v5.5-opus", "gpt-6.2-sol"]
+            )

@@ -17,37 +17,30 @@ const translation = {
     },
     model: {
       'claude-v4.5-opus': {
-        label: 'Claude 4.5 (Opus)',
         description:
           'Model Opus berkemampuan tinggi yang menggabungkan penalaran kuat dengan kinerja praktis.',
       },
       'claude-v4.6-opus': {
-        label: 'Claude 4.6 (Opus)',
         description:
           'Model unggulan yang merencanakan lebih hati-hati, mempertahankan tugas agen lebih lama, dan beroperasi dengan andal di codebase besar dengan jendela konteks 1M token.',
       },
       'claude-v4.7-opus': {
-        label: 'Claude 4.7 (Opus)',
         description:
           'Model Opus berkemampuan tinggi yang dibuat untuk coding, alur kerja perusahaan, dan tugas agen jangka panjang.',
       },
       'mistral-large': {
-        label: 'Mistral Large',
         description:
           'Ideal untuk tugas-tugas rumit yang memerlukan kemampuan penalaran substansial, atau tugas-tugas yang sangat terspesialisasi, seperti Pembuatan Teks Sintetis atau Pembuatan Kode',
       },
       'amazon-nova-pro': {
-        label: 'Amazon Nova Pro',
         description:
           'Model multimodal berkemampuan tinggi dengan kombinasi terbaik antara akurasi, kecepatan, dan biaya untuk berbagai macam tugas.',
       },
       'amazon-nova-lite': {
-        label: 'Amazon Nova Lite',
         description:
           'Model multimodal dengan biaya sangat rendah yang sangat cepat dalam memproses input gambar, video, dan teks.',
       },
       'amazon-nova-micro': {
-        label: 'Amazon Nova Micro',
         description:
           'Model teks saja yang memberikan respons dengan latensi terendah dalam keluarga model Amazon Nova dengan biaya sangat rendah.',
       },

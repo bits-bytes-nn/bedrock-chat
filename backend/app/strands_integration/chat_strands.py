@@ -15,7 +15,7 @@ from app.repositories.models.custom_bot import (
     BotModel,
     GenerationParamsModel,
 )
-from app.routes.schemas.conversation import ChatInput, type_model_name
+from app.routes.schemas.conversation import ChatInput
 from app.strands_integration.agent import create_strands_agent
 from app.strands_integration.converters import (
     simple_message_models_to_strands_messages,
@@ -23,7 +23,7 @@ from app.strands_integration.converters import (
     strands_message_to_message_model,
 )
 from app.metrics import emit_chat_cost
-from app.model_registry import get_model_spec
+from app.model_registry import get_model_spec, type_model_name
 from app.strands_integration.reasoning_tags import (
     ReasoningTagSplitter,
     split_reasoning_tags,
@@ -117,7 +117,9 @@ def converse_with_strands(
     reasoning_tag = get_model_spec(chat_input.message.model).reasoning_tag
 
     def stored(message: Message) -> Message:
-        return split_reasoning_tags(message, reasoning_tag) if reasoning_tag else message
+        return (
+            split_reasoning_tags(message, reasoning_tag) if reasoning_tag else message
+        )
 
     def on_message(message: Message):
         if any(

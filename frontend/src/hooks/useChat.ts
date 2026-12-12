@@ -476,6 +476,10 @@ const useChat = () => {
       : tmpMessages[tmpMessages.length - 1].id;
 
     const modelToPost = isNewChat ? modelId : getPostedModel();
+    if (!modelToPost) {
+      // The models arrive with the configuration; sending waits for them.
+      return;
+    }
     const imageContents: MessageContent['content'] = (
       base64EncodedImages ?? []
     ).map((encodedImage) => {

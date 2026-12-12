@@ -12,7 +12,7 @@ from app.bedrock import (
     is_tooluse_supported,
 )
 from app.metrics import emit_chat_cost, emit_metric
-from app.model_registry import get_model_spec
+from app.model_registry import active_model_field_name, get_model_spec
 from mypy_boto3_bedrock_runtime.type_defs import MessageTypeDef
 from app.prompt import (
     CONTINUE_PROMPT,
@@ -54,7 +54,6 @@ from app.routes.schemas.conversation import (
     FeedbackOutput,
     MessageOutput,
     SearchHighlight,
-    active_model_field_name,
 )
 from app.stream import OnStopInput, OnThinking
 from app.usecases.bot import fetch_bot, modify_bot_last_used_time, modify_bot_stats

@@ -26,145 +26,117 @@ const translation: typeof en = {
     },
     model: {
       'claude-v4.8-opus': {
-        label: 'Claude 4.8 (Opus)',
         description:
           '複雑な推論、コーディング、長時間のエージェントタスク向けのOpusモデル。',
       },
       'claude-v5-opus': {
-        label: 'Claude 5 (Opus)',
         description:
           '最も高度な推論とエージェント作業向けの第5世代Opusモデル。',
       },
       'claude-v5.5-opus': {
-        label: 'Claude 5.5 (Opus)',
         description:
           '複雑な推論、コーディング、長時間のエージェント向けの最も高性能なClaudeモデル。',
       },
       'claude-v5-sonnet': {
-        label: 'Claude 5 (Sonnet)',
         description:
           '性能、速度、コストのバランスに優れた第5世代Sonnetモデル。',
       },
       'claude-v5.5-sonnet': {
-        label: 'Claude 5.5 (Sonnet)',
         description:
           'コーディングとエージェント性能に優れた最新のSonnetモデル。',
       },
       'claude-v5.5-haiku': {
-        label: 'Claude 5.5 (Haiku)',
         description: '大量処理向けの最も高速でコスト効率の高いClaudeモデル。',
       },
       'gpt-5.5': {
-        label: 'GPT-5.5',
         description: '汎用タスク向けのOpenAI推論モデル。',
       },
       'gpt-5.6-luna': {
-        label: 'GPT-5.6 Luna',
         description: '速度とコストに最適化されたOpenAI GPT-5.6モデル。',
       },
       'gpt-5.6-sol': {
-        label: 'GPT-5.6 Sol',
         description: '複雑な推論向けのOpenAI GPT-5.6モデル。',
       },
       'gpt-5.6-terra': {
-        label: 'GPT-5.6 Terra',
         description: '性能とコストのバランスに優れたOpenAI GPT-5.6モデル。',
       },
       'gpt-6-astra': {
-        label: 'GPT-6 Astra',
         description: '最も高度なタスク向けのOpenAI GPT-6フラッグシップモデル。',
       },
       'gpt-6-luna': {
-        label: 'GPT-6 Luna',
         description: '速度とコストに最適化されたOpenAI GPT-6モデル。',
       },
       'gpt-6-sol': {
-        label: 'GPT-6 Sol',
         description: '複雑な推論向けのOpenAI GPT-6モデル。',
       },
       'gpt-6.1-sol': {
-        label: 'GPT-6.1 Sol',
         description: '複雑な推論向けのOpenAI GPT-6.1モデル。',
       },
       'gpt-6.1-terra': {
-        label: 'GPT-6.1 Terra',
         description: '性能とコストのバランスに優れたOpenAI GPT-6.1モデル。',
       },
       'gpt-6.2-astra': {
-        label: 'GPT-6.2 Astra',
         description: '複雑なマルチステップ作業向けの最新OpenAIフラッグシップモデル。',
       },
       'gpt-6.2-sol': {
-        label: 'GPT-6.2 Sol',
         description: '日常業務向けの高速で汎用的な最新OpenAIモデル。',
       },
+      'grok-4.7': {
+        description: 'ツール使用と画像入力に対応したxAIの推論モデル。',
+      },
       'amazon-nova-2-lite': {
-        label: 'Amazon Nova 2 Lite',
         description:
           '日常的なタスクを高速に処理する低コストのマルチモーダルAmazon Novaモデル。',
       },
       'claude-v4.5-opus': {
-        label: 'Claude 4.5 (Opus)',
         description:
           '高い推論能力と実用的なパフォーマンスを兼ね備えたOpusモデル。',
       },
       'claude-v4.6-opus': {
-        label: 'Claude 4.6 (Opus)',
         description:
           'より慎重に計画し、エージェントタスクをより長く持続し、大規模コードベースで確実に動作するフラッグシップモデル（1Mトークンコンテキストウィンドウ）。',
       },
       'claude-v4.7-opus': {
-        label: 'Claude 4.7 (Opus)',
         description:
           'コーディング、エンタープライズワークフロー、長時間のエージェントタスク向けに構築された高性能Opusモデル。',
       },
       'claude-v4.5-sonnet': {
-        label: 'Claude 4.5 (Sonnet)',
         description:
           '前世代のSonnetモデル。高いコーディング性能と長時間タスク処理が可能。',
       },
       'claude-v4.6-sonnet': {
-        label: 'Claude 4.6 (Sonnet)',
         description:
           'コーディング、コンピュータ使用、長文コンテキスト推論、エージェント計画が改善されたミッドティアモデルの完全アップグレード（1Mトークンコンテキストウィンドウ）。',
       },
       'claude-v4.5-haiku': {
-        label: 'Claude 4.5 (Haiku)',
         description:
           'Haikuシリーズ最速かつ最高性能。フロンティアレベルの性能と拡張思考機能を搭載',
       },
       'mistral-large': {
-        label: 'Mistral Large',
         description:
           '実質的な推論機能を必要とする複雑なタスクや、合成テキスト生成およびコード生成などの高度に専門化されたタスクに最適です',
       },
       'mistral-large-2': {
-        label: 'Mistral Large2',
         description:
           '数十の言語と80以上のコーディング言語をサポートする先進的なLLMで、ネイティブ関数呼び出し、JSON出力、推論機能などのクラス最高レベルのエージェント機能を備えています',
       },
       'amazon-nova-pro': {
-        label: 'Amazon Nova Pro',
         description:
           '精度、速度、コストのバランスが最も優れた高性能マルチモーダルモデル',
       },
       'amazon-nova-lite': {
-        label: 'Amazon Nova Lite',
         description:
           '非常に低コストで高速なマルチモーダルモデルで、リアルタイム処理に最適',
       },
       'amazon-nova-micro': {
-        label: 'Amazon Nova Micro',
         description:
           '最も低いレイテンシーと低コストで提供される軽量なテキストモデル',
       },
       'gpt-oss-20b': {
-        label: 'GPT-OSS 20B',
         description:
           '128Kコンテキストウィンドウと推論機能を持つオープンウェイト20Bパラメータモデル',
       },
       'gpt-oss-120b': {
-        label: 'GPT-OSS 120B',
         description:
           '128Kコンテキストウィンドウと高度な推論機能を持つオープンウェイト120Bパラメータモデル',
       },

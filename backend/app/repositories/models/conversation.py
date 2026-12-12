@@ -26,8 +26,8 @@ from app.routes.schemas.conversation import (
     ToolResultContentBody,
     ToolUseContent,
     ToolUseContentBody,
-    type_model_name,
 )
+from app.model_registry import type_model_name
 from app.utils import generate_presigned_url
 from mypy_boto3_bedrock_runtime.literals import DocumentFormatType, ImageFormatType
 from pydantic import (

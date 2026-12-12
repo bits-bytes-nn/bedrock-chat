@@ -1,21 +1,28 @@
-import { AVAILABLE_MODEL_KEYS } from '../constants/index';
+/** A model that users can choose, as /config/global describes it. */
+export interface ModelConfig {
+  modelId: string;
+  label: string;
+  provider: string;
+  supportsImages: boolean;
+  /** False for models that cannot read PDF and Office files; text files still work. */
+  supportsDocuments: boolean;
+  /** "toggle": the user turns reasoning on or off; "always": it is always on. */
+  reasoning: 'none' | 'toggle' | 'always';
+}
 
 export interface GlobalConfig {
-  globalAvailableModels: string[];
-  defaultModel?: string;
-  logoPath?: string;
+  /** In the order of the model picker. */
+  models: ModelConfig[];
+  defaultModel: string;
+  logoPath: string;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface GetGlobalConfigResponse extends GlobalConfig {}
 
-export interface ModelItem {
-  modelId: (typeof AVAILABLE_MODEL_KEYS)[number];
-  label: string;
+export interface ModelItem extends ModelConfig {
+  description: string;
   supportMediaType: string[];
   supportReasoning: boolean;
-  forceReasoningEnabled?: boolean;
-  /** False for models that cannot read PDF and Office files; text files still work. */
-  supportDocument?: boolean;
-  description?: string;
+  forceReasoningEnabled: boolean;
 }
