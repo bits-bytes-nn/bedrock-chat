@@ -68,6 +68,13 @@ class ModelSpec:
     # Converse document blocks. Attachments are sent as text to models without them.
     supports_documents: bool = True
     prompt_caching: frozenset[CachingTarget] = frozenset()
+    # Strands places the cache points itself (its "anthropic" strategy): after the
+    # system prompt, after the tools and on the last user message, moving it
+    # forward as the agent loop adds tool results. Otherwise the application
+    # places them where prompt_caching allows.
+    cache_points_by_strands: bool = False
+    # Citation examples in the prompt: some models copy the bad examples.
+    good_citation_examples_only: bool = False
     # Reasoning blocks without a signature cannot be sent back to these models.
     accepts_unsigned_reasoning: bool = True
     # The tag that wraps reasoning written into the answer text, such as Nova's
@@ -115,6 +122,7 @@ def _claude(
         exclusive_temperature_top_p=not modern,
         top_k_field=None if modern else "claude",
         prompt_caching=_ALL_CACHING,
+        cache_points_by_strands=True,
     )
 
 
@@ -151,6 +159,7 @@ def _nova(
         prompt_caching=frozenset({"system", "message"}),
         accepts_unsigned_reasoning=False,
         reasoning_tag="thinking",
+        good_citation_examples_only=True,
     )
 
 

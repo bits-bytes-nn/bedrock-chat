@@ -37,7 +37,7 @@ const MenuSettings: React.FC<Props> = (props) => {
   useEffect(() => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const handleClickOutside = (event: any) => {
-      // メニューボタンとメニュー以外をクリックしていたらメニューを閉じる
+      // Close the menu on a click outside the menu and its button
       if (
         menuRef.current &&
         !menuRef.current.contains(event.target) &&

@@ -1,4 +1,4 @@
-from app.bedrock import is_nova_model
+from app.model_registry import get_model_spec
 from app.vector_search import SearchResult
 from app.model_registry import type_model_name
 
@@ -39,8 +39,7 @@ Do NOT outputs sources at the end of your answer.
 Followings are examples of how to reference sources in your answer. Note that the source ID is embedded in the answer in the format [^<source_id>].
 """
         # Prompt to output Markdown-style citation.
-        if is_nova_model(model=model):
-            # For Amazon Nova, provides only good examples.
+        if get_model_spec(model).good_citation_examples_only:
             inserted_prompt += """
 <example>
 first answer [^3]. second answer [^1][^2].
@@ -82,8 +81,8 @@ first answer [^1].
         inserted_prompt += """
 Do NOT include citations in the format [^<source_id>] in your answer.
 """
-        if is_nova_model(model=model):
-            # For Amazon Nova, do not provide examples.
+        if get_model_spec(model).good_citation_examples_only:
+            # Without good examples to give, none.
             pass
 
         else:
@@ -124,8 +123,7 @@ If you reference information from a tool result within your answer, you must inc
 Followings are examples of how to reference source_id in your answer. Note that the source_id is embedded in the answer in the format [^source_id of tool result].
 """
     # Prompt to output Markdown-style citation.
-    if is_nova_model(model=model):
-        # For Amazon Nova, provides only good examples.
+    if get_model_spec(model).good_citation_examples_only:
         inserted_prompt += """
 <example>
 first answer [^ccc]. second answer [^aaa][^bbb].

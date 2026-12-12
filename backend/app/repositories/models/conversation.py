@@ -208,9 +208,7 @@ class ToolUseContentModelBody(BaseModel):
 
 
 class ToolUseContentModel(BaseModel):
-    content_type: Literal["toolUse"] = Field(
-        ..., description="Content type. Note that image is only available for claude 3."
-    )
+    content_type: Literal["toolUse"] = Field(..., description="Content type.")
     body: ToolUseContentModelBody
 
     @classmethod
@@ -360,9 +358,7 @@ class ToolResultContentModelBody(BaseModel):
 
 
 class ToolResultContentModel(BaseModel):
-    content_type: Literal["toolResult"] = Field(
-        ..., description="Content type. Note that image is only available for claude 3."
-    )
+    content_type: Literal["toolResult"] = Field(..., description="Content type.")
     body: ToolResultContentModelBody
 
     @classmethod

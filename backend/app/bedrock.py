@@ -43,11 +43,6 @@ ENABLE_BEDROCK_CROSS_REGION_INFERENCE = (
 )
 
 
-def is_nova_model(model: type_model_name) -> bool:
-    """Check if the model is an Amazon Nova model"""
-    return get_model_spec(model).provider == "amazon"
-
-
 def is_tooluse_supported(model: type_model_name) -> bool:
     return get_model_spec(model).supports_tool_use
 
@@ -63,10 +58,7 @@ def is_prompt_caching_supported(
 
 
 def is_prompt_caching_automatic(model: type_model_name) -> bool:
-    """Strands places the cache points of Anthropic models itself: after the system
-    prompt, after the tools and on the last user message, moving it forward as the
-    agent loop adds tool results."""
-    return get_model_spec(model).provider == "anthropic"
+    return get_model_spec(model).cache_points_by_strands
 
 
 def is_unsigned_reasoning_content_supported(model: type_model_name) -> bool:

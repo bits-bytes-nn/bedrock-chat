@@ -8,16 +8,12 @@ from pydantic import Discriminator, Field, JsonValue, field_validator, model_val
 
 
 class TextContent(BaseSchema):
-    content_type: Literal["text"] = Field(
-        ..., description="Content type. Note that image is only available for claude 3."
-    )
+    content_type: Literal["text"] = Field(..., description="Content type.")
     body: str = Field(..., description="Content body.")
 
 
 class ImageContent(BaseSchema):
-    content_type: Literal["image"] = Field(
-        ..., description="Content type. Note that image is only available for claude 3."
-    )
+    content_type: Literal["image"] = Field(..., description="Content type.")
     media_type: str = Field(
         ...,
         description="MIME type of the image. Must be specified if `content_type` is `image`.",
@@ -26,9 +22,7 @@ class ImageContent(BaseSchema):
 
 
 class AttachmentContent(BaseSchema):
-    content_type: Literal["attachment"] = Field(
-        ..., description="Content type. Note that image is only available for claude 3."
-    )
+    content_type: Literal["attachment"] = Field(..., description="Content type.")
     file_name: str = Field(
         ...,
         description="File name of the attachment. Must be specified if `content_type` is `attachment`.",
@@ -70,9 +64,7 @@ class ToolUseContentBody(BaseSchema):
 
 
 class ToolUseContent(BaseSchema):
-    content_type: Literal["toolUse"] = Field(
-        ..., description="Content type. Note that image is only available for claude 3."
-    )
+    content_type: Literal["toolUse"] = Field(..., description="Content type.")
     body: ToolUseContentBody
 
 
@@ -107,16 +99,12 @@ class ToolResultContentBody(BaseSchema):
 
 
 class ToolResultContent(BaseSchema):
-    content_type: Literal["toolResult"] = Field(
-        ..., description="Content type. Note that image is only available for claude 3."
-    )
+    content_type: Literal["toolResult"] = Field(..., description="Content type.")
     body: ToolResultContentBody
 
 
 class ReasoningContent(BaseSchema):
-    content_type: Literal["reasoning"] = Field(
-        ..., description="Content type. Note that image is only available for claude 3."
-    )
+    content_type: Literal["reasoning"] = Field(..., description="Content type.")
     text: str
     signature: str
     redacted_content: Base64EncodedBytes
