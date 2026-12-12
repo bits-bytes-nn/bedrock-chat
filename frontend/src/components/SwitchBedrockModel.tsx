@@ -35,7 +35,7 @@ const SwitchBedrockModel: React.FC<Props> = (props) => {
   }, [availableModels]);
 
   return (
-    <Listbox value={modelId} onChange={setModelId}>
+    <Listbox value={modelId ?? null} onChange={setModelId}>
       <div className="relative">
         <Listbox.Button
           className={`${
