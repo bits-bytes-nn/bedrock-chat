@@ -63,10 +63,15 @@ def split_reasoning_tags(message: Message, tag: str) -> Message:
         parts = splitter.feed(block["text"]) + splitter.flush()
         reasoning = "".join(text for is_reasoning, text in parts if is_reasoning)
         answer = "".join(text for is_reasoning, text in parts if not is_reasoning)
+        if not answer.strip():
+            # Reasoning alone, for example cut off by the token limit: kept as
+            # the text, since the reasoning is not sent back and an answer
+            # without text would break the next turn.
+            content.append(block)
+            continue
         if reasoning.strip():
             content.append(
                 {"reasoningContent": {"reasoningText": {"text": reasoning.strip()}}}
             )
-        if answer.strip() or not reasoning.strip():
-            content.append({"text": answer.lstrip() if reasoning else answer})
+        content.append({"text": answer.lstrip() if reasoning else answer})
     return {**message, "content": content}

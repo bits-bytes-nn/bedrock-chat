@@ -37,6 +37,7 @@ def get_global_config():
     """Get global configuration including the models that users can choose."""
     return GlobalConfigOutput(
         models=[_model_output(m, MODELS[m]) for m in get_selectable_models()],
+        model_labels={model: spec.label for model, spec in MODELS.items()},
         default_model=get_default_model(),
         logo_path=get_logo_path(),
     )

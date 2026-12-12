@@ -170,6 +170,8 @@ const useInputChatContentState = create<{
     get().attachedFiles.reduce((total, file) => total + file.content.length, 0),
 }));
 
+const CONVERSATION_PATH = /^\/[0-9A-Z]{26}$/;
+
 const InputChatContent = forwardRef<HTMLElement, Props>(
   (props, focusInputRef) => {
     const { t } = useTranslation();
@@ -253,7 +255,14 @@ const InputChatContent = forwardRef<HTMLElement, Props>(
     // address is not leaving.
     const location = useLocation();
     const page = useRef(location.pathname);
-    if (!(location.state as { openedNewChat?: boolean } | null)?.openedNewChat) {
+    const openedNewChat = (location.state as { openedNewChat?: string } | null)
+      ?.openedNewChat;
+    const isNewChatGettingItsAddress =
+      openedNewChat !== undefined &&
+      location.pathname === `/${openedNewChat}` &&
+      // Coming back to the entry later is leaving the shown conversation.
+      !CONVERSATION_PATH.test(page.current);
+    if (!isNewChatGettingItsAddress) {
       page.current = location.pathname;
     }
     const pathname = page.current;
@@ -274,10 +283,17 @@ const InputChatContent = forwardRef<HTMLElement, Props>(
         content.trim() === '' ||
         props.disabledSend ||
         convertingFiles.length > 0 ||
-        // The models arrive with the configuration.
-        !model
+        // A new chat needs a model, which arrives with the configuration;
+        // a conversation goes on with its own.
+        (props.isNewChat && !model)
       );
-    }, [content, props.disabledSend, convertingFiles.length, model]);
+    }, [
+      content,
+      props.disabledSend,
+      convertingFiles.length,
+      props.isNewChat,
+      model,
+    ]);
 
     const inputRef = useRef<HTMLDivElement>(null);
 

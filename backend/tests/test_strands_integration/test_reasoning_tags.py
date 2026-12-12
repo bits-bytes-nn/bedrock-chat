@@ -47,12 +47,11 @@ def test_stored_message_gets_a_reasoning_block():
     ]
 
 
-def test_reasoning_alone_keeps_no_empty_text():
+@pytest.mark.parametrize("text", ["<thinking>x</thinking>", "<thinking>cut off"])
+def test_reasoning_alone_stays_the_text(text: str):
+    # Nova's reasoning is not sent back, and an answer must keep a text block.
     message = split_reasoning_tags(
-        {"role": "assistant", "content": [{"text": "<thinking>x</thinking>"}]},
-        "thinking",
+        {"role": "assistant", "content": [{"text": text}]}, "thinking"
     )
 
-    assert message["content"] == [
-        {"reasoningContent": {"reasoningText": {"text": "x"}}}
-    ]
+    assert message["content"] == [{"text": text}]

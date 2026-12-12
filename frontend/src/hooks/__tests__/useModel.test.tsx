@@ -82,6 +82,15 @@ describe('model selection', () => {
     expect(selected()).toBe('gpt-6.2-sol');
   });
 
+  test('a loaded bot conversation keeps its model once the page knows the bot', () => {
+    storage.set('bot_model_bot1', 'gpt-6.2-sol');
+    useModelState.getState().request('claude-v5.5-sonnet', 'bot1');
+
+    useModelState.getState().setContext('bot1');
+
+    expect(selected()).toBe('claude-v5.5-sonnet');
+  });
+
   test('a model that the bot turned off is not used', () => {
     storage.set('recentUseModelId', 'claude-v5.5-opus');
 

@@ -160,4 +160,6 @@ def test_global_config_describes_the_selectable_models(client_as):
             "reasoning": "none",
         },
     ]
-    assert set(body) == {"models", "defaultModel", "logoPath"}
+    assert set(body) == {"models", "modelLabels", "defaultModel", "logoPath"}
+    # Keys are model IDs, not camelCase aliases.
+    assert body["modelLabels"]["claude-v5.5-opus"] == "Claude 5.5 (Opus)"

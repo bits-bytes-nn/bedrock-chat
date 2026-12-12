@@ -73,6 +73,9 @@ class TestRegistryConsistency(unittest.TestCase):
                 else set()
             )
             with self.subTest(locale=locale.name):
+                # The locales that describe models must keep being parsed.
+                if locale.name in ("en", "ko", "ja"):
+                    self.assertTrue(described)
                 self.assertEqual(described - set(MODEL_NAMES), set())
 
     def test_frontend_offers_every_search_engine(self):

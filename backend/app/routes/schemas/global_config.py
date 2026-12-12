@@ -17,5 +17,7 @@ class ModelOutput(BaseSchema):
 
 class GlobalConfigOutput(BaseSchema):
     models: list[ModelOutput]
+    # Every model of the registry, for conversations on models not offered here.
+    model_labels: dict[str, str]
     default_model: str
     logo_path: str

@@ -13,6 +13,8 @@ export interface ModelConfig {
 export interface GlobalConfig {
   /** In the order of the model picker. */
   models: ModelConfig[];
+  /** The names of every model, also of those that are not offered here. */
+  modelLabels: Record<string, string>;
   defaultModel: string;
   logoPath: string;
 }

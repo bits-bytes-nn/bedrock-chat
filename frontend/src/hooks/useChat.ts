@@ -402,7 +402,8 @@ const useChat = () => {
     if (conversation && shouldUpdateMessages(conversation)) {
       setMessages(conversationId, conversation.messageMap);
       setCurrentMessageId(conversation.lastMessageId);
-      setModelIdWithoutSaving(getPostedModel());
+      // For the conversation's bot, which the page may learn only later.
+      setModelIdWithoutSaving(getPostedModel(), conversation.botId ?? null);
       reloadRelatedDocuments();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -532,6 +533,7 @@ const useChat = () => {
       enableReasoning: params.enableReasoning,
     };
     const newChatCount = useChatState.getState().newChatCount;
+    const newChatPath = window.location.pathname;
     const createNewConversation = () => {
       // Copy State to prevent screen flicker
       copyMessages('', newConversationId);
@@ -543,26 +545,30 @@ const useChat = () => {
         .then(() => {
           // Open the new conversation only if the user is still on this new chat.
           const state = useChatState.getState();
-          if (
+          const stillHere =
             state.conversationId === '' &&
-            state.newChatCount === newChatCount
-          ) {
+            state.newChatCount === newChatCount &&
+            window.location.pathname === newChatPath;
+          if (stillHere) {
             setConversationId(newConversationId);
-            // The address of the conversation, so that a reload or a bookmark
-            // opens it. Not a new page: the chat goes on where it was.
-            navigate(`/${newConversationId}`, {
-              replace: true,
-              state: { openedNewChat: true },
-            });
           }
+          return stillHere;
         })
-        .finally(() => {
+        .then((stillHere) =>
           syncConversations().then(() => {
             setIsGeneratedTitle(true);
-          });
-        });
+            // The address of the conversation, so that a reload or a bookmark
+            // opens it; after the list sync, which tells its bot. Not a new
+            // page: the chat goes on where it was.
+            if (stillHere && window.location.pathname === newChatPath) {
+              navigate(`/${newConversationId}`, {
+                replace: true,
+                state: { openedNewChat: newConversationId },
+              });
+            }
+          })
+        );
     };
-
     setPostingMessage(true);
 
     // Update State for immediate reflection on screen

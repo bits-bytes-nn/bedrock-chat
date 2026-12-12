@@ -157,3 +157,20 @@ def test_tagged_reasoning_streams_and_stores_as_reasoning():
     assert "".join(streamed).strip() == "51"
     assert [c.content_type for c in result["message"].content] == ["reasoning", "text"]
     assert result["message"].content[-1].body == "51"
+
+
+def test_tagged_reasoning_streams_the_held_end_of_the_answer():
+    result, streamed = answer(["Use x <"], model="amazon-nova-pro", reasoned=[])
+
+    assert "".join(streamed) == "Use x <"
+    assert result["message"].content[-1].body == "Use x <"
+
+
+def test_unclosed_tagged_reasoning_keeps_the_answer_text():
+    reasoned: list[str] = []
+    result, streamed = answer(
+        ["<thinking>cut off"], model="amazon-nova-pro", reasoned=reasoned
+    )
+
+    assert "".join(reasoned) == "cut off"
+    assert result["message"].content[-1].body == "<thinking>cut off"

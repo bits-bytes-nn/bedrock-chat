@@ -31,7 +31,8 @@ type ModelState = {
   /** The model picked or shown for that bot, or null for the saved one. */
   requested: { model: Model; botId: string | null } | null;
   setContext: (botId: string | null, activeModels?: ActiveModels) => void;
-  request: (model: Model | null) => void;
+  /** The bot defaults to the page's; a loaded conversation tells its own. */
+  request: (model: Model | null, botId?: string | null) => void;
 };
 
 export const useModelState = create<ModelState>((set, get) => ({
@@ -39,8 +40,12 @@ export const useModelState = create<ModelState>((set, get) => ({
   activeModels: undefined,
   requested: null,
   setContext: (botId, activeModels) => set({ botId, activeModels }),
-  request: (model) =>
-    set({ requested: model ? { model, botId: get().botId } : null }),
+  request: (model, botId) =>
+    set({
+      requested: model
+        ? { model, botId: botId === undefined ? get().botId : botId }
+        : null,
+    }),
 }));
 
 /**
@@ -92,11 +97,7 @@ export const selectModelId = (
 /** The name of a model, or its ID for a model that is not offered any more. */
 export const useModelLabel = (modelId: Model | undefined): string => {
   const { data: globalConfig } = useGlobalConfig().getGlobalConfig();
-  return (
-    globalConfig?.models.find((model) => model.modelId === modelId)?.label ??
-    modelId ??
-    ''
-  );
+  return (modelId && globalConfig?.modelLabels[modelId]) || modelId || '';
 };
 
 const useModel = () => {
