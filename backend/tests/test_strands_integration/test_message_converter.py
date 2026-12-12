@@ -94,7 +94,7 @@ def test_the_chat_drops_tool_steps_when_the_agent_has_no_tools():
     ):
         chat_strands.converse_with_strands(
             bot=None,
-            chat_input=MagicMock(),
+            chat_input=MagicMock(message=MagicMock(model="claude-v5.5-haiku")),
             instructions=[],
             generation_params=None,
             guardrail=None,

@@ -55,6 +55,9 @@ class ModelSpec:
     prompt_caching: frozenset[CachingTarget] = frozenset()
     # Reasoning blocks without a signature cannot be sent back to these models.
     accepts_unsigned_reasoning: bool = True
+    # The tag that wraps reasoning written into the answer text, such as Nova's
+    # <thinking> before a tool call. It is shown and stored as reasoning.
+    reasoning_tag: str | None = None
 
 
 _ALL_CACHING: frozenset[CachingTarget] = frozenset({"system", "message", "tool"})
@@ -116,6 +119,7 @@ def _gpt(bedrock_id: str, price: ModelPrice) -> ModelSpec:
 
 
 def _nova(bedrock_id: str, price: ModelPrice) -> ModelSpec:
+    """Amazon Nova. Its tagged reasoning has no signature and is not sent back."""
     return ModelSpec(
         bedrock_id=bedrock_id,
         provider="amazon",
@@ -123,6 +127,8 @@ def _nova(bedrock_id: str, price: ModelPrice) -> ModelSpec:
         defaults=DEFAULT_NOVA_GENERATION_CONFIG,
         top_k_field="nova",
         prompt_caching=frozenset({"system", "message"}),
+        accepts_unsigned_reasoning=False,
+        reasoning_tag="thinking",
     )
 
 
