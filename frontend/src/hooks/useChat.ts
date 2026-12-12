@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import useConversationApi from './useConversationApi';
 import { produce } from 'immer';
 import {
@@ -92,6 +93,8 @@ const getTextContentBody = (content: Content[]): string => {
   );
   return textContent?.body || '';
 };
+
+const REASONING_KEY = 'reasoningEnabled';
 
 const useChatState = create<{
   conversationId: string;
@@ -272,8 +275,12 @@ const useChatState = create<{
         get().currentMessageId !== currentConversation.lastMessageId
       );
     },
-    reasoningEnabled: false,
-    setReasoningEnabled: (enabled) => set({ reasoningEnabled: enabled }),
+    // The user's choice, kept across reloads; models without reasoning ignore it.
+    reasoningEnabled: localStorage.getItem(REASONING_KEY) === 'true',
+    setReasoningEnabled: (enabled) => {
+      localStorage.setItem(REASONING_KEY, String(enabled));
+      set({ reasoningEnabled: enabled });
+    },
   };
 });
 
@@ -349,6 +356,7 @@ const useChat = () => {
     setReasoningEnabled,
   } = useChatState();
 
+  const navigate = useNavigate();
   const { post: postStreaming } = usePostMessageStreaming();
   const { modelId, setModelIdWithoutSaving, availableModels } = useModel();
 
@@ -415,13 +423,6 @@ const useChat = () => {
       (m) => m.modelId === effectiveModel && m.supportReasoning
     );
   }, [modelId, availableModels, getPostedModel]);
-
-  useEffect(() => {
-    // If the model does not support reasoning, disable reasoning
-    if (!supportReasoning) {
-      setReasoningEnabled(false);
-    }
-  }, [supportReasoning, setReasoningEnabled]);
 
   // 画面に即時反映させるために、Stateを更新する処理
   const pushNewMessage = (
@@ -547,6 +548,12 @@ const useChat = () => {
             state.newChatCount === newChatCount
           ) {
             setConversationId(newConversationId);
+            // The address of the conversation, so that a reload or a bookmark
+            // opens it. Not a new page: the chat goes on where it was.
+            navigate(`/${newConversationId}`, {
+              replace: true,
+              state: { openedNewChat: true },
+            });
           }
         })
         .finally(() => {
@@ -807,6 +814,11 @@ const useChat = () => {
     postingMessage: postingMessage || loadingConversation,
     // Whether the message being posted belongs to the shown conversation.
     isStreamingHere: postingMessage && postingConversationId === conversationId,
+    /** The conversation whose answer is being written, when it is another one. */
+    answeringConversationId:
+      postingMessage && postingConversationId !== conversationId
+        ? postingConversationId
+        : null,
     isGeneratedTitle,
     setIsGeneratedTitle,
     newChat,
@@ -820,7 +832,7 @@ const useChat = () => {
       messages[messages.length - 1]?.id
     ),
     continueGenerate,
-    reasoningEnabled,
+    reasoningEnabled: supportReasoning && reasoningEnabled,
     setReasoningEnabled,
     supportReasoning,
     // エラーのリトライ

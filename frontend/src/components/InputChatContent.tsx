@@ -250,8 +250,13 @@ const InputChatContent = forwardRef<HTMLElement, Props>(
 
     // Attachments and conversions belong to the conversation they were added in.
     // Leaving it means navigating or starting a new chat; a new chat getting its
-    // id is not leaving.
-    const { pathname } = useLocation();
+    // address is not leaving.
+    const location = useLocation();
+    const page = useRef(location.pathname);
+    if (!(location.state as { openedNewChat?: boolean } | null)?.openedNewChat) {
+      page.current = location.pathname;
+    }
+    const pathname = page.current;
     const newChatCount = useNewChatCount();
     useEffect(() => {
       return () => {

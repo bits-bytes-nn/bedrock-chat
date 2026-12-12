@@ -11,7 +11,7 @@ import useChat from '../hooks/useChat';
 import { AttachmentType } from '../hooks/useChat';
 import ChatMessage from '../components/ChatMessage';
 import useScroll from '../hooks/useScroll';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   PiArrowsCounterClockwise,
   PiPenNib,
@@ -172,6 +172,7 @@ const ChatPage: React.FC = () => {
     conversationError,
     postingMessage,
     isStreamingHere,
+    answeringConversationId,
     newChat,
     postChat,
     messages,
@@ -757,6 +758,20 @@ const ChatPage: React.FC = () => {
           </div>
         )}
 
+        {answeringConversationId !== null && (
+          <div
+            role="status"
+            className="mb-1 w-11/12 text-center text-sm text-dark-gray md:w-10/12 lg:w-4/6 xl:w-3/6 dark:text-light-gray">
+            {t('app.answeringElsewhere')}{' '}
+            {answeringConversationId && (
+              <Link
+                className="underline"
+                to={`/${answeringConversationId}`}>
+                {t('app.openAnsweringChat')}
+              </Link>
+            )}
+          </div>
+        )}
         <InputChatContent
           className="mb-7 w-11/12 md:w-10/12 lg:w-4/6 xl:w-3/6"
           dndMode={dndMode}
@@ -774,7 +789,8 @@ const ChatPage: React.FC = () => {
           isLoading={postingMessage}
           isNewChat={messages.length == 0}
           onSend={onSend}
-          onStop={isStreamingHere && stopAnswer ? stopAnswer : undefined}
+          // One answer is written at a time; it can be stopped from any chat.
+          onStop={stopAnswer ?? undefined}
           onRegenerate={onRegenerate}
           continueGenerate={onContinueGenerate}
           ref={focusInputRef}

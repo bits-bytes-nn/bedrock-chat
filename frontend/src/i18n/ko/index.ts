@@ -22,6 +22,8 @@ const translation: typeof en = {
       userGroups: '사용자 그룹',
       loading: '불러오는 중...',
       currentModel: '모델: {{model}}',
+      answeringElsewhere: '다른 대화에서 답변을 작성하고 있습니다.',
+      openAnsweringChat: '열기',
     },
     model: {
       'claude-v4.8-opus': {

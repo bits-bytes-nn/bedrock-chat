@@ -22,6 +22,8 @@ const translation: typeof en = {
       userGroups: 'ユーザーグループ',
       loading: '読み込み中...',
       currentModel: 'モデル: {{model}}',
+      answeringElsewhere: '別のチャットで回答を作成しています。',
+      openAnsweringChat: '開く',
       backChat: 'チャットに戻る',
     },
     model: {

@@ -20,6 +20,8 @@ const translation = {
       userGroups: 'User Groups',
       loading: 'Loading...',
       currentModel: 'model: {{model}}',
+      answeringElsewhere: 'An answer is being written in another chat.',
+      openAnsweringChat: 'Open it',
     },
     model: {
       'claude-v4.8-opus': {
