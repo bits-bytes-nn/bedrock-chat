@@ -23,6 +23,12 @@ if (!check || !values.profile || !values.region) {
   console.error('usage: node run.mjs <smoke|ux|instructions|history|eval|search-off|screens> --profile <p> --region <r> [model ...]');
   process.exit(2);
 }
+// A stray rejection (a browser wait that outlived its check) would end the
+// process before the temporary user is deleted; record it as a failure.
+process.on('unhandledRejection', (error) => {
+  console.error(`FAIL unhandled: ${error?.message ?? error}`);
+  process.exitCode = 1;
+});
 const cli = { profile: values.profile, region: values.region };
 const aws = awsCli(cli);
 const endpoints = stackEndpoints(aws, values.stack);
