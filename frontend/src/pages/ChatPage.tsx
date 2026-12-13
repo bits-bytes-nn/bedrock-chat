@@ -71,6 +71,9 @@ type ChatMessageWithRelatedDocumentsProps = {
   onChangeMessageId?: (messageId: string) => void;
   onSubmit?: (messageId: string, content: string) => void;
   onSubmitFeedback?: (messageId: string, feedback: PutFeedbackRequest) => void;
+  /** Only for the last answer. */
+  onRegenerate?: () => void;
+  disabledRegenerate?: boolean;
 };
 
 const ChatMessageWithRelatedDocuments: React.FC<ChatMessageWithRelatedDocumentsProps> = React.memo((props) => {
@@ -148,6 +151,8 @@ const ChatMessageWithRelatedDocuments: React.FC<ChatMessageWithRelatedDocumentsP
       onChangeMessageId={props.onChangeMessageId}
       onSubmit={props.onSubmit}
       onSubmitFeedback={props.onSubmitFeedback}
+      onRegenerate={props.onRegenerate}
+      disabledRegenerate={props.disabledRegenerate}
     />
   );
 });
@@ -163,6 +168,7 @@ const ChatPage: React.FC = () => {
     errorDetail,
     errorConversationId,
     stop: stopAnswer,
+    recoveringConversationId,
   } = usePostMessageStreaming();
   const { isAdmin } = useLoginUser();
   const { pinBot, unpinBot } = useBotPinning();
@@ -363,15 +369,11 @@ const ChatPage: React.FC = () => {
     [openSnackbar, t]
   );
 
-  const onRegenerate = useCallback(
-    (enableReasoning: boolean) => {
-      regenerate({
-        bot: inputBotParams,
-        enableReasoning,
-      });
-    },
-    [inputBotParams, regenerate]
-  );
+  // Stable, so that the memoized messages are not rendered again for it.
+  const onRegenerateLast = useCallback(() => {
+    const { inputBotParams, regenerate, reasoningEnabled } = editHandlers.current;
+    regenerate({ bot: inputBotParams, enableReasoning: reasoningEnabled });
+  }, []);
 
   const onContinueGenerate = useCallback(() => {
     continueGenerate({ bot: inputBotParams });
@@ -685,6 +687,12 @@ const ChatPage: React.FC = () => {
                         onChangeMessageId={onChangeCurrentMessageId}
                         onSubmit={onSubmitEditedContent}
                         onSubmitFeedback={onSubmitFeedback}
+                        {...(isLast &&
+                          message.role === 'assistant' &&
+                          array.length > 1 && {
+                            onRegenerate: onRegenerateLast,
+                            disabledRegenerate: postingMessage || hasError || disabledInput,
+                          })}
                       />
                       <div className="w-full border-b border-aws-squid-ink-light/10 dark:border-aws-squid-ink-dark/10"></div>
                     </div>
@@ -747,7 +755,7 @@ const ChatPage: React.FC = () => {
         )}
         {/* Posting needs the loaded messages of an existing conversation. */}
         {conversationId === '' && messages.length === 0 && !loadingConversation && (
-          <div className="mb-3 flex w-11/12 flex-wrap-reverse justify-start gap-2 md:w-10/12 lg:w-4/6 xl:w-3/6">
+          <div className="mb-3 flex w-11/12 flex-wrap-reverse justify-start gap-2 md:w-10/12 lg:w-4/6">
             {bot?.conversationQuickStarters?.map((qs, idx) => (
               <button
                 type="button"
@@ -766,10 +774,19 @@ const ChatPage: React.FC = () => {
           </div>
         )}
 
+        {/* A new chat has no page conversation ID yet. */}
+        {recoveringConversationId !== null &&
+          (conversationId === '' || conversationId === recoveringConversationId) && (
+            <div
+              role="status"
+              className="mb-1 w-11/12 text-center text-sm text-dark-gray md:w-10/12 lg:w-4/6 dark:text-light-gray">
+              {t('error.predict.waitingForSavedAnswer')}
+            </div>
+          )}
         {answeringConversationId !== null && (
           <div
             role="status"
-            className="mb-1 w-11/12 text-center text-sm text-dark-gray md:w-10/12 lg:w-4/6 xl:w-3/6 dark:text-light-gray">
+            className="mb-1 w-11/12 text-center text-sm text-dark-gray md:w-10/12 lg:w-4/6 dark:text-light-gray">
             {t('app.answeringElsewhere')}{' '}
             {answeringConversationId && (
               <Link
@@ -781,10 +798,9 @@ const ChatPage: React.FC = () => {
           </div>
         )}
         <InputChatContent
-          className="mb-7 w-11/12 md:w-10/12 lg:w-4/6 xl:w-3/6"
+          className="mb-7 w-11/12 md:w-10/12 lg:w-4/6"
           dndMode={dndMode}
           disabledSend={postingMessage || hasError || isLastAssistantMessageEmpty}
-          disabledRegenerate={postingMessage || hasError}
           disabledContinue={postingMessage || hasError}
           disabled={disabledInput}
           placeholder={
@@ -792,14 +808,12 @@ const ChatPage: React.FC = () => {
               ? t('bot.label.notAvailableBotInputMessage')
               : undefined
           }
-          canRegenerate={messages.length > 1}
-          canContinue={shouldContinue}
+          canContinue={shouldContinue && messages.length > 1}
           isLoading={postingMessage}
           isNewChat={messages.length == 0}
           onSend={onSend}
           // One answer is written at a time; it can be stopped from any chat.
           onStop={stopAnswer ?? undefined}
-          onRegenerate={onRegenerate}
           continueGenerate={onContinueGenerate}
           ref={focusInputRef}
           supportReasoning={supportReasoning}

@@ -4,6 +4,7 @@ import { twMerge } from 'tailwind-merge';
 import ChatMessageMarkdown from './ChatMessageMarkdown';
 import ButtonCopy from './ButtonCopy';
 import {
+  PiArrowsCounterClockwise,
   PiCaretLeftBold,
   PiNotePencil,
   PiUserFill,
@@ -49,6 +50,9 @@ type Props = BaseProps & {
   onChangeMessageId?: (messageId: string) => void;
   onSubmit?: (messageId: string, content: string) => void;
   onSubmitFeedback?: (messageId: string, feedback: PutFeedbackRequest) => void;
+  /** Writes this answer again; given for the last answer only. */
+  onRegenerate?: () => void;
+  disabledRegenerate?: boolean;
 };
 
 const ChatMessage: React.FC<Props> = (props) => {
@@ -448,6 +452,15 @@ const ChatMessage: React.FC<Props> = (props) => {
                 className="text-dark-gray dark:text-light-gray"
                 text={copyText}
               />
+              {props.onRegenerate && (
+                <ButtonIcon
+                  className="text-dark-gray dark:text-light-gray"
+                  label={t('button.regenerate')}
+                  disabled={props.disabledRegenerate}
+                  onClick={props.onRegenerate}>
+                  <PiArrowsCounterClockwise />
+                </ButtonIcon>
+              )}
             </div>
           )}
         </div>
