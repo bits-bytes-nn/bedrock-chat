@@ -16,6 +16,9 @@ describe("getParsingModel", () => {
     expect(getParsingModel("anthropic.claude-haiku-4-5")?.invokableArn).toContain(
       "inference-profile/global.anthropic.claude-haiku-4-5-20251001-v1:0"
     );
+    expect(getParsingModel("anthropic.claude-haiku-5-5")?.invokableArn).toContain(
+      "inference-profile/global.anthropic.claude-haiku-5-5"
+    );
   });
 });
 

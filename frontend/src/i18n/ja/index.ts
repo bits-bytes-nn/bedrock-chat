@@ -886,6 +886,10 @@ const translation: typeof en = {
           label: 'なし',
           hint: 'ドキュメントの高度な解析機能は適用されません。',
         },
+        claude_haiku_5_5: {
+          label: 'Claude Haiku 5.5',
+          hint: 'Claude Haiku 5.5 で PDF や画像の図、グラフ、表まで解析します。Haiku 4.5 より新しく、価格は 10 分の 1 です。',
+        },
         claude_haiku_4_5: {
           label: 'Claude Haiku 4.5',
           hint: 'Claude Haiku 4.5でPDFや画像の図、グラフ、表も解析します。',

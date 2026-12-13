@@ -92,6 +92,9 @@ export const getParsingModel = (
     return undefined;
   }
   switch (parsingModel) {
+    // Verified with an ingestion: the parser invokes the model.
+    case "anthropic.claude-haiku-5-5":
+      return globalInferenceProfile("anthropic.claude-haiku-5-5");
     case "anthropic.claude-haiku-4-5":
       return globalInferenceProfile("anthropic.claude-haiku-4-5-20251001-v1:0");
     // Bedrock no longer offers these models, so stored bots fall back to the
