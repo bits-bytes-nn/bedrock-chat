@@ -17,7 +17,6 @@ import {
 } from '../@types/conversation';
 import useConversation from './useConversation';
 import { create } from 'zustand';
-import { useSnackbarState } from './useSnackbar';
 import usePostMessageStreaming from './usePostMessageStreaming';
 import { ulid } from 'ulid';
 import {
@@ -398,7 +397,7 @@ const useChat = () => {
   const navigate = useNavigate();
   const posting = { postingMessage, postingConversationId, postingNewChatCount };
   const shown = { conversationId, newChatCount: shownNewChatCount };
-  const { post: postStreaming, reportConnectionClosed } =
+  const { post: postStreaming, reportConnectionClosed, setRecovering } =
     usePostMessageStreaming();
   const { modelId, setModelIdWithoutSaving, restoreSavedModel, availableModels } =
     useModel();
@@ -516,8 +515,8 @@ const useChat = () => {
     id: string,
     previousLastMessageId: string | undefined
   ): Promise<boolean> => {
-    // The streamed text and the cursor stay meanwhile; say why.
-    useSnackbarState.getState().open(i18next.t('error.predict.waitingForSavedAnswer'));
+    // The streamed text and the cursor stay meanwhile; the chat page says why.
+    setRecovering(id);
     let signedOut = false;
     const saved = await waitForSavedAnswer(
       () => conversationApi.fetchConversation(id),
@@ -525,7 +524,7 @@ const useChat = () => {
         stored.lastMessageId !== previousLastMessageId &&
         stored.messageMap[stored.lastMessageId]?.role === 'assistant',
       { isFatal: (error) => (signedOut = isAuthError(error)) }
-    );
+    ).finally(() => setRecovering(null));
     if (saved === undefined) {
       reportConnectionClosed(
         id,

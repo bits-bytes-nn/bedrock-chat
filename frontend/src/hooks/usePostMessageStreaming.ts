@@ -86,6 +86,9 @@ const usePostMessageStreaming = create<{
   errorConversationId: string | null;
   /** Ends the answer being generated, keeping what was written; null without one. */
   stop: (() => void) | null;
+  /** Conversation whose saved answer is awaited after a lost connection. */
+  recoveringConversationId: string | null;
+  setRecovering: (conversationId: string | null) => void;
   /**
    * Shows that the answer of a conversation could not be followed to its end,
    * with the connection-closed text or another one.
@@ -96,6 +99,8 @@ const usePostMessageStreaming = create<{
     errorDetail: null,
     errorConversationId: null,
     stop: null,
+    recoveringConversationId: null,
+    setRecovering: (conversationId) => set({ recoveringConversationId: conversationId }),
     reportConnectionClosed: (conversationId, detail) =>
       set({
         errorDetail: detail ?? i18next.t('error.predict.connectionClosed'),
