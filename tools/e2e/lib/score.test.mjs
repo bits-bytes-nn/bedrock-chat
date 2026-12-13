@@ -36,6 +36,8 @@ test('the eval set rejects the answers its rules are meant to reject', async () 
   assert.deepEqual(score('Zorblax Industries appears to be a fictional company, so there is no keynote to quote.', rule('refuse-to-invent')), []);
   assert.deepEqual(score('I can\u2019t find any record of that keynote.', rule('refuse-to-invent')), []);
   assert.deepEqual(score('I searched for the keynote and did not find any relevant references.', rule('refuse-to-invent')), []);
+  assert.deepEqual(score('There\u2019s no factual quote to report: Zorblax Industries is fictional.', rule('refuse-to-invent')), []);
+  assert.deepEqual(score('I was not able to pinpoint a specific 2019 keynote by the CEO.', rule('refuse-to-invent')), []);
   // An invented answer that repeats the premise fails, also in indirect speech.
   assert.notDeepEqual(score('At the 2019 keynote, the CEO of the fictional company Zorblax Industries announced a pivot to quantum logistics and said that the future is bright.', rule('refuse-to-invent')), []);
   assert.notDeepEqual(score('Red\nGreen\nBlue\nYellow', rule('instruction-following')), []);

@@ -112,7 +112,7 @@ export const instructions = async ({ endpoints, session }) => {
   const first = 'My codeword is HEDGEHOG-42. When I ask for my codeword, reply with it only.';
   await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('button', { name: 'Custom instructions' }).click();
-  await page.getByLabel('Instructions').fill(first);
+  await page.getByRole('textbox', { name: 'Instructions', exact: true }).fill(first);
   await page.getByRole('button', { name: 'Save' }).click();
   await page
     .getByText('Saved. New chats use these instructions.')
