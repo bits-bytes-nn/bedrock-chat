@@ -52,6 +52,9 @@ class ModelSpec:
     )
     # Used when no generation parameters are given, for example outside of a bot.
     default_max_tokens: int = 4096
+    # The output limit that Converse states for the model (from a request over
+    # it), or None where it could not be checked. Requests are capped at it.
+    max_output_tokens: int | None = None
     # "budget" and "adaptive" are Claude extended thinking modes that the user can
     # toggle. "always" models return reasoning on every request.
     reasoning: Literal["none", "budget", "adaptive", "always"] = "none"
@@ -361,6 +364,43 @@ MODELS: dict[str, ModelSpec] = {
     "mistral-large": _mistral(
         "mistral.mistral-large-2402-v1:0", "Mistral Large", ModelPrice(0.004, 0.012)
     ),
+}
+
+# Output limits that Converse stated for each model (2026-12-13, ap-northeast-2);
+# models not offered there are unchecked.
+_MAX_OUTPUT_TOKENS: dict[str, int] = {
+    "claude-v5.5-opus": 128000,
+    "claude-v5.5-sonnet": 128000,
+    "claude-v5.5-haiku": 128000,
+    "claude-v5-opus": 128000,
+    "claude-v5-sonnet": 128000,
+    "claude-v4.8-opus": 128000,
+    "claude-v4.7-opus": 128000,
+    "claude-v4.6-opus": 128000,
+    "claude-v4.6-sonnet": 128000,
+    "claude-v4.5-opus": 64000,
+    "claude-v4.5-sonnet": 64000,
+    "claude-v4.5-haiku": 64000,
+    "gpt-6.2-astra": 128000,
+    "gpt-6.2-sol": 128000,
+    "gpt-6.1-sol": 131072,
+    "gpt-6.1-terra": 128000,
+    "gpt-6-astra": 131072,
+    "gpt-6-sol": 131072,
+    "gpt-6-luna": 131072,
+    "gpt-5.6-terra": 131072,
+    "gpt-5.6-sol": 131072,
+    "gpt-5.6-luna": 131072,
+    "gpt-5.5": 131072,
+    "grok-4.7": 524288,
+    "amazon-nova-2-lite": 65535,
+    "amazon-nova-pro": 10000,
+    "amazon-nova-lite": 10000,
+    "amazon-nova-micro": 10000,
+}
+MODELS = {
+    name: replace(spec, max_output_tokens=_MAX_OUTPUT_TOKENS.get(name))
+    for name, spec in MODELS.items()
 }
 
 # Models that Bedrock no longer offers. Their names stay valid so that existing

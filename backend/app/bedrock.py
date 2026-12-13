@@ -134,6 +134,10 @@ def generation_params_to_converse_configuration(
             "budget_tokens": budget_tokens,
         }
 
+    # A bot's setting is for every model it offers; over a model's limit,
+    # Converse would reject the request.
+    if spec.max_output_tokens is not None and max_tokens > spec.max_output_tokens:
+        max_tokens = spec.max_output_tokens
     inference_config["maxTokens"] = max_tokens
 
     if spec.supports_temperature:

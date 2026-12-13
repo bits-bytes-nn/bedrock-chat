@@ -148,6 +148,21 @@ class TestGenerationParamsToConverseConfiguration(unittest.TestCase):
         self.assertEqual(config["inferenceConfig"], {"maxTokens": 2000})
         self.assertNotIn("additionalModelRequestFields", config)
 
+    def test_max_tokens_stay_within_the_model_limit(self):
+        config = generation_params_to_converse_configuration(
+            "amazon-nova-pro", generation_params(max_tokens=64000)
+        )
+
+        self.assertEqual(config["inferenceConfig"]["maxTokens"], 10000)
+
+    def test_output_limits_name_registry_models(self):
+        from app import model_registry
+
+        self.assertLessEqual(set(model_registry._MAX_OUTPUT_TOKENS), set(MODELS))
+        for spec in MODELS.values():
+            if spec.max_output_tokens is not None:
+                self.assertLessEqual(spec.default_max_tokens, spec.max_output_tokens)
+
     def test_nova_caps_top_k(self):
         config = generation_params_to_converse_configuration(
             "amazon-nova-pro", generation_params(top_k=500)
