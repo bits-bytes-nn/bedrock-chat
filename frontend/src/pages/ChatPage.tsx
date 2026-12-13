@@ -20,7 +20,11 @@ import {
 import Button from '../components/Button';
 import { useTranslation } from 'react-i18next';
 import SwitchBedrockModel from '../components/SwitchBedrockModel';
-import { useModelContext, useModelLabel } from '../hooks/useModel';
+import {
+  useIsRetiredModel,
+  useModelContext,
+  useModelLabel,
+} from '../hooks/useModel';
 import useSnackbar from '../hooks/useSnackbar';
 import useBotApi from '../hooks/useBotApi';
 import useConversation from '../hooks/useConversation';
@@ -324,6 +328,7 @@ const ChatPage: React.FC = () => {
     [setCurrentMessageId]
   );
 
+  const focusInputRef = useRef<HTMLElement | null>(null);
   // regenerate and retryPostChat change on every render. Read them through a ref
   // so that the callback, and the memoized messages that receive it, stay stable.
   const editHandlers = useRef({ hasError, inputBotParams, regenerate, retryPostChat, reasoningEnabled });
@@ -373,6 +378,8 @@ const ChatPage: React.FC = () => {
   const onRegenerateLast = useCallback(() => {
     const { inputBotParams, regenerate, reasoningEnabled } = editHandlers.current;
     regenerate({ bot: inputBotParams, enableReasoning: reasoningEnabled });
+    // The button goes with the answer it replaces; keep the keyboard in the chat.
+    focusInputRef.current?.focus();
   }, []);
 
   const onContinueGenerate = useCallback(() => {
@@ -458,7 +465,6 @@ const ChatPage: React.FC = () => {
     []
   );
 
-  const focusInputRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -493,6 +499,10 @@ const ChatPage: React.FC = () => {
 
   useModelContext(botId, bot?.activeModels);
   const postedModelLabel = useModelLabel(getPostedModel());
+  // A conversation on a retired model can be read but not continued.
+  const onRetiredModel = useIsRetiredModel(
+    messages.length > 0 ? getPostedModel() : undefined
+  );
 
   const togglePinBot = useCallback(
     (bot: BotSummary) => {
@@ -691,7 +701,8 @@ const ChatPage: React.FC = () => {
                           message.role === 'assistant' &&
                           array.length > 1 && {
                             onRegenerate: onRegenerateLast,
-                            disabledRegenerate: postingMessage || hasError || disabledInput,
+                            disabledRegenerate:
+                              postingMessage || hasError || disabledInput || onRetiredModel,
                           })}
                       />
                       <div className="w-full border-b border-aws-squid-ink-light/10 dark:border-aws-squid-ink-dark/10"></div>
@@ -774,15 +785,15 @@ const ChatPage: React.FC = () => {
           </div>
         )}
 
-        {/* A new chat has no page conversation ID yet. */}
-        {recoveringConversationId !== null &&
-          (conversationId === '' || conversationId === recoveringConversationId) && (
-            <div
-              role="status"
-              className="mb-1 w-11/12 text-center text-sm text-dark-gray md:w-10/12 lg:w-4/6 dark:text-light-gray">
-              {t('error.predict.waitingForSavedAnswer')}
-            </div>
-          )}
+        {/* Mounted always, so that screen readers announce the text when it
+            appears; recovery runs while this chat's answer is being posted. */}
+        <div
+          role="status"
+          className="w-11/12 text-center text-sm text-dark-gray empty:hidden md:w-10/12 lg:w-4/6 dark:text-light-gray">
+          {recoveringConversationId !== null && isStreamingHere
+            ? t('error.predict.waitingForSavedAnswer')
+            : null}
+        </div>
         {answeringConversationId !== null && (
           <div
             role="status"
@@ -800,13 +811,17 @@ const ChatPage: React.FC = () => {
         <InputChatContent
           className="mb-7 w-11/12 md:w-10/12 lg:w-4/6"
           dndMode={dndMode}
-          disabledSend={postingMessage || hasError || isLastAssistantMessageEmpty}
-          disabledContinue={postingMessage || hasError}
-          disabled={disabledInput}
+          disabledSend={
+            postingMessage || hasError || isLastAssistantMessageEmpty || onRetiredModel
+          }
+          disabledContinue={postingMessage || hasError || onRetiredModel}
+          disabled={disabledInput || onRetiredModel}
           placeholder={
-            disabledInput
-              ? t('bot.label.notAvailableBotInputMessage')
-              : undefined
+            onRetiredModel
+              ? t('model.retiredConversation')
+              : disabledInput
+                ? t('bot.label.notAvailableBotInputMessage')
+                : undefined
           }
           canContinue={shouldContinue && messages.length > 1}
           isLoading={postingMessage}

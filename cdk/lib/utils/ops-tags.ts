@@ -8,7 +8,8 @@ export const OPS_PROJECT = "bedrock-chat";
 /** The OPS-1 stage of an environment: the default one is the live deployment. */
 export const opsStage = (envName: string): string =>
   // An environment named "prod" (as in the README's examples) shares the
-  // stage: deploy it and the default one to different accounts or Regions.
+  // stage: deploy it and the default one to different accounts or Regions
+  // (alarm names are per Region; the dashboard name carries the Region).
   envName === "default" ? "prod" : envName;
 
 /** ChatErrors to chat-errors. */

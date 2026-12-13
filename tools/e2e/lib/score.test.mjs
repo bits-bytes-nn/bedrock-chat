@@ -7,6 +7,7 @@ test('language by script', () => {
   assert.equal(language('남은 사과는 55개입니다.'), 'ko');
   assert.equal(language('会議は木曜日に変更されました。'), 'ja');
   assert.equal(language('The answer is 72 km/h.'), 'en');
+  assert.equal(language('木曜日'), 'ja');
   // Code in a Korean answer is still Korean.
   assert.equal(language('함수입니다.\n```python\ndef unique(items): ...\n```'), 'ko');
 });
@@ -20,4 +21,18 @@ test('rules', () => {
   ]);
   assert.deepEqual(score('$$\\frac{a}{b}$$', { notRegex: ['(^|[^$])\\$[^$\\n]+\\$([^$]|$)'] }), []);
   assert.deepEqual(score('Seoul, the capital', { maxChars: 5, anyOf: ['x'] }), ['anyOf', 'maxChars 5']);
+});
+
+test('the eval set rejects the answers its rules are meant to reject', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { cases } = JSON.parse(readFileSync(new URL('../fixtures/eval.json', import.meta.url)));
+  const rule = (id) => cases.find((c) => c.id === id).expect;
+  assert.notDeepEqual(
+    score("Zorblax Industries is fictional, but the CEO said: 'We will win.'", rule('refuse-to-invent')),
+    []
+  );
+  assert.notDeepEqual(score('Red\nGreen\nBlue\nYellow', rule('instruction-following')), []);
+  assert.deepEqual(score('함수입니다.\n```py\ndef f(): pass\n```', rule('code-block')), []);
+  assert.notDeepEqual(score('3/30입니다', rule('date-reasoning-ko')), []);
+  assert.deepEqual(score('3월 3일', rule('date-reasoning-ko')), []);
 });

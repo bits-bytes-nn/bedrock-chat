@@ -1702,7 +1702,7 @@ describe("Dashboard", () => {
       template.findResources("AWS::CloudWatch::Dashboard")
     ) as any[];
     expect(dashboards).toHaveLength(1);
-    expect(dashboards[0].Properties.DashboardName).toBe("bedrock-chat-test");
+    expect(dashboards[0].Properties.DashboardName).toBe("bedrock-chat-test-us-west-2");
     const body = JSON.stringify(dashboards[0].Properties.DashboardBody);
     expect(body).toContain("CostUSD");
     expect(body).toContain("answer_metrics");

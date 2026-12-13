@@ -8,6 +8,9 @@ export const language = (text) => {
   const latin = (text.match(/[A-Za-z]/g) ?? []).length;
   if (hangul > 0 && hangul >= kana) return 'ko';
   if (kana > 0) return 'ja';
+  // Kanji alone (no kana, no hangul) is read as Japanese, the set's only
+  // language written with them.
+  if (/[\u4e00-\u9fff]/.test(text)) return 'ja';
   return latin > 0 ? 'en' : 'other';
 };
 
@@ -31,10 +34,10 @@ export const score = (answer, expect) => {
     broken.push('anyOf');
   }
   for (const pattern of expect.regex ?? []) {
-    if (!new RegExp(pattern).test(answer)) broken.push(`regex ${pattern}`);
+    if (!new RegExp(pattern, expect.regexFlags).test(answer)) broken.push(`regex ${pattern}`);
   }
   for (const pattern of expect.notRegex ?? []) {
-    if (new RegExp(pattern).test(answer)) broken.push(`notRegex ${pattern}`);
+    if (new RegExp(pattern, expect.regexFlags).test(answer)) broken.push(`notRegex ${pattern}`);
   }
   if (expect.language && language(answer) !== expect.language) {
     broken.push(`language ${expect.language}`);

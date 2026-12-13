@@ -1,4 +1,4 @@
-import { CfnOutput, Duration } from "aws-cdk-lib";
+import { CfnOutput, Duration, Stack } from "aws-cdk-lib";
 import { IHttpApi } from "aws-cdk-lib/aws-apigatewayv2";
 import * as cloudwatch from "aws-cdk-lib/aws-cloudwatch";
 import { SnsAction } from "aws-cdk-lib/aws-cloudwatch-actions";
@@ -249,7 +249,8 @@ export class Monitoring extends Construct {
     const stage = opsStage(props.envName);
     const day = Duration.days(1);
     const dashboard = new cloudwatch.Dashboard(this, "Dashboard", {
-      dashboardName: `${OPS_PROJECT}-${stage}`,
+      // Dashboard names are global in an account; alarms are per Region.
+      dashboardName: `${OPS_PROJECT}-${stage}-${Stack.of(this).region}`,
       defaultInterval: Duration.days(14),
     });
     dashboard.addWidgets(
@@ -299,7 +300,8 @@ export class Monitoring extends Construct {
         width: 24,
         height: 6,
         logGroupNames: [props.webSocketLogGroup.logGroupName],
-        // The same query as docs/ADMINISTRATOR.md, Answer metrics.
+        // The chat page's answers (REST answers log to the API handler), a
+        // shorter form of the query in docs/ADMINISTRATOR.md, Answer metrics.
         queryLines: [
           'filter event = "answer_metrics"',
           "stats count(*) as answers, pct(ttft_ms, 50) as ttft_p50, pct(ttft_ms, 95) as ttft_p95, pct(duration_ms, 95) as p95, sum(output) as output_tokens, sum(usd_micros) / 1000000 as usd by model",
