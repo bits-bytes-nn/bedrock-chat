@@ -1,26 +1,18 @@
 import { BaseProps } from '../@types/common';
 import useModel from '../hooks/useModel';
-import { useNewChatCount } from '../hooks/useChat';
 import { Listbox, Transition } from '@headlessui/react';
 import { Fragment } from 'react/jsx-runtime';
-import { useMemo, useEffect } from 'react';
+import { useMemo } from 'react';
 import { PiCaretDown, PiCheck } from 'react-icons/pi';
 import { ModelItem } from '../@types/global-config';
+import { useTranslation } from 'react-i18next';
 
 type Props = BaseProps;
 
 const SwitchBedrockModel: React.FC<Props> = (props) => {
-  const { availableModels, modelId, model, setModelId, restoreSavedModel } =
+  const { t } = useTranslation();
+  const { availableModels, modelId, model, setModelId, modelsError } =
     useModel();
-
-  // A shown conversation sets its own model without saving it; a new chat starts
-  // with the saved one again.
-  const newChatCount = useNewChatCount();
-  useEffect(() => {
-    if (newChatCount > 0) {
-      restoreSavedModel();
-    }
-  }, [newChatCount, restoreSavedModel]);
 
   // Show models grouped by provider, in the order they are defined.
   const groupedModels = useMemo(() => {
@@ -42,7 +34,10 @@ const SwitchBedrockModel: React.FC<Props> = (props) => {
             props.className ?? ''
           } group inline-flex w-auto rounded-sm border-aws-squid-ink-light/50 bg-aws-paper-light p-2 px-3 text-base whitespace-nowrap hover:brightness-75 focus-visible:ring-2 focus-visible:ring-aws-sea-blue-light dark:border-aws-squid-ink-dark/50 dark:bg-aws-paper-dark`}>
           <div className="flex items-center justify-between text-xl font-bold text-dark-gray dark:text-light-gray">
-            <span>{model?.label ?? ''}</span>
+            <span>
+              {model?.label ??
+                (modelsError ? t('error.loadFailed') : t('app.loading'))}
+            </span>
             <PiCaretDown className="ml-2" />
           </div>
         </Listbox.Button>

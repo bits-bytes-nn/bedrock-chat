@@ -1,6 +1,7 @@
 import pytest
 from app.strands_integration.reasoning_tags import (
     ReasoningTagSplitter,
+    has_answer_text,
     split_reasoning_tags,
 )
 
@@ -55,3 +56,33 @@ def test_reasoning_alone_stays_the_text(text: str):
     )
 
     assert message["content"] == [{"text": text}]
+
+
+def test_reasoning_before_a_tool_call_is_reasoning_only():
+    # The tool call is the content; tags in the stored thought would show.
+    message = split_reasoning_tags(
+        {
+            "role": "assistant",
+            "content": [{"text": "<thinking>Search.</thinking>\n"}, {"toolUse": {}}],  # type: ignore[typeddict-item]
+        },
+        "thinking",
+    )
+
+    assert message["content"] == [
+        {"reasoningContent": {"reasoningText": {"text": "Search."}}},
+        {"toolUse": {}},
+    ]
+
+
+@pytest.mark.parametrize("size", [1, 4, 100])
+def test_a_tag_after_answer_text_is_answer_text(size: int):
+    text = "Use <thinking> tags like this </thinking> for that."
+    chunks = [text[i : i + size] for i in range(0, len(text), size)]
+
+    assert stream(chunks) == [(False, text)]
+
+
+def test_has_answer_text():
+    assert not has_answer_text("<thinking>cut off", "thinking")
+    assert has_answer_text("<thinking>x</thinking> 51", "thinking")
+    assert has_answer_text("51", None)

@@ -914,14 +914,25 @@ describe("cdk.json", () => {
     fs.readFileSync(path.join(__dirname, "../../cdk.json"), "utf8")
   ).context;
 
-  // alarmEmail is left out on purpose: a key in cdk.json takes precedence over
-  // cdk.context.json, where a deployment keeps its own address.
-  test("leaves alarmEmail to the deployment", () => {
-    expect(context).not.toHaveProperty("alarmEmail");
+  // A key in cdk.json takes precedence over cdk.context.json, so values that
+  // each deployment sets are left out: the deployment keeps them in
+  // cdk.context.json (ignored by Git) and the schema has their defaults.
+  test.each([
+    ["alarmEmail", ""],
+    ["bedrockRegion", "us-east-1"],
+    ["enableBotStore", true],
+    ["dailyChatCostAlarmUsd", 100],
+  ])("leaves %s to the deployment", (name, value) => {
+    const defaults = resolveBedrockChatParameters(createTestApp()) as Record<
+      string,
+      unknown
+    >;
+
+    expect(context).not.toHaveProperty(name);
+    expect(defaults[name]).toEqual(value);
   });
 
   test.each([
-    ["dailyChatCostAlarmUsd", 100],
     ["maxDedicatedKnowledgeBasesPerUser", 2],
     ["usageAnalysisRetentionDays", 90],
     ["apiThrottleRateLimit", 500],

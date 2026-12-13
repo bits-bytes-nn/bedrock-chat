@@ -14,6 +14,7 @@ from app.repositories.models.conversation import (
 )
 from app.repositories.models.custom_bot_guardrails import BedrockGuardrailsModel
 from app.strands_integration import chat_strands
+from app.strands_integration.converters import message_converter
 from app.strands_integration.converters.message_converter import (
     simple_message_models_to_strands_messages,
 )
@@ -175,3 +176,25 @@ def test_attachments_reach_models_without_document_blocks_as_text():
 
     claude = simple_message_models_to_strands_messages([message], "claude-v5.5-haiku")
     assert sum("document" in block for block in claude[0]["content"]) == 3
+
+
+def test_images_reach_models_without_image_input_as_a_note():
+    # Bedrock rejects image blocks for these models, also in earlier messages.
+    from app.repositories.models.conversation import ImageContentModel
+
+    message = SimpleMessageModel(
+        role="user",
+        content=[
+            ImageContentModel(
+                content_type="image", media_type="image/png", body=b"\x89PNG"
+            ),
+            TextContentModel(content_type="text", body="What is it?"),
+        ],
+    )
+
+    micro = simple_message_models_to_strands_messages(
+        [message], "amazon-nova-micro", prompt_caching_enabled=False
+    )
+    assert micro[0]["content"][0] == message_converter.IMAGE_NOT_READABLE
+    opus = simple_message_models_to_strands_messages([message], "claude-v5.5-opus")
+    assert "image" in opus[0]["content"][0]

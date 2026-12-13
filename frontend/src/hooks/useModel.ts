@@ -78,18 +78,25 @@ export const toModelItems = (
       forceReasoningEnabled: model.reasoning === 'always',
     }));
 
+/** The models that the user saved, for the bot and for new chats in general. */
+export const readSavedModels = (botId: string | null) => ({
+  bot: botId ? localStorage.getItem(botModelKey(botId)) : null,
+  recent: localStorage.getItem(RECENT_MODEL_KEY),
+});
+
 /** The model in use, from the most to the least specific choice. */
 export const selectModelId = (
   models: readonly ModelItem[],
   state: Pick<ModelState, 'botId' | 'requested'>,
+  saved: { bot: string | null; recent: string | null },
   defaultModel: string | undefined
 ): Model | undefined =>
   resolveModelId(
     models.map((model) => model.modelId),
     [
       state.requested?.botId === state.botId ? state.requested?.model : null,
-      state.botId ? localStorage.getItem(botModelKey(state.botId)) : null,
-      localStorage.getItem(RECENT_MODEL_KEY),
+      saved.bot,
+      saved.recent,
       defaultModel,
     ]
   );
@@ -103,7 +110,7 @@ export const useModelLabel = (modelId: Model | undefined): string => {
 const useModel = () => {
   const { t } = useTranslation();
   const { getGlobalConfig } = useGlobalConfig();
-  const { data: globalConfig } = getGlobalConfig();
+  const { data: globalConfig, error: modelsError } = getGlobalConfig();
   const { botId, activeModels, requested, request } = useModelState();
 
   const availableModels = useMemo(
@@ -120,6 +127,7 @@ const useModel = () => {
       selectModelId(
         availableModels,
         { botId, requested },
+        readSavedModels(botId),
         globalConfig?.defaultModel
       ),
     [availableModels, requested, botId, globalConfig?.defaultModel]
@@ -142,6 +150,8 @@ const useModel = () => {
   return {
     /** Undefined until the configuration with the models has arrived. */
     modelId,
+    /** Set when the configuration with the models could not be loaded. */
+    modelsError,
     model,
     availableModels,
     setModelId,

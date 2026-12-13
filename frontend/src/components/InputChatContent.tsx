@@ -45,8 +45,7 @@ import {
   textToBase64,
 } from '../utils/ConversionUtils';
 import useAttachmentApi from '../hooks/useAttachmentApi';
-import { useNewChatCount } from '../hooks/useChat';
-import { useLocation } from 'react-router-dom';
+import { useNewChatCount, usePageCount } from '../hooks/useChat';
 import {
   RESIZED_JPEG_QUALITY,
   getPastedImages,
@@ -170,8 +169,6 @@ const useInputChatContentState = create<{
     get().attachedFiles.reduce((total, file) => total + file.content.length, 0),
 }));
 
-const CONVERSATION_PATH = /^\/[0-9A-Z]{26}$/;
-
 const InputChatContent = forwardRef<HTMLElement, Props>(
   (props, focusInputRef) => {
     const { t } = useTranslation();
@@ -251,21 +248,9 @@ const InputChatContent = forwardRef<HTMLElement, Props>(
     }, []);
 
     // Attachments and conversions belong to the conversation they were added in.
-    // Leaving it means navigating or starting a new chat; a new chat getting its
-    // address is not leaving.
-    const location = useLocation();
-    const page = useRef(location.pathname);
-    const openedNewChat = (location.state as { openedNewChat?: string } | null)
-      ?.openedNewChat;
-    const isNewChatGettingItsAddress =
-      openedNewChat !== undefined &&
-      location.pathname === `/${openedNewChat}` &&
-      // Coming back to the entry later is leaving the shown conversation.
-      !CONVERSATION_PATH.test(page.current);
-    if (!isNewChatGettingItsAddress) {
-      page.current = location.pathname;
-    }
-    const pathname = page.current;
+    // Leaving it means opening another conversation or starting a new chat; a
+    // new chat getting its address is not leaving.
+    const pageCount = usePageCount();
     const newChatCount = useNewChatCount();
     useEffect(() => {
       return () => {
@@ -276,7 +261,7 @@ const InputChatContent = forwardRef<HTMLElement, Props>(
         clearBase64EncodedImages();
         clearAttachedFiles();
       };
-    }, [pathname, newChatCount, clearBase64EncodedImages, clearAttachedFiles]);
+    }, [pageCount, newChatCount, clearBase64EncodedImages, clearAttachedFiles]);
 
     const disabledSend = useMemo(() => {
       return (

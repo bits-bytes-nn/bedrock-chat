@@ -7,6 +7,7 @@ from typing import TypeGuard
 
 from app.bedrock import (
     is_document_supported,
+    is_image_supported,
     is_prompt_caching_automatic,
     is_prompt_caching_supported,
     is_unsigned_reasoning_content_supported,
@@ -35,6 +36,11 @@ from app.strands_integration.converters.content_converter import (
 )
 
 logger = logging.getLogger(__name__)
+
+IMAGE_NOT_READABLE: ContentBlock = {
+    "text": "[An image is attached, but this model cannot read images. "
+    "Another model can.]"
+}
 
 
 def _is_conversation_role(role: str) -> TypeGuard[Role]:
@@ -104,6 +110,11 @@ def simple_message_models_to_strands_messages(
 
         if c.content_type == "attachment" and not is_document_supported(model):
             return attachment_content_model_to_text_blocks(c)
+
+        # An image of an earlier message, after the chat moved to a model
+        # without images, which Bedrock would reject.
+        if c.content_type == "image" and not is_image_supported(model):
+            return [IMAGE_NOT_READABLE]
 
         if c.content_type == "text":
             if is_last_user and grounding_source:

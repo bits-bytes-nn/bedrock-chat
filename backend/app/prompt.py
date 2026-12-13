@@ -1,6 +1,5 @@
-from app.model_registry import get_model_spec
+from app.model_registry import get_model_spec, type_model_name
 from app.vector_search import SearchResult
-from app.model_registry import type_model_name
 
 
 def build_rag_prompt(
@@ -81,12 +80,10 @@ first answer [^1].
         inserted_prompt += """
 Do NOT include citations in the format [^<source_id>] in your answer.
 """
-        if get_model_spec(model).good_citation_examples_only:
-            # Without good examples to give, none.
-            pass
-
-        else:
-            # For other models, suppress output of Markdown-style citation.
+        # Models that copy bad examples get no examples here, since all of
+        # them would show citations.
+        if not get_model_spec(model).good_citation_examples_only:
+            # Suppress output of Markdown-style citation.
             inserted_prompt += """
 Followings are examples of how to answer.
 

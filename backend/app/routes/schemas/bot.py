@@ -10,7 +10,6 @@ from typing import (
     Optional,
     Self,
     Type,
-    get_args,
 )
 
 from app.routes.schemas.base import BaseSchema

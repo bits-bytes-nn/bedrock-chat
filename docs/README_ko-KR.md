@@ -309,7 +309,7 @@ npx cdk deploy --require-approval never --all
 ```
 
 > [!NOTE]
-> 배포 환경별 값은 `-c`로 넘기세요(예: `npx cdk deploy --all -c bedrockRegion=ap-northeast-2`). 명령행 컨텍스트는 `cdk.json`보다 우선하지만, `cdk.context.json`의 값은 `cdk.json`에 같은 키가 있으면 적용되지 않습니다. 숫자와 `true`/`false` 값은 `-c`로 넘길 수 있지만, 목록과 객체(예: `allowedIpV4AddressRanges`)는 `cdk.json`이나 `--cdk-json-override`로 지정해야 합니다. 파라미터를 `parameter.ts`에서 가져오는 경우(`default` 항목이 있거나 `-c envName=...`을 지정한 경우)에는 `cdk.json`, `cdk.context.json`, `-c` 값이 모두 무시됩니다. `alarmEmail`을 어디에 둘지는 [알람과 API 요청 제한](#알람과-api-요청-제한)을 참고하세요.
+> 배포 환경별 값은 Git이 무시하는 `cdk/cdk.context.json`에 두거나 `-c`로 넘기세요. `cdk.json`은 배포마다 다른 값인 `bedrockRegion`, `enableBotStore`, `dailyChatCostAlarmUsd`, `alarmEmail`을 일부러 정의하지 않으므로(기본값은 각각 `us-east-1`, `true`, `100`, 없음), 예를 들어 `cdk/cdk.context.json`에 `{"bedrockRegion": "ap-northeast-2", "enableBotStore": false}`를 두면 이후 모든 배포에 적용됩니다. 명령행 컨텍스트는 두 파일보다 우선하고, `cdk.context.json`의 값은 `cdk.json`에 같은 키가 있으면 적용되지 않습니다. 숫자와 `true`/`false` 값은 `-c`로 넘길 수 있지만, 목록과 객체(예: `allowedIpV4AddressRanges`)는 `cdk.json`이나 `--cdk-json-override`로 지정해야 합니다. 파라미터를 `parameter.ts`에서 가져오는 경우(`default` 항목이 있거나 `-c envName=...`을 지정한 경우)에는 `cdk.json`, `cdk.context.json`, `-c` 값이 모두 무시됩니다. `alarmEmail`을 어디에 둘지는 [알람과 API 요청 제한](#알람과-api-요청-제한)을 참고하세요.
 
 - 다음과 같은 출력이 표시됩니다. 웹 앱의 URL은 `BedrockChatStack.FrontendURL`에 출력되므로 브라우저에서 접속하시기 바랍니다.
 
@@ -451,7 +451,8 @@ npx cdk deploy --all
 관리자 가이드의 [업그레이드](./ADMINISTRATOR_ko-KR.md#업그레이드)도 함께 참고하세요.
 
 - **이름 있는 환경의 공유 지식 기반**: `default`가 아닌 환경은 이제 Bedrock 리전에 자체 공유 지식 기반 스택 `<envPrefix>-BrChatSharedKbStack`을 사용합니다. 이전에는 모든 환경이 `BrChatSharedKbStack`을 사용했으며, 이름 있는 환경의 봇은 다시 동기화될 때까지 이 스택의 지식 기반 ID를 그대로 가집니다. 옮기려면 해당 환경에서 공유 지식 기반을 쓰는 봇에 `SyncStatus='QUEUED'`를 지정하고, 그 환경의 상태 머신(출력 `EmbeddingStateMachineArn`)을 시작하세요. 명령은 [지식 기반의 멀티 테넌트 사용](#지식-기반의-멀티-테넌트-사용)을 참고하세요. 기존 `BrChatSharedKbStack`은 자동으로 삭제되지 않습니다. 같은 계정과 Bedrock 리전에 `default` 환경이 배포되어 있지 않고(이 환경이 이 스택을 사용합니다), 모든 환경의 봇 테이블(출력 `BotTableNameV3`)에서 `BedrockKnowledgeBase.knowledge_base_id`가 이 스택의 `KnowledgeBaseId*` 출력값과 같은 항목이 없을 때만 CloudFormation에서 삭제하세요.
-- **`cdk.context.json`의 값**: 이제 `cdk.json`에 `defaultModel`, `titleModel`, `logoPath`, `dailyChatCostAlarmUsd`, `maxDedicatedKnowledgeBasesPerUser`, `usageAnalysisRetentionDays`, `apiThrottleRateLimit`, `apiThrottleBurstLimit`가 정의되어 있습니다. `cdk/cdk.context.json`에 둔 이 키의 값은 `cdk.json`이 우선하므로 적용되지 않습니다. `cdk.json`으로 옮기거나 `-c`로 넘기세요.
+- **`cdk.context.json`의 값**: `cdk.json`에는 `defaultModel`, `titleModel`, `logoPath`, `maxDedicatedKnowledgeBasesPerUser`, `usageAnalysisRetentionDays`, `apiThrottleRateLimit`, `apiThrottleBurstLimit`이 정의되어 있습니다. 이 키의 값을 `cdk/cdk.context.json`에 두면 `cdk.json`이 우선하므로 무시됩니다. `cdk.json`으로 옮기거나 `-c`로 넘기세요. `bedrockRegion`, `enableBotStore`, `dailyChatCostAlarmUsd`는 이제 `cdk.json`에 없습니다. `cdk.json`의 값(`us-east-1`, `true`, `100`)에 기대던 배포는 같은 기본값을 받고, `-c`로 넘기던 배포는 대신 `cdk/cdk.context.json`에 둘 수 있습니다.
+- **전체 허용 목록의 프런트엔드 WAF**: 모든 주소를 허용하는 IP 목록은 이제 프런트엔드와 Cognito 웹 ACL을 만들지 않습니다. `cdk deploy --all`은 기존 `us-east-1`의 `FrontendWafStack`을 남기므로, 배포한 뒤 CloudFormation에서 삭제하세요.
 
 ## 기타
 

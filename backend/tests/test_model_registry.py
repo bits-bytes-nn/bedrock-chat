@@ -140,6 +140,14 @@ class TestGenerationParamsToConverseConfiguration(unittest.TestCase):
 
         self.assertEqual(config["inferenceConfig"], {"maxTokens": 2000})
 
+    def test_grok_sends_only_max_tokens(self):
+        config = generation_params_to_converse_configuration(
+            "grok-4.7", generation_params()
+        )
+
+        self.assertEqual(config["inferenceConfig"], {"maxTokens": 2000})
+        self.assertNotIn("additionalModelRequestFields", config)
+
     def test_nova_caps_top_k(self):
         config = generation_params_to_converse_configuration(
             "amazon-nova-pro", generation_params(top_k=500)
@@ -183,6 +191,11 @@ class TestCalculatePrice(unittest.TestCase):
             model_registry.CLAUDE_CACHE_TTL
         ]
         self.assertAlmostEqual(spec.price.cache_write_input, spec.price.input * factor)
+
+    def test_nova_cache_writes_are_free(self):
+        price = calculate_price("amazon-nova-pro", 0, 0, 0, 1000)
+
+        self.assertEqual(price, 0.0)
 
     def test_uses_input_price_when_cache_prices_are_missing(self):
         price = calculate_price("gpt-oss-120b", 1000, 1000, 1000, 1000)

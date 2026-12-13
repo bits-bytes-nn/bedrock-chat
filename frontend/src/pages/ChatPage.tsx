@@ -178,7 +178,7 @@ const ChatPage: React.FC = () => {
     messages,
     conversationId,
     conversation,
-    setConversationId,
+    openConversation,
     hasError,
     retryPostChat,
     setCurrentMessageId,
@@ -279,7 +279,7 @@ const ChatPage: React.FC = () => {
   }, [botId, isAvailabilityBot, isLoadingBot]);
 
   useEffect(() => {
-    setConversationId(paramConversationId ?? '');
+    openConversation(paramConversationId ?? '');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paramConversationId]);
 

@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom';
+import useSearchEnabled from '../hooks/useSearchEnabled';
 import React, {
   useCallback,
   useMemo,
@@ -37,6 +39,7 @@ type Props = BaseProps & {
 };
 
 const DialogShareBot: React.FC<Props> = (props) => {
+  const searchEnabled = useSearchEnabled();
   const { t } = useTranslation();
 
   const [labelCopy, setLabelCopy] = useState(t('bot.button.copy'));
@@ -222,11 +225,14 @@ const DialogShareBot: React.FC<Props> = (props) => {
                 <Trans
                   i18nKey="bot.shareDialog.on.content"
                   components={{
-                    Link: (
-                      <a
-                        href="/bot/discover"
+                    // Without search there is no Discover page to find bots on.
+                    Link: searchEnabled ? (
+                      <Link
+                        to="/bot/discover"
                         className="italic text-aws-sea-blue-light underline dark:text-aws-link-dark"
                       />
+                    ) : (
+                      <span />
                     ),
                   }}
                 />

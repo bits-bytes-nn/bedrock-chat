@@ -13,6 +13,7 @@ from app.bedrock import (
 )
 from app.metrics import emit_chat_cost, emit_metric
 from app.model_registry import active_model_field_name, get_model_spec
+from app.strands_integration.reasoning_tags import has_answer_text
 from mypy_boto3_bedrock_runtime.type_defs import MessageTypeDef
 from app.prompt import (
     CONTINUE_PROMPT,
@@ -594,8 +595,10 @@ def post_process_result(
 
     # An answer cut off before any text, e.g. while reasoning, has nothing to
     # continue from.
+    reasoning_tag = get_model_spec(message.model).reasoning_tag
     conversation.should_continue = stop_reason == "max_tokens" and any(
-        isinstance(c, TextContentModel) for c in message.content
+        isinstance(c, TextContentModel) and has_answer_text(c.body, reasoning_tag)
+        for c in message.content
     )
 
     fit_answer(conversation, message, related_documents)
