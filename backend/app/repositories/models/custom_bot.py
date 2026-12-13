@@ -1,5 +1,5 @@
 import logging
-from typing import Annotated, Any, Dict, List, Literal, Optional, Self, Type, get_args
+from typing import Annotated, Any, Dict, List, Literal, Optional, Self, Type
 
 from app.config import DEFAULT_GENERATION_CONFIG
 from app.repositories.models.common import DynamicBaseModel, Float, SecureString

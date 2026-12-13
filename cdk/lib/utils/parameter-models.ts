@@ -19,6 +19,21 @@ export const BotStoreLanguageSchema = z.enum([
   "ms",
 ]);
 
+const ALL_IPV6 = [
+  "0000:0000:0000:0000:0000:0000:0000:0000/1",
+  "8000:0000:0000:0000:0000:0000:0000:0000/1",
+];
+
+// A list of CIDR ranges, trimmed and without blank entries, so that the WAF
+// IP sets and the check whether the list restricts anything see the same list.
+const ipRanges = (defaults: string[]) =>
+  z
+    .array(z.string())
+    .default(defaults)
+    .transform((ranges) =>
+      ranges.map((range) => range.trim()).filter((range) => range !== "")
+    );
+
 /**
  * A boolean from cdk.json or parameter.ts, or "true" or "false" from a `-c` option,
  * which the CDK CLI passes as a string. Anything else is rejected.
@@ -106,24 +121,10 @@ const BedrockChatParametersSchema = BaseParametersSchema.extend({
   enableFrontendIpv6: contextBoolean.default(true),
 
   // IP address restrictions - enforced by WAF if enabled
-  allowedIpV4AddressRanges: z
-    .array(z.string())
-    .default(["0.0.0.0/1", "128.0.0.0/1"]),
-  allowedIpV6AddressRanges: z
-    .array(z.string())
-    .default([
-      "0000:0000:0000:0000:0000:0000:0000:0000/1",
-      "8000:0000:0000:0000:0000:0000:0000:0000/1",
-    ]),
-  publishedApiAllowedIpV4AddressRanges: z
-    .array(z.string())
-    .default(["0.0.0.0/1", "128.0.0.0/1"]),
-  publishedApiAllowedIpV6AddressRanges: z
-    .array(z.string())
-    .default([
-      "0000:0000:0000:0000:0000:0000:0000:0000/1",
-      "8000:0000:0000:0000:0000:0000:0000:0000/1",
-    ]),
+  allowedIpV4AddressRanges: ipRanges(["0.0.0.0/1", "128.0.0.0/1"]),
+  allowedIpV6AddressRanges: ipRanges(ALL_IPV6),
+  publishedApiAllowedIpV4AddressRanges: ipRanges(["0.0.0.0/1", "128.0.0.0/1"]),
+  publishedApiAllowedIpV6AddressRanges: ipRanges(ALL_IPV6),
 
   // Optional list of allowed countries specified as ISO 3166-1 alpha-2 codes
   allowedCountries: z.array(z.string()).default([]),

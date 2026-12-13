@@ -155,22 +155,22 @@ def converse_with_strands(
 
     stream_text = streaming(on_stream, is_text=True)
     stream_reasoning = streaming(on_reasoning, is_text=False)
-    # One splitter per model call: a call may end inside its tag.
-    splitters = [ReasoningTagSplitter(reasoning_tag)] if reasoning_tag else []
+    # Reset for each model call: a call may end inside its tag.
+    splitter = ReasoningTagSplitter(reasoning_tag) if reasoning_tag else None
 
     def emit(parts: list[tuple[bool, str]]):
         for is_reasoning, part in parts:
             (stream_reasoning if is_reasoning else stream_text)(part)
 
     def on_text(text: str):
-        if not splitters:
+        if splitter is None:
             return stream_text(text)
-        emit(splitters[0].feed(text))
+        emit(splitter.feed(text))
 
     def end_model_call():
-        if splitters and reasoning_tag:
-            emit(splitters[0].flush())
-            splitters[0] = ReasoningTagSplitter(reasoning_tag)
+        if splitter is not None:
+            emit(splitter.flush())
+            splitter.reset()
 
     agent.callback_handler = create_callback_handler(
         on_stream=on_text,

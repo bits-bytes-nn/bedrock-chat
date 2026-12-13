@@ -1,42 +1,57 @@
 /**
- * Whether IP allow lists cover every address of their family. An allow list
- * that does is no restriction, so no WAF web ACL is needed for it: such an ACL
- * costs a monthly fee and blocks nothing.
+ * Whether IP allow lists restrict anything. Lists that are empty or cover every
+ * IPv4 and IPv6 address need no WAF web ACL: such an ACL costs a monthly fee
+ * and blocks nothing.
  */
 
-const parse = (
-  cidr: string
-): { start: bigint; end: bigint; bits: number } | undefined => {
-  const [address, prefixText] = cidr.trim().split("/");
-  const isV6 = address.includes(":");
-  const bits = isV6 ? 128 : 32;
-  const prefix = prefixText === undefined ? bits : Number(prefixText);
-  if (!Number.isInteger(prefix) || prefix < 0 || prefix > bits) {
-    return undefined;
+type Interval = { start: bigint; end: bigint };
+
+const PREFIX = /^\d{1,3}$/;
+const OCTET = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/;
+const GROUP = /^[0-9a-fA-F]{1,4}$/;
+
+const fail = (cidr: string): never => {
+  throw new Error(`Invalid IP address range: "${cidr}"`);
+};
+
+const v6Groups = (address: string, cidr: string): string[] => {
+  const halves = address.split("::");
+  if (halves.length > 2) {
+    fail(cidr);
+  }
+  const split = (part: string) => (part ? part.split(":") : []);
+  if (halves.length === 1) {
+    return split(address);
+  }
+  const [head, tail] = [split(halves[0]), split(halves[1])];
+  const missing = 8 - head.length - tail.length;
+  return missing < 1 ? fail(cidr) : [...head, ...Array(missing).fill("0"), ...tail];
+};
+
+const parse = (cidr: string): { bits: number; interval: Interval } => {
+  const parts = cidr.trim().split("/");
+  if (parts.length !== 2 || !PREFIX.test(parts[1])) {
+    fail(cidr);
+  }
+  const [address, prefixText] = parts;
+  const bits = address.includes(":") ? 128 : 32;
+  const prefix = Number(prefixText);
+  if (prefix > bits) {
+    fail(cidr);
   }
   let value = 0n;
-  if (isV6) {
-    const [head, tail] = address.split("::");
-    const headGroups = head ? head.split(":") : [];
-    const tailGroups = tail ? tail.split(":") : [];
-    const groups =
-      tail === undefined
-        ? headGroups
-        : [
-            ...headGroups,
-            ...Array(8 - headGroups.length - tailGroups.length).fill("0"),
-            ...tailGroups,
-          ];
-    if (groups.length !== 8) {
-      return undefined;
+  if (bits === 128) {
+    const groups = v6Groups(address, cidr);
+    if (groups.length !== 8 || !groups.every((g) => GROUP.test(g))) {
+      fail(cidr);
     }
     for (const group of groups) {
-      value = (value << 16n) + BigInt(parseInt(group || "0", 16));
+      value = (value << 16n) + BigInt(parseInt(group, 16));
     }
   } else {
-    const octets = address.split(".").map(Number);
-    if (octets.length !== 4 || octets.some((o) => !(o >= 0 && o <= 255))) {
-      return undefined;
+    const octets = address.split(".");
+    if (octets.length !== 4 || !octets.every((o) => OCTET.test(o))) {
+      fail(cidr);
     }
     for (const octet of octets) {
       value = (value << 8n) + BigInt(octet);
@@ -44,16 +59,14 @@ const parse = (
   }
   const size = 1n << BigInt(bits - prefix);
   const start = value - (value % size);
-  return { start, end: start + size - 1n, bits };
+  return { bits, interval: { start, end: start + size - 1n } };
 };
 
-const coversAll = (ranges: string[], bits: number): boolean => {
-  const intervals = ranges
-    .map(parse)
-    .filter((r): r is NonNullable<typeof r> => r !== undefined && r.bits === bits)
-    .sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
+const coversAll = (intervals: Interval[], bits: number): boolean => {
   let next = 0n;
-  for (const { start, end } of intervals) {
+  for (const { start, end } of [...intervals].sort((a, b) =>
+    a.start < b.start ? -1 : a.start > b.start ? 1 : 0
+  )) {
     if (start > next) {
       return false;
     }
@@ -64,10 +77,25 @@ const coversAll = (ranges: string[], bits: number): boolean => {
   return next === 1n << BigInt(bits);
 };
 
-/** Whether the lists allow only some IPv4 or IPv6 addresses. */
+/**
+ * Whether the lists allow only some addresses.
+ *
+ * @throws Error for a range that is not an IPv4 or IPv6 CIDR, which WAF would
+ *   reject as well.
+ */
 export const restrictsAddresses = (
   allowedIpV4AddressRanges: string[],
   allowedIpV6AddressRanges: string[]
-): boolean =>
-  !coversAll(allowedIpV4AddressRanges, 32) ||
-  !coversAll(allowedIpV6AddressRanges, 128);
+): boolean => {
+  // Blank entries are no ranges.
+  const ranges = [...allowedIpV4AddressRanges, ...allowedIpV6AddressRanges].filter(
+    (range) => range.trim() !== ""
+  );
+  if (ranges.length === 0) {
+    return false;
+  }
+  const parsed = ranges.map(parse);
+  const of = (bits: number) =>
+    parsed.filter((r) => r.bits === bits).map((r) => r.interval);
+  return !coversAll(of(32), 32) || !coversAll(of(128), 128);
+};

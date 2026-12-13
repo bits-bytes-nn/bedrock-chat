@@ -75,8 +75,9 @@ class ModelSpec:
     cache_points_by_strands: bool = False
     # Citation examples in the prompt: some models copy the bad examples.
     good_citation_examples_only: bool = False
-    # Reasoning blocks without a signature cannot be sent back to these models.
-    accepts_unsigned_reasoning: bool = True
+    # Whether reasoning blocks without a signature can be sent back (verified
+    # with Converse calls; Claude rejects them: "signature: Field required").
+    accepts_unsigned_reasoning: bool = False
     # The tag that wraps reasoning written into the answer text, such as Nova's
     # <thinking> before a tool call. It is shown and stored as reasoning.
     reasoning_tag: str | None = None
@@ -140,14 +141,13 @@ def _gpt(bedrock_id: str, label: str, price: ModelPrice) -> ModelSpec:
         supports_top_p=False,
         supports_stop_sequences=False,
         supports_documents=False,
-        accepts_unsigned_reasoning=False,
     )
 
 
 def _nova(
     bedrock_id: str, label: str, price: ModelPrice, *, supports_images: bool = True
 ) -> ModelSpec:
-    """Amazon Nova. Its tagged reasoning has no signature and is not sent back."""
+    """Amazon Nova. Its tagged reasoning has no signature, so it is not sent back."""
     return ModelSpec(
         bedrock_id=bedrock_id,
         provider="amazon",
@@ -157,7 +157,6 @@ def _nova(
         defaults=DEFAULT_NOVA_GENERATION_CONFIG,
         top_k_field="nova",
         prompt_caching=frozenset({"system", "message"}),
-        accepts_unsigned_reasoning=False,
         reasoning_tag="thinking",
         good_citation_examples_only=True,
     )
@@ -177,6 +176,8 @@ def _grok(bedrock_id: str, label: str, price: ModelPrice) -> ModelSpec:
         supports_top_p=False,
         supports_stop_sequences=False,
         supports_documents=False,
+        # Grok takes its reasoning back without the signature, too.
+        accepts_unsigned_reasoning=True,
     )
 
 
@@ -201,7 +202,6 @@ def _gpt_oss(bedrock_id: str, label: str, price: ModelPrice) -> ModelSpec:
         default_max_tokens=8192,
         reasoning="always",
         supports_stop_sequences=False,
-        accepts_unsigned_reasoning=False,
     )
 
 

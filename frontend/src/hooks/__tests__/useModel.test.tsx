@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { ModelConfig } from '../../@types/global-config';
-import { selectModelId, toModelItems, useModelState } from '../useModel';
+import {
+  readSavedModels,
+  selectModelId,
+  toModelItems,
+  useModelState,
+} from '../useModel';
 
 const model = (
   modelId: string,
@@ -26,8 +31,15 @@ const items = (activeModels?: Record<string, boolean>) =>
   toModelItems(MODELS, activeModels, () => '');
 
 /** The model the page uses for the current store state. */
-const selected = (activeModels?: Record<string, boolean>) =>
-  selectModelId(items(activeModels), useModelState.getState(), DEFAULT);
+const selected = (activeModels?: Record<string, boolean>) => {
+  const state = useModelState.getState();
+  return selectModelId(
+    items(activeModels),
+    state,
+    readSavedModels(state.botId),
+    DEFAULT
+  );
+};
 
 describe('model selection', () => {
   const storage = new Map<string, string>();
@@ -58,7 +70,12 @@ describe('model selection', () => {
 
   test('has no model until the models arrive', () => {
     expect(
-      selectModelId([], useModelState.getState(), DEFAULT)
+      selectModelId(
+        [],
+        useModelState.getState(),
+        { bot: null, recent: 'claude-v5.5-opus' },
+        DEFAULT
+      )
     ).toBeUndefined();
   });
 

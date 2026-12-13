@@ -7,6 +7,7 @@ from typing import TypeGuard
 
 from app.bedrock import (
     is_document_supported,
+    is_image_supported,
     is_prompt_caching_automatic,
     is_prompt_caching_supported,
     is_unsigned_reasoning_content_supported,
@@ -35,6 +36,12 @@ from app.strands_integration.converters.content_converter import (
 )
 
 logger = logging.getLogger(__name__)
+
+NO_ANSWER_TEXT: ContentBlock = {"text": "(The answer ended before any text.)"}
+IMAGE_NOT_READABLE: ContentBlock = {
+    "text": "[An image is attached, but this model cannot read images. "
+    "Another model can.]"
+}
 
 
 def _is_conversation_role(role: str) -> TypeGuard[Role]:
@@ -94,16 +101,23 @@ def simple_message_models_to_strands_messages(
     def process_content(
         c: ContentModel, role: str, is_last_user: bool
     ) -> list[ContentBlock]:
-        # Drop unsigned reasoning blocks for models that reject them, such as GPT-OSS
+        # Drop unsigned reasoning blocks for models that reject them. A redacted
+        # block is signed by its encrypted content.
         if (
             not is_unsigned_reasoning_content_supported(model)
             and c.content_type == "reasoning"
             and not getattr(c, "signature", None)
+            and not getattr(c, "redacted_content", None)
         ):
             return []
 
         if c.content_type == "attachment" and not is_document_supported(model):
             return attachment_content_model_to_text_blocks(c)
+
+        # An image of an earlier message, after the chat moved to a model
+        # without images, which Bedrock would reject.
+        if c.content_type == "image" and not is_image_supported(model):
+            return [IMAGE_NOT_READABLE]
 
         if c.content_type == "text":
             if is_last_user and grounding_source:
@@ -125,7 +139,10 @@ def simple_message_models_to_strands_messages(
                 block
                 for c in message.content
                 for block in process_content(c, message.role, i == last_user)
-            ],
+            ]
+            # An answer cut off while reasoning has nothing left once its
+            # reasoning is dropped, and Bedrock rejects an empty message.
+            or ([NO_ANSWER_TEXT] if message.role == "assistant" else []),
         }
         for i, message in enumerate(simple_messages)
         if _is_conversation_role(message.role)

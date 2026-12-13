@@ -24,6 +24,12 @@ import {
   convertMessageMapToArray,
   reuseUnchangedMessages,
 } from '../utils/MessageUtils';
+import {
+  answeringElsewhere,
+  isAnsweringHere,
+  isStillOnNewChat,
+  leavesPage,
+} from '../utils/ChatState';
 import useModel from './useModel';
 import {
   canContinueAnswer,
@@ -103,7 +109,15 @@ const useChatState = create<{
   // The conversation that the message is posted to. Other conversations can
   // still load while it streams.
   postingConversationId: string | null;
+  // The new chat that it was posted from, since new chats share the empty ID.
+  postingNewChatCount: number | null;
   setPostingMessage: (b: boolean) => void;
+  // Incremented when the page opens another conversation, which ends the
+  // attachments of the one it leaves. A new chat getting its ID is not that.
+  pageCount: number;
+  /** The bot of the new chat page, which tells two new chats apart. */
+  pageBotId: string | null;
+  openConversation: (id: string, botId?: string | null) => void;
   // Incremented by every new chat, so that a finished new conversation does not
   // reopen after the user has started another one.
   newChatCount: number;
@@ -142,11 +156,25 @@ const useChatState = create<{
     },
     postingMessage: false,
     postingConversationId: null,
+    postingNewChatCount: null,
     setPostingMessage: (b) => {
       set((state) => ({
         postingMessage: b,
         postingConversationId: b ? state.conversationId : null,
+        postingNewChatCount: b ? state.newChatCount : null,
       }));
+    },
+    pageCount: 0,
+    pageBotId: null,
+    openConversation: (id, botId = null) => {
+      set((state) => {
+        const leaves = leavesPage(state, id, botId);
+        return {
+          conversationId: id,
+          pageBotId: botId ?? null,
+          pageCount: leaves ? state.pageCount + 1 : state.pageCount,
+        };
+      });
     },
     newChatCount: 0,
     chats: {},
@@ -296,6 +324,8 @@ export const useIsGeneratedTitle = () =>
   useChatState((state) => state.isGeneratedTitle);
 export const useNewChatCount = () =>
   useChatState((state) => state.newChatCount);
+/** Incremented when the page opens another conversation. */
+export const usePageCount = () => useChatState((state) => state.pageCount);
 /** Drop the messages of every conversation, for example when the user signs out. */
 export const clearChats = () => useChatState.setState({ chats: {} });
 export const useNewChat = () => {
@@ -339,6 +369,9 @@ const useChat = () => {
     setConversationId,
     postingMessage,
     postingConversationId,
+    postingNewChatCount,
+    newChatCount: shownNewChatCount,
+    openConversation,
     setPostingMessage,
     setMessages,
     pushMessage,
@@ -357,8 +390,11 @@ const useChat = () => {
   } = useChatState();
 
   const navigate = useNavigate();
+  const posting = { postingMessage, postingConversationId, postingNewChatCount };
+  const shown = { conversationId, newChatCount: shownNewChatCount };
   const { post: postStreaming } = usePostMessageStreaming();
-  const { modelId, setModelIdWithoutSaving, availableModels } = useModel();
+  const { modelId, setModelIdWithoutSaving, restoreSavedModel, availableModels } =
+    useModel();
 
   const conversationApi = useConversationApi();
   const { refetchConversation } = conversationApi;
@@ -414,16 +450,23 @@ const useChat = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conversationId]);
 
-  const supportReasoning = useMemo(() => {
-    // If existing conversation data, use that model
-    const postedModel = getPostedModel();
-    // Before data is obtained, use the currently selected model
-    const effectiveModel = postedModel || modelId;
-    // Check if the model supports reasoning
-    return availableModels.some(
-      (m) => m.modelId === effectiveModel && m.supportReasoning
-    );
-  }, [modelId, availableModels, getPostedModel]);
+  // The shown conversation's model, or the selected one for a new chat.
+  const postedModel = getPostedModel();
+  const supportReasoning = useMemo(
+    () =>
+      availableModels.some(
+        (m) => m.modelId === (postedModel || modelId) && m.supportReasoning
+      ),
+    [postedModel, modelId, availableModels]
+  );
+
+  // A new chat starts with the saved model, also after Back from a conversation
+  // that showed its own.
+  useEffect(() => {
+    if (conversationId === '') {
+      restoreSavedModel();
+    }
+  }, [conversationId, restoreSavedModel]);
 
   // Updates the state so that the page shows the change at once
   const pushNewMessage = (
@@ -560,11 +603,15 @@ const useChat = () => {
             // The address of the conversation, so that a reload or a bookmark
             // opens it; after the list sync, which tells its bot. Not a new
             // page: the chat goes on where it was.
-            if (stillHere && window.location.pathname === newChatPath) {
-              navigate(`/${newConversationId}`, {
-                replace: true,
-                state: { openedNewChat: newConversationId },
-              });
+            if (
+              stillHere &&
+              isStillOnNewChat(useChatState.getState(), {
+                newChatCount,
+                conversationId: newConversationId,
+              }) &&
+              window.location.pathname === newChatPath
+            ) {
+              navigate(`/${newConversationId}`, { replace: true });
             }
           })
         );
@@ -818,13 +865,11 @@ const useChat = () => {
     loadingConversation,
     conversationError,
     postingMessage: postingMessage || loadingConversation,
-    // Whether the message being posted belongs to the shown conversation.
-    isStreamingHere: postingMessage && postingConversationId === conversationId,
-    /** The conversation whose answer is being written, when it is another one. */
-    answeringConversationId:
-      postingMessage && postingConversationId !== conversationId
-        ? postingConversationId
-        : null,
+    // Whether the message being posted belongs to the shown chat.
+    openConversation,
+    isStreamingHere: isAnsweringHere(posting, shown),
+    /** The chat whose answer is being written, when it is another one. */
+    answeringConversationId: answeringElsewhere(posting, shown),
     isGeneratedTitle,
     setIsGeneratedTitle,
     newChat,

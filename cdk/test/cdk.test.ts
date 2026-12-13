@@ -1633,3 +1633,24 @@ describe("IP allow lists", () => {
     template.resourceCountIs("AWS::WAFv2::WebACL", 2);
   });
 });
+
+describe("Bot store off", () => {
+  test("creates no search resources and tells the API so", () => {
+    const template = newChatStack({ enableBotStore: false });
+
+    for (const type of [
+      "AWS::OpenSearchServerless::Collection",
+      "AWS::OpenSearchServerless::AccessPolicy",
+      "AWS::OSIS::Pipeline",
+    ]) {
+      template.resourceCountIs(type, 0);
+    }
+    template.hasResourceProperties("AWS::Lambda::Function", {
+      Environment: {
+        Variables: Match.objectLike({ OPENSEARCH_DOMAIN_ENDPOINT: "" }),
+      },
+    });
+    const statements = JSON.stringify(template.findResources("AWS::IAM::Policy"));
+    expect(statements).not.toContain("aoss:");
+  });
+});

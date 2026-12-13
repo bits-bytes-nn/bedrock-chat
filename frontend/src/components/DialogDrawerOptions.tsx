@@ -1,3 +1,4 @@
+import useSearchEnabled from '../hooks/useSearchEnabled';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { BaseProps, DrawerOptions } from '../@types/common';
 import Button from './Button';
@@ -14,6 +15,7 @@ type Props = BaseProps & {
 };
 
 const DialogDrawerOptions: React.FC<Props> = (props) => {
+  const searchEnabled = useSearchEnabled();
   const { t } = useTranslation();
 
   const [starredBotsCount, setStarredBotsCount] = useState<number | null>(0);
@@ -111,11 +113,13 @@ const DialogDrawerOptions: React.FC<Props> = (props) => {
               value={showMyBots}
               onChange={setShowMyBots}
             />
-            <Toggle
-              label={t('app.discoverBots')}
-              value={showDiscoverBots}
-              onChange={setShowDiscoverBots}
-            />
+            {searchEnabled && (
+              <Toggle
+                label={t('app.discoverBots')}
+                value={showDiscoverBots}
+                onChange={setShowDiscoverBots}
+              />
+            )}
             <Toggle
               label={t('app.pinnedBots')}
               value={showPinnedBots}

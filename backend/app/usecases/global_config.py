@@ -58,6 +58,11 @@ def get_selectable_models() -> list[str]:
     for model in configured - set(MODELS):
         logger.warning("Ignoring configured model %s: it is retired or unknown", model)
     candidates = [m for m in MODELS if not configured or m in configured]
+    if not candidates:
+        logger.error(
+            "GLOBAL_AVAILABLE_MODELS lists no model of the registry: %s",
+            sorted(configured),
+        )
     models = filter_available_models(candidates)
     if not models:
         logger.warning("None of the models %s is offered in the region", candidates)

@@ -350,7 +350,7 @@ The traditional way to configure parameters is by editing the `cdk.json` file. T
 }
 ```
 
-To keep deployment-specific values out of Git, pass them with `-c` when you deploy, or put keys that `cdk.json` does not define (such as `alarmEmail`) in `cdk/cdk.context.json`, which Git ignores. Command-line context overrides `cdk.json`; `cdk.context.json` applies only to keys that are not in `cdk.json`. None of these context values apply when the parameters come from `parameter.ts` (see below):
+To keep deployment-specific values out of Git, put keys that `cdk.json` does not define in `cdk/cdk.context.json`, which Git ignores, or pass them with `-c` when you deploy. `cdk.json` leaves out the values that differ by deployment, so that they can live there: `bedrockRegion`, `enableBotStore`, `dailyChatCostAlarmUsd` and `alarmEmail` (their defaults are `us-east-1`, `true`, `100` and none). For example, `{"bedrockRegion": "ap-northeast-2", "enableBotStore": false}` in `cdk/cdk.context.json` applies to every later deploy. The CDK also caches lookups in that file, so do not run `cdk context --clear` or `--reset` on it: the values go back to the defaults on the next deploy. Command-line context overrides both files; `cdk.context.json` applies only to keys that are not in `cdk.json`. None of these context values apply when the parameters come from `parameter.ts` (see below):
 
 ```sh
 npx cdk deploy --all -c bedrockRegion=ap-northeast-2
@@ -458,7 +458,8 @@ npx cdk deploy --all
 See also [Upgrading](./docs/ADMINISTRATOR.md#upgrading) in the administrator guide.
 
 - **Shared knowledge bases of named environments**: An environment other than `default` now has its own shared knowledge base stack, `<envPrefix>-BrChatSharedKbStack`, in the Bedrock region. Before, every environment used `BrChatSharedKbStack`, and the bots of a named environment keep its knowledge base IDs until they sync again. To move them, set `SyncStatus='QUEUED'` on the environment's bots with a shared knowledge base and start its state machine (output `EmbeddingStateMachineArn`), as in [Multi-Tenant Usage of Knowledge Base](#multi-tenant-usage-of-knowledge-base). The old `BrChatSharedKbStack` is not removed. Delete it in CloudFormation only if no `default` environment is deployed in the same account and Bedrock region (it uses this stack), and no item in the bot table (output `BotTableNameV3`) of any environment has a `BedrockKnowledgeBase.knowledge_base_id` equal to one of the stack's `KnowledgeBaseId*` outputs.
-- **Values in `cdk.context.json`**: `cdk.json` now defines `defaultModel`, `titleModel`, `logoPath`, `dailyChatCostAlarmUsd`, `maxDedicatedKnowledgeBasesPerUser`, `usageAnalysisRetentionDays`, `apiThrottleRateLimit` and `apiThrottleBurstLimit`. Values for these keys in `cdk/cdk.context.json` are ignored because `cdk.json` wins; move them into `cdk.json` or pass them with `-c`.
+- **Values in `cdk.context.json`**: `cdk.json` defines `defaultModel`, `titleModel`, `logoPath`, `maxDedicatedKnowledgeBasesPerUser`, `usageAnalysisRetentionDays`, `apiThrottleRateLimit` and `apiThrottleBurstLimit`. Values for these keys in `cdk/cdk.context.json` are ignored because `cdk.json` wins; move them into `cdk.json` or pass them with `-c`. `bedrockRegion`, `enableBotStore` and `dailyChatCostAlarmUsd` are no longer in `cdk.json`: a deployment that relied on their values there (`us-east-1`, `true`, `100`) gets the same defaults, and one that passed them with `-c` can keep them in `cdk/cdk.context.json` instead.
+- **Frontend WAF of allow-all lists**: IP allow lists that cover every address no longer create the frontend and Cognito web ACLs. `cdk deploy --all` then leaves the old `FrontendWafStack` in `us-east-1`; delete it in CloudFormation after the deploy.
 
 ## Others
 
@@ -649,7 +650,7 @@ CloudWatch alarms notify an SNS topic (output `AlarmTopicArn`) when:
 - the hourly conversation export for usage analysis fails;
 - updating the usage counts of bots fails at least 5 times in an hour (the answers are still saved);
 - internet searches fail at least 5 times in an hour, for example for an exhausted search plan, a rejected API key or a `webSearchRegion` without AgentCore Web Search (the answers go on without the search);
-- a day of chat answers costs at least `dailyChatCostAlarmUsd` (default 100 USD; 0 turns it off). The cost is computed with the model prices in the backend, includes published APIs and AgentCore Web Search queries at their list price;
+- a day of chat answers costs at least `dailyChatCostAlarmUsd` (default 100 USD; 0 turns it off; set a value near your real daily cost in `cdk/cdk.context.json`). The cost is computed with the model prices in the backend, includes published APIs and AgentCore Web Search queries at their list price;
 - a published API fails to answer or its Lambda functions fail. These alarms are in each `ApiPublishmentStack*` stack ([API publication](./docs/PUBLISH_API.md#architecture)).
 
 Set `alarmEmail` to subscribe an email address; AWS sends a confirmation email first. To recover a bot from a failed or stuck sync, see [Knowledge sync recovery](./docs/ADMINISTRATOR.md#knowledge-sync-recovery).
