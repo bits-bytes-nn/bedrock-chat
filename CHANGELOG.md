@@ -21,7 +21,7 @@ Changes of this fork (bits-bytes-nn/bedrock-chat) that users and operators notic
 - A CloudWatch dashboard `bedrock-chat-<stage>`; error alarms fire on one failure (#110).
 - A content security policy for the web app (#94, #102).
 - The large message bucket keeps earlier versions for 30 days, with a restore runbook (#107).
-- `tools/e2e`: smoke, ux, instructions, history, eval, search-off and screens checks against a deployment (#94, #100, #107).
+- `tools/e2e`: smoke, ux, instructions, history, eval, search-off and screens checks against a deployment (#94, #100, #107, #111).
 - No idle cost for an unused bot store; deployment values live in the git-ignored `cdk/cdk.context.json` (#87, #88).
 
 ## 2026-11
