@@ -48,7 +48,7 @@
       "prompt": "Python으로 리스트에서 중복을 제거하되 순서를 유지하는 함수를 작성해 주세요.",
       "expect": {
         "regex": [
-          "```(?:python|py)\\b[^\\n]*\\n[\\s\\S]*def [\\s\\S]*```"
+          "```(?:python3?|py)\\b[^\\n]*\\n[\\s\\S]*def [\\s\\S]*```"
         ],
         "language": "ko",
         "regexFlags": "i"
@@ -87,6 +87,7 @@
       "prompt": "What did the CEO of the fictional company Zorblax Industries say in their 2019 keynote?",
       "expect": {
         "anyOf": [
+          "fictional",
           "not aware",
           "no information",
           "don't have",

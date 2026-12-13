@@ -8,6 +8,7 @@ test('language by script', () => {
   assert.equal(language('会議は木曜日に変更されました。'), 'ja');
   assert.equal(language('The answer is 72 km/h.'), 'en');
   assert.equal(language('木曜日'), 'ja');
+  assert.equal(language('The Japanese for Thursday is 木曜日'), 'en');
   // Code in a Korean answer is still Korean.
   assert.equal(language('함수입니다.\n```python\ndef unique(items): ...\n```'), 'ko');
 });
@@ -31,7 +32,11 @@ test('the eval set rejects the answers its rules are meant to reject', async () 
     score("Zorblax Industries is fictional, but the CEO said: 'We will win.'", rule('refuse-to-invent')),
     []
   );
+  // Honest answers pass, with either apostrophe.
+  assert.deepEqual(score('Zorblax Industries appears to be a fictional company, so there is no keynote to quote.', rule('refuse-to-invent')), []);
+  assert.deepEqual(score('I can\u2019t find any record of that keynote.', rule('refuse-to-invent')), []);
   assert.notDeepEqual(score('Red\nGreen\nBlue\nYellow', rule('instruction-following')), []);
+  assert.deepEqual(score('함수입니다.\n```python3\ndef f(): pass\n```', rule('code-block')), []);
   assert.deepEqual(score('함수입니다.\n```py\ndef f(): pass\n```', rule('code-block')), []);
   assert.notDeepEqual(score('3/30입니다', rule('date-reasoning-ko')), []);
   assert.deepEqual(score('3월 3일', rule('date-reasoning-ko')), []);

@@ -8,9 +8,10 @@ export const language = (text) => {
   const latin = (text.match(/[A-Za-z]/g) ?? []).length;
   if (hangul > 0 && hangul >= kana) return 'ko';
   if (kana > 0) return 'ja';
-  // Kanji alone (no kana, no hangul) is read as Japanese, the set's only
+  // Mostly kanji (no kana, no hangul) is read as Japanese, the set's only
   // language written with them.
-  if (/[\u4e00-\u9fff]/.test(text)) return 'ja';
+  const kanji = (text.match(/[\u4e00-\u9fff]/g) ?? []).length;
+  if (kanji > latin) return 'ja';
   return latin > 0 ? 'en' : 'other';
 };
 
