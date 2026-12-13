@@ -1,6 +1,10 @@
 // The app's WebSocket protocol (START, BODY, END) and its REST API.
-export const api = (apiUrl, token) => async (method, path) => {
-  const response = await fetch(apiUrl + path, { method, headers: { Authorization: `Bearer ${token}` } });
+export const api = (apiUrl, token) => async (method, path, body) => {
+  const response = await fetch(apiUrl + path, {
+    method,
+    headers: { Authorization: `Bearer ${token}`, ...(body && { 'Content-Type': 'application/json' }) },
+    body: body && JSON.stringify(body),
+  });
   if (!response.ok) throw new Error(`${method} ${path}: ${response.status}`);
   return response.status === 204 ? null : response.json();
 };
