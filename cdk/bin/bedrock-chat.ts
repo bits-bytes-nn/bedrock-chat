@@ -11,6 +11,7 @@ import {
   resolveWebSearchRegion,
 } from "../lib/utils/parameter-models";
 import { bedrockChatParams } from "../parameter";
+import { applyOpsTags, OpsEnvironment } from "../lib/utils/ops-tags";
 
 const app = new cdk.App();
 
@@ -125,4 +126,5 @@ if (waf) {
 chat.addDependency(bedrockRegionResources);
 
 cdk.Aspects.of(chat).add(new LogRetentionChecker());
-cdk.Tags.of(app).add("CDKEnvironment", params.envName);
+cdk.Aspects.of(chat).add(new OpsEnvironment(params.envName));
+applyOpsTags(app, params.envName);

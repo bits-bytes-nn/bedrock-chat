@@ -331,3 +331,25 @@ class TestListOnDemandModels(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_model_usage_names_the_cache_ttl_of_claude_writes(capsys):
+    import json as _json
+
+    from app.bedrock import record_model_usage
+
+    record_model_usage(
+        "answer",
+        "claude-v5.5-opus",
+        {"inputTokens": 100, "outputTokens": 10, "cacheWriteInputTokens": 1000},
+    )
+
+    event = next(
+        _json.loads(line)
+        for line in capsys.readouterr().out.splitlines()
+        if line.startswith('{"event":"usage"')
+    )
+    assert event["cache_ttl"] == "1h"
+    assert event["cache_write_1h"] == 1000
+    # 100 x 4 + 10 x 20 + 1000 x 8 per million tokens.
+    assert event["usd_micros"] == 400 + 200 + 8000

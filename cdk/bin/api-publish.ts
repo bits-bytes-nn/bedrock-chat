@@ -13,6 +13,7 @@ import {
   apiPublishmentStackPrefix,
   chatStackExportName,
 } from "../lib/utils/stack-names";
+import { applyOpsTags } from "../lib/utils/ops-tags";
 
 const app = new cdk.App();
 
@@ -100,4 +101,4 @@ new ApiPublishmentStack(app, `${apiPublishmentStackPrefix}${params.publishedApiI
   },
 });
 
-cdk.Tags.of(app).add("CDKEnvironment", params.envName);
+applyOpsTags(app, params.envName);

@@ -5,6 +5,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 import requests
+from app import metrics
 from app.repositories.models.custom_bot import InternetToolModel
 from app.strands_integration.tools import internet_search
 
@@ -247,7 +248,7 @@ def test_firecrawl_summaries_count_as_chat_cost():
     }
     with patch.object(
         internet_search, "call_converse_api", return_value=response
-    ), patch.object(internet_search, "emit_chat_cost") as emit:
+    ), patch.object(metrics, "emit_chat_cost") as emit:
         summary = internet_search._summarize_content_standalone(
             "page", "T", "https://t", "q"
         )
@@ -295,7 +296,7 @@ def test_an_empty_summary_falls_back_to_the_page():
     }
     with patch.object(
         internet_search, "call_converse_api", return_value=response
-    ) as converse, patch.object(internet_search, "emit_chat_cost"):
+    ) as converse, patch.object(metrics, "emit_chat_cost"):
         summary = internet_search._summarize_content_standalone(
             "page text", "T", "https://t", "q"
         )
@@ -384,7 +385,7 @@ def test_agentcore_web_search_tells_the_model_the_publication_time():
 
 
 def test_agentcore_web_search_counts_as_chat_cost():
-    with patch.object(internet_search, "emit_chat_cost") as emit:
+    with patch.object(metrics, "emit_chat_cost") as emit:
         search_with_agentcore(query="weather")
     emit.assert_called_once_with(internet_search.WEB_SEARCH_PRICE_PER_QUERY)
 

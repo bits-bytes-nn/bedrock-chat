@@ -1,6 +1,13 @@
+import contextvars
 import json
+import logging
 import os
 from datetime import datetime
+from typing import Literal
+
+from app import ops_helper
+
+logger = logging.getLogger(__name__)
 
 # Set per environment by cdk/lib/utils/metrics.ts, which the alarms also use.
 CHAT_METRICS_NAMESPACE = os.environ.get("METRICS_NAMESPACE", "BedrockChat")
@@ -45,3 +52,57 @@ def emit_metric(
 def emit_chat_cost(price: float) -> None:
     """Publish the price of a model call for the daily chat cost alarm."""
     emit_metric("ChatCost", price)
+
+
+# OPS-1 (agent-config/ops-standard.md): the project and stage come from CDK
+# (cdk/lib/utils/ops-tags.ts); runs outside a deployment are "local".
+OPS_PROJECT = os.environ.get("OPS_PROJECT", "bedrock-chat")
+OPS_STAGE = os.environ.get("OPS_STAGE", "local")
+
+# The answer being written: its paid calls, tools included, share one run id.
+current_run_id: contextvars.ContextVar[str] = contextvars.ContextVar(
+    "current_run_id", default=""
+)
+
+
+def record_usage(
+    *,
+    component: str,
+    provider: str,
+    model: str,
+    kind: Literal["llm", "search"],
+    usd: float | None,
+    price_version: str,
+    **counts: float | str,
+) -> None:
+    """Record one paid call: the OPS-1 usage event, its Ops/CostUSD metric and
+    the ChatCost metric of the daily cost alarm.
+
+    Args:
+        component: The part of the app that paid, such as "answer" or "title".
+        model: The provider's model or product ID, as in agent-config's prices.json.
+        usd: The price, or None when unknown; then the event says so and no cost
+            is added, rather than counting the call as free.
+        price_version: The date of the price table that priced the call.
+        counts: Tokens or units of the call, and cache_ttl for cache writes.
+    """
+    event = ops_helper.usage_event(
+        project=OPS_PROJECT,
+        stage=OPS_STAGE,
+        component=component,
+        run_id=current_run_id.get(),
+        provider=provider,
+        model=model,
+        kind=kind,
+        usd=usd,
+        price_version=price_version,
+        # The helper documents cache_ttl among the counts.
+        **counts,  # type: ignore[arg-type]
+    )
+    if usd is None:
+        logger.warning("No price for %s %s; its cost is not counted", provider, model)
+    # stdout, like the metrics: one JSON line per call for log queries.
+    print(json.dumps(event, separators=(",", ":")), flush=True)
+    print(ops_helper.emf_line(event), flush=True)
+    if usd is not None:
+        emit_chat_cost(usd)

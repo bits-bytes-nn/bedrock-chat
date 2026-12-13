@@ -36,3 +36,7 @@ addopts = ["--import-mode=importlib", "--strict-markers", "-m", "not aws"]
 markers = [
     "aws: needs real AWS resources or internet access. Run with `pytest -m aws` against a deployed stack.",
 ]
+
+[tool.black]
+# Copied from agent-config/ops; re-copied, never edited here.
+extend-exclude = "app/ops_helper\\.py"

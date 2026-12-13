@@ -535,7 +535,6 @@ class TestFitAnswer(unittest.TestCase):
         chat_input = MagicMock(continue_generate=False)
         with patch.multiple(
             chat_usecase,
-            emit_chat_cost=MagicMock(),
             store_conversation=MagicMock(),
             store_related_documents=MagicMock(),
         ):

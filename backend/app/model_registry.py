@@ -208,6 +208,10 @@ def _gpt_oss(bedrock_id: str, label: str, price: ModelPrice) -> ModelSpec:
     )
 
 
+# The date of the prices below and of the other prices of the app, for the
+# OPS-1 usage events (price_version).
+PRICE_VERSION = "2026-12-13"
+
 _OPUS_4_5_PRICE = ModelPrice(0.005, 0.025, 0.0005)
 _SONNET_4_PRICE = ModelPrice(0.003, 0.015, 0.0003)
 

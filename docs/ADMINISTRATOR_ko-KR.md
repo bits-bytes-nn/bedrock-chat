@@ -118,6 +118,18 @@ ORDER BY
 > [!Note]
 > 명명된 환경(예: "dev")을 사용하는 경우, 위 쿼리에서 `bedrockchatstack_usage_analysis.ddb_export`를 `dev_bedrockchatstack_usage_analysis.dev_ddb_export`로 대체하세요.
 
+## 배포
+
+`scripts/deploy.py`는 원격 브랜치에 있고 CI를 통과한 커밋을 배포합니다.
+
+```sh
+scripts/deploy.py --profile <프로필> --region <리전>   # 기본 --branch v3
+```
+
+작업 트리에 변경이 있거나, HEAD가 `origin/<브랜치>`가 아니거나, HEAD의 `ci-ok` 검사가 통과하지 않았거나, 알람 주제에 확인된 구독자가 없으면 배포하지 않습니다. 이어서 `cdk diff`를 보여 주고 배포 전에 묻습니다(`--yes`는 묻지 않음). 배포가 끝나면 배포 기록(커밋, CI 실행, 배포자, 스택)을 SSM 파라미터 `/ops/bedrock-chat/<stage>/release`에 쓰며, 이 파라미터의 버전 이력이 곧 배포 이력입니다. 되돌릴 때는 이전 커밋을 같은 방법으로 배포합니다.
+
+배포별 값(`bedrockRegion`, `enableBotStore`, `dailyChatCostAlarmUsd`, `alarmEmail` 등)은 Git이 무시하는 `cdk/cdk.context.json`에 둡니다. 이 파일에 `cdk context --clear`를 실행하지 마세요. 배포 뒤에는 [tools/e2e](../tools/e2e/README.md)의 종단 간 점검을 실행합니다.
+
 ## 업그레이드
 
 README의 [Upgrading an Existing Deployment](../README.md#upgrading-an-existing-deployment)도 함께 참고하세요.
@@ -139,20 +151,22 @@ upstream에서 업그레이드하는 경우:
 
 ## 답변 지표
 
-모든 채팅 답변은 실패하거나 중지된 답변(`stop_reason`이 `error`, `cancelled`)까지 `answer metrics: {...}` 한 줄을 로그에 남깁니다. 모델, 종료 이유, 에이전트 실행 시작부터 첫 텍스트나 추론이 스트리밍되기까지의 시간(`ttft_ms`, 그 전에 실행된 도구 시간 포함), 도구를 포함한 전체 실행 시간(`duration_ms`), 모델 호출 수, 입력·출력·캐시 토큰과 가격이 들어 있습니다. 앱의 채팅은 `BedrockChatStack`의 `WebSocketHandlerV2LogGroup*`, REST API는 `BackendApiHandlerV2LogGroup*`, published API는 각 `ApiPublishmentStack*` 스택의 로그 그룹에 남습니다. 모델별 지연·토큰·비용은 이 로그 그룹들에서 CloudWatch Logs Insights로 다음 쿼리를 실행해 봅니다.
+모든 채팅 답변은 실패하거나 중지된 답변(`stop_reason`이 `error`, `cancelled`)까지 JSON 한 줄 `{"event":"answer_metrics",...}`을 남깁니다. `run_id`, 모델, 종료 이유, 에이전트 실행 시작부터 첫 텍스트나 추론이 스트리밍되기까지의 시간(`ttft_ms`, 그 전에 실행된 도구 시간 포함), 도구를 포함한 전체 실행 시간(`duration_ms`), 모델 호출 수, 입력·출력·캐시 토큰이 들어 있습니다. 앱의 채팅은 `BedrockChatStack`의 `WebSocketHandlerV2LogGroup*`, REST API는 `BackendApiHandlerV2LogGroup*`, published API는 각 `ApiPublishmentStack*` 스택의 로그 그룹에 남습니다. CloudWatch Logs Insights가 이 줄의 필드를 바로 읽으므로, 모델별 지연·토큰·비용은 이 로그 그룹들에서 다음 쿼리로 봅니다.
 
 ```
-filter @message like /answer metrics/
-| parse @message /"model": "(?<model>[^"]+)"/
-| parse @message /"ttft_ms": (?<ttft>\d+)/
-| parse @message /"duration_ms": (?<duration>\d+)/
-| parse @message /"output": (?<out_tokens>\d+), "cache_read_input": (?<read_tokens>\d+), "cache_write_input": (?<write_tokens>\d+)/
-| parse @message /"usd_micros": (?<micros>\d+)/
-| stats count(*) as answers, pct(ttft, 50) as ttft_p50, pct(ttft, 95) as ttft_p95,
-    pct(duration, 50) as p50, pct(duration, 95) as p95, sum(out_tokens) as output_tokens,
-    sum(read_tokens) as cache_read_tokens, sum(write_tokens) as cache_write_tokens,
-    sum(micros) as usd_micros
+filter event = "answer_metrics"
+| stats count(*) as answers, pct(ttft_ms, 50) as ttft_p50, pct(ttft_ms, 95) as ttft_p95,
+    pct(duration_ms, 50) as p50, pct(duration_ms, 95) as p95, sum(output) as output_tokens,
+    sum(cache_read_input) as cache_read_tokens, sum(cache_write_input) as cache_write_tokens,
+    sum(usd_micros) as usd_micros
   by model
+```
+
+유료 호출(답변, 제목, 페이지 요약, 인터넷 검색)마다 사용량 이벤트(`{"event":"usage",...}`, 운영자의 OPS-1 형식으로 `component`, `model`, 토큰, `usd_micros`, `price_version` 포함)와 `Project`, `Stage`, `Component`별 `Ops/CostUSD` 지표도 남습니다. 한 답변의 호출들은 같은 `run_id`를 씁니다. 가격을 모르는 검색(Tavily는 계정 요금제의 크레딧으로 과금)은 `usd_micros`를 0이 아니라 null로 남깁니다. 구성 요소별 비용은 다음과 같이 봅니다.
+
+```
+filter event = "usage"
+| stats count(*) as calls, sum(usd_micros) as usd_micros by component, model
 ```
 
 `usd_micros`는 가격을 100만분의 1달러 단위로 나타냅니다.
