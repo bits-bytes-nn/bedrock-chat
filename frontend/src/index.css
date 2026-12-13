@@ -168,14 +168,15 @@
   }
 }
 
-/* Inline code reads as code without the backticks. */
-.prose :not(pre) > code {
+/* Inline code reads as code without the backticks. A code block's code sits
+   in the highlighter's div, not in a pre, and keeps the highlighter's look. */
+.prose :not(pre, .code-block-wrap) > code {
   background: rgb(0 0 0 / 0.06);
   padding: 0.1em 0.35em;
   border-radius: 0.25rem;
   font-weight: 500;
 }
-.dark .prose :not(pre) > code {
+.dark .prose :not(pre, .code-block-wrap) > code {
   background: rgb(255 255 255 / 0.1);
 }
 
