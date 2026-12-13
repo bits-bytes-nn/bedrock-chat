@@ -9,7 +9,8 @@ import time
 from typing import Callable
 
 from app.stream import ToolRunResult
-from app.bedrock import calculate_price, BedrockGuardrailsModel
+from app.bedrock import BedrockGuardrailsModel, record_model_usage
+from app.metrics import OPS_PROJECT, OPS_STAGE, current_run_id
 from app.repositories.models.conversation import SimpleMessageModel
 from app.repositories.models.custom_bot import (
     BotModel,
@@ -22,7 +23,6 @@ from app.strands_integration.converters import (
     strands_message_to_simple_message_model,
     strands_message_to_message_model,
 )
-from app.metrics import emit_chat_cost
 from app.model_registry import get_model_spec, type_model_name
 from app.strands_integration.reasoning_tags import (
     ReasoningTagSplitter,
@@ -224,8 +224,11 @@ def converse_with_strands(
         except Exception:
             # The model calls before the failure are billed, and the cost is
             # otherwise emitted only for a finished answer.
-            price = _price(chat_input.message.model, agent.event_loop_metrics)
-            emit_chat_cost(price)
+            price = record_model_usage(
+                "answer",
+                chat_input.message.model,
+                agent.event_loop_metrics.accumulated_usage,
+            )
             _log_answer_metrics(
                 chat_input.message.model,
                 "error",
@@ -264,7 +267,10 @@ def converse_with_strands(
     cache_read_input_tokens = metrics.accumulated_usage.get("cacheReadInputTokens", 0)
     cache_write_input_tokens = metrics.accumulated_usage.get("cacheWriteInputTokens", 0)
 
-    price = _price(chat_input.message.model, metrics)
+    # The model has billed the answer even if storing it fails later.
+    price = record_model_usage(
+        "answer", chat_input.message.model, metrics.accumulated_usage
+    )
 
     _log_answer_metrics(
         chat_input.message.model, stop_reason, metrics, price, started, first_output_at
@@ -281,17 +287,6 @@ def converse_with_strands(
     )
 
 
-def _price(model: type_model_name, metrics: EventLoopMetrics) -> float:
-    usage = metrics.accumulated_usage
-    return calculate_price(
-        model=model,
-        input_tokens=usage.get("inputTokens", 0),
-        output_tokens=usage.get("outputTokens", 0),
-        cache_read_input_tokens=usage.get("cacheReadInputTokens", 0),
-        cache_write_input_tokens=usage.get("cacheWriteInputTokens", 0),
-    )
-
-
 def _log_answer_metrics(
     model: type_model_name,
     stop_reason: str,
@@ -300,15 +295,19 @@ def _log_answer_metrics(
     started: float,
     first_output_at: list[float],
 ) -> None:
-    """One line per answer, the source of the latency, token and cost figures
+    """One JSON line per answer, the source of the latency, token and cost figures
     (docs/ADMINISTRATOR.md#answer-metrics). The times count from the start of the
     agent run: `ttft_ms` to the first streamed text or reasoning, which follows
     any tool runs before it, and `duration_ms` to its end, tools included."""
     usage = metrics.accumulated_usage
-    logger.info(
-        "answer metrics: %s",
+    # A JSON line of its own, whose fields Logs Insights reads directly.
+    print(
         json.dumps(
             {
+                "event": "answer_metrics",
+                "project": OPS_PROJECT,
+                "stage": OPS_STAGE,
+                "run_id": current_run_id.get(),
                 "model": model,
                 "stop_reason": stop_reason,
                 "ttft_ms": (
@@ -322,9 +321,10 @@ def _log_answer_metrics(
                 "output": usage.get("outputTokens", 0),
                 "cache_read_input": usage.get("cacheReadInputTokens", 0),
                 "cache_write_input": usage.get("cacheWriteInputTokens", 0),
-                "price": price,
                 # An integer, which sums safely in Logs Insights.
                 "usd_micros": round(price * 1_000_000),
-            }
+            },
+            separators=(",", ":"),
         ),
+        flush=True,
     )

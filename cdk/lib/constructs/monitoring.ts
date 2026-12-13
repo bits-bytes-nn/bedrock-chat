@@ -2,6 +2,7 @@ import { CfnOutput, Duration } from "aws-cdk-lib";
 import { IHttpApi } from "aws-cdk-lib/aws-apigatewayv2";
 import * as cloudwatch from "aws-cdk-lib/aws-cloudwatch";
 import { SnsAction } from "aws-cdk-lib/aws-cloudwatch-actions";
+import { OPS_PROJECT, opsStage } from "../utils/ops-tags";
 import { IFunction } from "aws-cdk-lib/aws-lambda";
 import * as logs from "aws-cdk-lib/aws-logs";
 import * as sns from "aws-cdk-lib/aws-sns";
@@ -10,6 +11,10 @@ import * as sfn from "aws-cdk-lib/aws-stepfunctions";
 import * as sqs from "aws-cdk-lib/aws-sqs";
 import { Construct } from "constructs";
 
+/** ChatErrors to chat-errors. */
+const kebabCase = (name: string): string =>
+  name.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
+
 export interface MonitoringProps {
   /** Email address subscribed to the alarm topic. Empty to skip the subscription. */
   readonly alarmEmail: string;
@@ -17,6 +22,8 @@ export interface MonitoringProps {
   readonly dailyChatCostAlarmUsd: number;
   /** Namespace of the metrics that the handlers publish and that log filters count. */
   readonly metricsNamespace: string;
+  /** The CDK environment, for the OPS-1 alarm names. */
+  readonly envName: string;
   readonly api: IHttpApi;
   readonly webSocketHandler: IFunction;
   readonly webSocketLogGroup: logs.ILogGroup;
@@ -197,7 +204,7 @@ export class Monitoring extends Construct {
       alarms.push([
         "DailyChatCost",
         new cloudwatch.Metric({
-          // Published by backend/app/usecases/chat.py (emit_chat_cost) for every answer.
+          // Published by backend/app/metrics.py (record_usage) for every paid call.
           namespace: props.metricsNamespace,
           metricName: "ChatCost",
           statistic: "Sum",
@@ -208,7 +215,9 @@ export class Monitoring extends Construct {
       ]);
     }
     for (const [alarmId, metric, threshold, description] of alarms) {
-      new cloudwatch.Alarm(this, alarmId, {
+      const alarm = new cloudwatch.Alarm(this, alarmId, {
+        // OPS-1: <project>-<stage>-<condition>, such as bedrock-chat-prod-chat-errors.
+        alarmName: `${OPS_PROJECT}-${opsStage(props.envName)}-${kebabCase(alarmId)}`,
         metric,
         threshold,
         evaluationPeriods: 1,
@@ -216,7 +225,10 @@ export class Monitoring extends Construct {
           cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
         treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
         alarmDescription: description,
-      }).addAlarmAction(action);
+      });
+      // OK too, so that a recovery is reported as well as the failure.
+      alarm.addAlarmAction(action);
+      alarm.addOkAction(action);
     }
 
     new CfnOutput(this, "AlarmTopicArn", { value: this.alarmTopic.topicArn });

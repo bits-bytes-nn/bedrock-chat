@@ -16,6 +16,7 @@ import { ChunkingStrategy } from "@cdklabs/generative-ai-cdk-constructs/lib/cdk-
 import { Analyzer } from "@cdklabs/generative-ai-cdk-constructs/lib/cdk-lib/opensearch-vectorindex";
 import { resolveBedrockSharedKnowledgeBasesParameters } from "../lib/utils/parameter-models";
 import { sharedKnowledgeBasesStackName } from "../lib/utils/stack-names";
+import { applyOpsTags } from "../lib/utils/ops-tags";
 
 const app = new cdk.App();
 
@@ -145,4 +146,4 @@ new BedrockSharedKnowledgeBasesStack(app, sharedKnowledgeBasesStackName(baseConf
   })),
 });
 
-cdk.Tags.of(app).add("CDKEnvironment", baseConfig.envName);
+applyOpsTags(app, baseConfig.envName);

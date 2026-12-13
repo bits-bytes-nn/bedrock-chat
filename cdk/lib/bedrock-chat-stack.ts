@@ -385,6 +385,7 @@ export class BedrockChatStack extends cdk.Stack {
       alarmEmail: props.alarmEmail,
       dailyChatCostAlarmUsd: props.dailyChatCostAlarmUsd,
       metricsNamespace: metricsNamespace(props.envPrefix),
+      envName: props.envName,
       api: backendApi.api,
       webSocketHandler: websocket.handler,
       webSocketLogGroup: websocket.handlerLogGroup,

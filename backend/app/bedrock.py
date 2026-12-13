@@ -8,6 +8,7 @@ from typing import (
     TYPE_CHECKING,
     Any,
     Callable,
+    Mapping,
     Literal,
     NotRequired,
     TypedDict,
@@ -20,7 +21,13 @@ from botocore.exceptions import BotoCoreError, ClientError
 from app.config import DEFAULT_GENERATION_CONFIG
 from app.repositories.models.custom_bot import GenerationParamsModel
 from app.repositories.models.custom_bot_guardrails import BedrockGuardrailsModel
-from app.model_registry import get_model_spec, type_model_name
+from app.metrics import record_usage
+from app.model_registry import (
+    CLAUDE_CACHE_TTL,
+    PRICE_VERSION,
+    get_model_spec,
+    type_model_name,
+)
 from app.utils import get_bedrock_runtime_client
 
 if TYPE_CHECKING:
@@ -217,6 +224,51 @@ def call_converse_api(
             errors, for callers without that timeout.
     """
     return get_bedrock_runtime_client(max_attempts=max_attempts).converse(**args)
+
+
+def record_model_usage(
+    component: str, model: type_model_name, usage: Mapping[str, object]
+) -> float:
+    """Price one or more model calls from their Converse usage and record them
+    (OPS-1 usage event, cost metrics).
+
+    Returns:
+        The price in USD.
+    """
+    spec = get_model_spec(model)
+
+    def tokens(key: str) -> int:
+        value = usage.get(key, 0)
+        return int(value) if isinstance(value, (int, float)) else 0
+
+    price = calculate_price(
+        model,
+        input_tokens=tokens("inputTokens"),
+        output_tokens=tokens("outputTokens"),
+        cache_read_input_tokens=tokens("cacheReadInputTokens"),
+        cache_write_input_tokens=tokens("cacheWriteInputTokens"),
+    )
+    counts: dict[str, int | str] = {
+        "input": tokens("inputTokens"),
+        "output": tokens("outputTokens"),
+        "cache_read": tokens("cacheReadInputTokens"),
+    }
+    if writes := tokens("cacheWriteInputTokens"):
+        # Strands writes Claude's cache points with the app's TTL; the other
+        # models use Bedrock's default of five minutes.
+        ttl = CLAUDE_CACHE_TTL if spec.cache_points_by_strands else "5m"
+        counts[f"cache_write_{ttl}"] = writes
+        counts["cache_ttl"] = ttl
+    record_usage(
+        component=component,
+        provider="bedrock",
+        model=spec.bedrock_id,
+        kind="llm",
+        usd=price,
+        price_version=PRICE_VERSION,
+        **counts,
+    )
+    return price
 
 
 def calculate_price(

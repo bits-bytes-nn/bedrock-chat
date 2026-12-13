@@ -118,6 +118,18 @@ ORDER BY
 > [!Note]
 > If using a named environment (e.g., "dev"), replace `bedrockchatstack_usage_analysis.ddb_export` with `dev_bedrockchatstack_usage_analysis.dev_ddb_export` in the query above.
 
+## Deploying
+
+`scripts/deploy.py` deploys a commit that is on the remote branch and passed CI:
+
+```sh
+scripts/deploy.py --profile <profile> --region <region>   # --branch v3 by default
+```
+
+It refuses to deploy when the working tree has changes, HEAD is not `origin/<branch>`, a CI check of HEAD has not passed or the alarm topic has no confirmed subscriber. It then shows `cdk diff`, asks before deploying (`--yes` skips the question) and writes a release record (commit, CI run, deployer, stacks) to the SSM parameter `/ops/bedrock-chat/<stage>/release`, whose version history is the release log. To roll back, deploy the previous commit from its tag or branch the same way.
+
+The deployment's own values (`bedrockRegion`, `enableBotStore`, `dailyChatCostAlarmUsd`, `alarmEmail` and so on) stay in the git-ignored `cdk/cdk.context.json`; never run `cdk context --clear` on it. After a deploy, run the end-to-end checks in [tools/e2e](../tools/e2e/README.md).
+
 ## Upgrading
 
 See also [Upgrading an Existing Deployment](../README.md#upgrading-an-existing-deployment) in the README.
@@ -139,20 +151,22 @@ A bot can be deleted during a sync. When the sync ends, it deletes the knowledge
 
 ## Answer metrics
 
-Every chat answer, also a failed or stopped one (`stop_reason` `error` or `cancelled`), logs one line `answer metrics: {...}` with the model, the stop reason, the time from the start of the agent run to the first streamed text or reasoning (`ttft_ms`, after any tool runs before it), the time of the whole run with its tools (`duration_ms`), the model calls, the input, output and cache tokens and the price. Chats in the app log it in the `WebSocketHandlerV2LogGroup*` log group of `BedrockChatStack`, the REST API in `BackendApiHandlerV2LogGroup*`, and published APIs in their `ApiPublishmentStack*` stacks. To see latency, tokens and cost per model, run this in CloudWatch Logs Insights on those log groups:
+Every chat answer, also a failed or stopped one (`stop_reason` `error` or `cancelled`), writes one JSON line `{"event":"answer_metrics",...}` with its `run_id`, the model, the stop reason, the time from the start of the agent run to the first streamed text or reasoning (`ttft_ms`, after any tool runs before it), the time of the whole run with its tools (`duration_ms`), the model calls and the input, output and cache tokens. Chats in the app log it in the `WebSocketHandlerV2LogGroup*` log group of `BedrockChatStack`, the REST API in `BackendApiHandlerV2LogGroup*`, and published APIs in their `ApiPublishmentStack*` stacks. CloudWatch Logs Insights reads the fields of these lines directly; to see latency, tokens and cost per model, run this on those log groups:
 
 ```
-filter @message like /answer metrics/
-| parse @message /"model": "(?<model>[^"]+)"/
-| parse @message /"ttft_ms": (?<ttft>\d+)/
-| parse @message /"duration_ms": (?<duration>\d+)/
-| parse @message /"output": (?<out_tokens>\d+), "cache_read_input": (?<read_tokens>\d+), "cache_write_input": (?<write_tokens>\d+)/
-| parse @message /"usd_micros": (?<micros>\d+)/
-| stats count(*) as answers, pct(ttft, 50) as ttft_p50, pct(ttft, 95) as ttft_p95,
-    pct(duration, 50) as p50, pct(duration, 95) as p95, sum(out_tokens) as output_tokens,
-    sum(read_tokens) as cache_read_tokens, sum(write_tokens) as cache_write_tokens,
-    sum(micros) as usd_micros
+filter event = "answer_metrics"
+| stats count(*) as answers, pct(ttft_ms, 50) as ttft_p50, pct(ttft_ms, 95) as ttft_p95,
+    pct(duration_ms, 50) as p50, pct(duration_ms, 95) as p95, sum(output) as output_tokens,
+    sum(cache_read_input) as cache_read_tokens, sum(cache_write_input) as cache_write_tokens,
+    sum(usd_micros) as usd_micros
   by model
+```
+
+Every paid call (the answer, the title, a page summary, an internet search) also writes a usage event (`{"event":"usage",...}` with `component`, `model`, tokens, `usd_micros` and `price_version`, the operator's OPS-1 format) and the `Ops/CostUSD` metric by `Project`, `Stage` and `Component`. The calls of one answer share its `run_id`. Searches whose price is unknown (Tavily bills credits on the account's plan) have `usd_micros` null rather than 0. Cost by component:
+
+```
+filter event = "usage"
+| stats count(*) as calls, sum(usd_micros) as usd_micros by component, model
 ```
 
 `usd_micros` is the price in millionths of a USD.

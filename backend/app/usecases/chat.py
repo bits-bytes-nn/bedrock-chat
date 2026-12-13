@@ -5,14 +5,14 @@ from typing import Callable, Literal
 from app.stream import ToolRunResult
 from app.strands_integration.chat_strands import converse_with_strands
 from app.bedrock import (
-    calculate_price,
     SHORT_ANSWER_MAX_TOKENS,
     call_converse_api,
+    record_model_usage,
     get_text_from_converse_response,
     get_model_id,
     is_tooluse_supported,
 )
-from app.metrics import emit_chat_cost, emit_metric
+from app.metrics import current_run_id, emit_metric
 from app.model_registry import active_model_field_name, get_model_spec
 from app.strands_integration.reasoning_tags import has_answer_text
 from mypy_boto3_bedrock_runtime.type_defs import MessageTypeDef
@@ -342,6 +342,8 @@ def chat(
     on_reasoning: Callable[[str], None] | None = None,
     should_stop: Callable[[], bool] | None = None,
 ) -> tuple[ConversationModel, MessageModel]:
+    # The paid calls and log records of this answer share its run id (OPS-1).
+    current_run_id.set(str(ULID()))
     user_msg_id, conversation, bot = prepare_conversation(user, chat_input)
     validate_model_is_available(chat_input.message.model, bot)
     # Without tool use there is no internet search to cite.
@@ -566,10 +568,6 @@ def post_process_result(
 ):
     """Post-process OnStopInput and update conversation."""
 
-    # Every chat entrypoint finalizes its answer here. The model has billed the
-    # answer even if storing it fails below.
-    emit_chat_cost(result["price"])
-
     message = result["message"]
     stop_reason = result["stop_reason"]
 
@@ -758,16 +756,7 @@ def propose_conversation_title(
             "inferenceConfig": {"maxTokens": SHORT_ANSWER_MAX_TOKENS},
         }
     )
-    usage = response.get("usage", {})
-    emit_chat_cost(
-        calculate_price(
-            model,
-            input_tokens=usage.get("inputTokens", 0),
-            output_tokens=usage.get("outputTokens", 0),
-            cache_read_input_tokens=usage.get("cacheReadInputTokens", 0),
-            cache_write_input_tokens=usage.get("cacheWriteInputTokens", 0),
-        )
-    )
+    record_model_usage("title", model, response.get("usage", {}))
     return get_text_from_converse_response(response)
 
 

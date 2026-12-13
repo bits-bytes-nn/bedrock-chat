@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, ".")
 
+from app import metrics
 from app.repositories.models.conversation import (
     ReasoningContentModel,
     SimpleMessageModel,
@@ -33,7 +34,7 @@ class TestProposeConversationTitle(unittest.TestCase):
             patch.object(
                 chat_usecase, "call_converse_api", return_value=response
             ) as call,
-            patch.object(chat_usecase, "emit_chat_cost") as emit,
+            patch.object(metrics, "emit_chat_cost") as emit,
         ):
             self.assertEqual(
                 chat_usecase.propose_conversation_title("user", "c"), "Title"

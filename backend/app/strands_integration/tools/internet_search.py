@@ -10,13 +10,14 @@ from urllib.parse import urlparse
 import requests
 from botocore.exceptions import BotoCoreError, ClientError
 from app.bedrock import (
-    calculate_price,
+    record_model_usage,
     SHORT_ANSWER_MAX_TOKENS,
     call_converse_api,
     get_model_id,
     get_text_from_converse_response,
 )
-from app.metrics import emit_chat_cost, emit_metric
+from app.metrics import emit_metric, record_usage
+from app.model_registry import PRICE_VERSION
 from app.repositories.models.custom_bot import BotModel, SearchApiConfigModel
 from app.routes.schemas.bot import SEARCH_API_MAX_RESULTS
 from app.usecases.global_config import (
@@ -236,6 +237,16 @@ def _search_with_tavily(
         headers={"Authorization": f"Bearer {api_key}"},
         json=body,
     ).get("results", [])
+    # Tavily bills credits on the account's plan, so the price is unknown.
+    record_usage(
+        component="internet_search",
+        provider="tavily",
+        model="credit",
+        kind="search",
+        usd=None,
+        price_version=PRICE_VERSION,
+        units=1,
+    )
     logger.info("Tavily search completed. Found %d results", len(results))
     return [
         {
@@ -302,7 +313,15 @@ def _search_with_agentcore(query: str, time_limit: str) -> list[dict[str, str]]:
         raise SearchApiError(
             f"AgentCore web search failed: {type(e).__name__}"
         ) from None
-    emit_chat_cost(WEB_SEARCH_PRICE_PER_QUERY)
+    record_usage(
+        component="internet_search",
+        provider="aws",
+        model="bedrock-agentcore.web-search",
+        kind="search",
+        usd=WEB_SEARCH_PRICE_PER_QUERY,
+        price_version=PRICE_VERSION,
+        units=1,
+    )
     logger.info("AgentCore web search completed. Found %d results", len(results))
     return [
         {
@@ -393,16 +412,7 @@ Summary:"""
             },
             max_attempts=3,
         )
-        usage = response.get("usage", {})
-        emit_chat_cost(
-            calculate_price(
-                model,
-                input_tokens=usage.get("inputTokens", 0),
-                output_tokens=usage.get("outputTokens", 0),
-                cache_read_input_tokens=usage.get("cacheReadInputTokens", 0),
-                cache_write_input_tokens=usage.get("cacheWriteInputTokens", 0),
-            )
-        )
+        record_model_usage("page_summary", model, response.get("usage", {}))
         summary = get_text_from_converse_response(response).strip()
         if not summary:
             raise ValueError(f"Empty summary, stop reason {response.get('stopReason')}")

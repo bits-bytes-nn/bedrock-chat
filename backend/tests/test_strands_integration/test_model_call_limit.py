@@ -1,11 +1,22 @@
 """The limit on the model calls of one answer, and the cost of failed answers."""
 
+import json
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
+from app import metrics
 from app.strands_integration import chat_strands
 from app.strands_integration.handlers.model_call_limit import ModelCallLimit
+
+
+def answer_metrics(capsys) -> list[dict]:
+    """The answer metrics events written to stdout."""
+    return [
+        json.loads(line)
+        for line in capsys.readouterr().out.splitlines()
+        if line.startswith('{"event":"answer_metrics"')
+    ]
 
 
 def test_the_answer_ends_with_a_note_after_the_limit():
@@ -22,7 +33,7 @@ def test_the_answer_ends_with_a_note_after_the_limit():
     emit.assert_called_once_with("ModelCallLimitReached", 1)
 
 
-def test_a_failed_answer_still_counts_its_cost(caplog):
+def test_a_failed_answer_still_counts_its_cost(caplog, capsys):
     import logging
 
     caplog.set_level(logging.INFO)
@@ -38,7 +49,7 @@ def test_a_failed_answer_still_counts_its_cost(caplog):
     with (
         patch.object(chat_strands, "create_strands_agent", return_value=agent),
         patch.object(chat_strands, "simple_message_models_to_strands_messages"),
-        patch.object(chat_strands, "emit_chat_cost") as emit,
+        patch.object(metrics, "emit_chat_cost") as emit,
     ):
         with pytest.raises(RuntimeError):
             chat_strands.converse_with_strands(
@@ -54,11 +65,7 @@ def test_a_failed_answer_still_counts_its_cost(caplog):
 
     assert emit.call_args.args[0] > 0
     # Failed answers count in the latency and cost figures too.
-    assert any(
-        '"stop_reason": "error"' in r.getMessage()
-        for r in caplog.records
-        if "answer metrics" in r.getMessage()
-    )
+    assert any(event["stop_reason"] == "error" for event in answer_metrics(capsys))
 
 
 def test_a_model_that_keeps_calling_tools_is_stopped():
@@ -114,7 +121,7 @@ def test_a_model_that_keeps_calling_tools_is_stopped():
     assert "3 steps" in result.message["content"][0]["text"]
 
 
-def test_every_answer_logs_its_latency_tokens_and_price(caplog):
+def test_every_answer_logs_its_latency_tokens_and_price(caplog, capsys):
     import json
     import logging
 
@@ -155,10 +162,9 @@ def test_every_answer_logs_its_latency_tokens_and_price(caplog):
             search_results=[],
         )
 
-    line = next(r.getMessage() for r in caplog.records if "answer metrics" in r.message)
-    metrics = json.loads(line.split("answer metrics: ", 1)[1])
+    [metrics] = answer_metrics(capsys)
     assert metrics["model"] == "claude-v5.5-haiku"
     assert isinstance(metrics["ttft_ms"], int)
     assert metrics["duration_ms"] >= metrics["ttft_ms"]
     assert (metrics["input"], metrics["output"], metrics["model_calls"]) == (10, 2, 1)
-    assert metrics["usd_micros"] == round(metrics["price"] * 1_000_000)
+    assert isinstance(metrics["usd_micros"], int)

@@ -2,6 +2,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 import pytest
+from app import metrics
 from app.repositories.conversation import find_conversation_by_id
 from app.repositories.models.conversation import (
     MessageModel,
@@ -203,12 +204,12 @@ class TestChatFlow(unittest.TestCase):
         self.assertNotIn(cite, instructions("tavily"))
         self.assertNotIn(cite, instructions(None))
 
-    def test_emits_the_chat_cost_of_every_answer(self):
-        # The WebSocket, POST /conversation and SQS handlers all answer through
-        # chat(), without emitting the cost themselves.
-        with patch.object(chat_usecase, "emit_chat_cost") as emit:
+    def test_leaves_the_cost_to_the_model_call(self):
+        # converse_with_strands records the usage of every answer, also of one
+        # whose storing fails, so chat() must not count it again.
+        with patch.object(metrics, "emit_chat_cost") as emit:
             self.send("c4", None, "hello")
-        emit.assert_called_once_with(0.5)
+        emit.assert_not_called()
 
     def test_stored_answer_survives_failed_bot_bookkeeping(self):
         bot = MagicMock(

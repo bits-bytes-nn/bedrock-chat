@@ -23,6 +23,7 @@ import {
 import { Analyzer } from "@cdklabs/generative-ai-cdk-constructs/lib/cdk-lib/opensearch-vectorindex";
 import { resolveBedrockCustomBotParameters } from "../lib/utils/parameter-models";
 import { customBotStackPrefix } from "../lib/utils/stack-names";
+import { applyOpsTags } from "../lib/utils/ops-tags";
 
 const app = new cdk.App();
 
@@ -240,4 +241,4 @@ new BedrockCustomBotStack(app, `${customBotStackPrefix}${baseConfig.botId}`, {
   guardrail: guardrailConfig,
 });
 
-cdk.Tags.of(app).add("CDKEnvironment", baseConfig.envName);
+applyOpsTags(app, baseConfig.envName);

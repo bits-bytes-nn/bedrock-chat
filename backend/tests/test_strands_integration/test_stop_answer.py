@@ -1,6 +1,7 @@
 """Stopping an answer keeps the text that was streamed."""
 
 import asyncio
+import json
 import threading
 from unittest.mock import MagicMock, patch
 
@@ -174,3 +175,22 @@ def test_unclosed_tagged_reasoning_keeps_the_answer_text():
 
     assert "".join(reasoned) == "cut off"
     assert result["message"].content[-1].body == "<thinking>cut off"
+
+
+def test_an_answer_records_its_usage_once(capsys):
+    from app import metrics
+
+    with patch.object(metrics, "emit_chat_cost") as emit:
+        answer(["Hello", " world"])
+
+    emit.assert_called_once()
+    events = [
+        json.loads(line)
+        for line in capsys.readouterr().out.splitlines()
+        if line.startswith('{"event":"usage"')
+    ]
+    assert len(events) == 1
+    assert events[0]["component"] == "answer"
+    assert events[0]["model"] == "anthropic.claude-haiku-5-5"
+    assert (events[0]["input"], events[0]["output"]) == (5, 9)
+    assert isinstance(events[0]["usd_micros"], int)
