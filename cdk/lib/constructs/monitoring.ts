@@ -2,7 +2,7 @@ import { CfnOutput, Duration } from "aws-cdk-lib";
 import { IHttpApi } from "aws-cdk-lib/aws-apigatewayv2";
 import * as cloudwatch from "aws-cdk-lib/aws-cloudwatch";
 import { SnsAction } from "aws-cdk-lib/aws-cloudwatch-actions";
-import { OPS_PROJECT, opsStage } from "../utils/ops-tags";
+import { opsAlarmName } from "../utils/ops-tags";
 import { IFunction } from "aws-cdk-lib/aws-lambda";
 import * as logs from "aws-cdk-lib/aws-logs";
 import * as sns from "aws-cdk-lib/aws-sns";
@@ -10,10 +10,6 @@ import { EmailSubscription } from "aws-cdk-lib/aws-sns-subscriptions";
 import * as sfn from "aws-cdk-lib/aws-stepfunctions";
 import * as sqs from "aws-cdk-lib/aws-sqs";
 import { Construct } from "constructs";
-
-/** ChatErrors to chat-errors. */
-const kebabCase = (name: string): string =>
-  name.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
 
 export interface MonitoringProps {
   /** Email address subscribed to the alarm topic. Empty to skip the subscription. */
@@ -216,8 +212,7 @@ export class Monitoring extends Construct {
     }
     for (const [alarmId, metric, threshold, description] of alarms) {
       const alarm = new cloudwatch.Alarm(this, alarmId, {
-        // OPS-1: <project>-<stage>-<condition>, such as bedrock-chat-prod-chat-errors.
-        alarmName: `${OPS_PROJECT}-${opsStage(props.envName)}-${kebabCase(alarmId)}`,
+        alarmName: opsAlarmName(props.envName, alarmId),
         metric,
         threshold,
         evaluationPeriods: 1,

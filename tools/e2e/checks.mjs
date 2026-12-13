@@ -97,8 +97,8 @@ export const ux = async ({ endpoints, session }) => {
 };
 
 /**
- * Custom instructions: saved from the menu dialog, used by a new chat, and kept
- * by that chat after they change (a later change applies to later chats).
+ * Custom instructions: saved from the menu dialog, used by a new chat, kept by
+ * that chat after they change, and the new ones used by a chat started later.
  */
 export const instructions = async ({ endpoints, session }) => {
   const { page, consoleErrors, token } = session;
@@ -117,6 +117,7 @@ export const instructions = async ({ endpoints, session }) => {
   const saved = await call('GET', '/user/settings');
   if (saved.customInstructions !== first) failures.push('the saved instructions differ from the typed ones');
   const id = ulid();
+  const laterId = ulid();
   try {
     const answer = await post(endpoints.wsUrl, token, {
       conversationId: id,
@@ -138,8 +139,18 @@ export const instructions = async ({ endpoints, session }) => {
     if (again.error || !again.text.includes('HEDGEHOG-42') || again.text.includes('OTTER-7')) {
       failures.push(`same chat after a change: ${again.error ?? JSON.stringify(again.text.slice(0, 80))}`);
     }
+    // A chat that starts after the change uses the new instructions.
+    const later = await post(endpoints.wsUrl, token, {
+      conversationId: laterId,
+      message: userMessage(model, 'What is my codeword?', null),
+      enableReasoning: false,
+    });
+    if (later.error || !later.text.includes('OTTER-7')) {
+      failures.push(`later chat: ${later.error ?? JSON.stringify(later.text.slice(0, 80))}`);
+    }
   } finally {
     await call('DELETE', `/conversation/${id}`).catch(() => {});
+    await call('DELETE', `/conversation/${laterId}`).catch(() => {});
   }
   if (consoleErrors.length) failures.push(`console errors: ${consoleErrors.slice(0, 3).join(' | ')}`);
   return failures;

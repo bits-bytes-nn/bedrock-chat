@@ -126,7 +126,7 @@ ORDER BY
 scripts/deploy.py --profile <profile> --region <region>   # --branch v3 by default
 ```
 
-It refuses to deploy when the working tree has changes, HEAD is not `origin/<branch>`, a CI check of HEAD has not passed or the alarm topic has no confirmed subscriber. It then shows `cdk diff`, asks before deploying (`--yes` skips the question) and writes a release record (commit, CI run, deployer, stacks) to the SSM parameter `/ops/bedrock-chat/<stage>/release`, whose version history is the release log. To roll back, deploy the previous commit from its tag or branch the same way.
+It refuses to deploy when the working tree has changes, HEAD is not `origin/<branch>`, a CI check of HEAD or of the pull request merged as HEAD has not passed (ci-ok must be among them; a merge commit runs only the push workflows of the packages it changes) or the alarm topic has no confirmed subscriber. `--env-name <name>` deploys and records another CDK environment (stage `<name>`; `prod` is reserved for the default one). It then shows `cdk diff`, asks before deploying (`--yes` skips the question) and writes a release record (commit, CI run, deployer, stacks) to the SSM parameter `/ops/bedrock-chat/<stage>/release`, whose version history is the release log. To roll back, deploy the previous commit from its tag or branch the same way.
 
 The deployment's own values (`bedrockRegion`, `enableBotStore`, `dailyChatCostAlarmUsd`, `alarmEmail` and so on) stay in the git-ignored `cdk/cdk.context.json`; never run `cdk context --clear` on it. After a deploy, run the end-to-end checks in [tools/e2e](../tools/e2e/README.md).
 
@@ -162,7 +162,7 @@ filter event = "answer_metrics"
   by model
 ```
 
-Every paid call (the answer, the title, a page summary, an internet search) also writes a usage event (`{"event":"usage",...}` with `component`, `model`, tokens, `usd_micros` and `price_version`, the operator's OPS-1 format) and the `Ops/CostUSD` metric by `Project`, `Stage` and `Component`. The calls of one answer share its `run_id`. Searches whose price is unknown (Tavily bills credits on the account's plan) have `usd_micros` null rather than 0. Cost by component:
+Every paid call (the answer, the title, a page summary, an internet search) also writes a usage event (`{"event":"usage",...}` with `component`, `model`, tokens, `usd_micros` and `price_version`, the operator's OPS-1 format) and the `Ops/CostUSD` metric by `Project`, `Stage` and `Component`. The calls of one answer share its `run_id` (a title is its own request, with an empty `run_id`). Bedrock Agent and knowledge base retrieval calls are not counted. Searches whose price is unknown (Tavily bills credits on the account's plan) have `usd_micros` null rather than 0. Cost by component:
 
 ```
 filter event = "usage"

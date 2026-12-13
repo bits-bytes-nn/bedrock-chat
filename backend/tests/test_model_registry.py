@@ -155,6 +155,22 @@ class TestGenerationParamsToConverseConfiguration(unittest.TestCase):
 
         self.assertEqual(config["inferenceConfig"]["maxTokens"], 10000)
 
+    def test_thinking_budget_stays_below_the_capped_output_limit(self):
+        limit = MODELS["claude-v4.5-sonnet"].max_output_tokens
+        assert limit is not None
+        config = generation_params_to_converse_configuration(
+            "claude-v4.5-sonnet",
+            generation_params(
+                max_tokens=limit, reasoning_params={"budget_tokens": limit}
+            ),
+            enable_reasoning=True,
+        )
+
+        max_tokens = config["inferenceConfig"]["maxTokens"]
+        budget = config["additionalModelRequestFields"]["thinking"]["budget_tokens"]
+        self.assertEqual(max_tokens, limit)
+        self.assertLess(budget, max_tokens)
+
     def test_output_limits_name_registry_models(self):
         from app import model_registry
 

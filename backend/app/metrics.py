@@ -99,7 +99,9 @@ def record_usage(
         # The helper documents cache_ttl among the counts.
         **counts,  # type: ignore[arg-type]
     )
-    if usd is None:
+    # Search plans (Tavily, Brave, Firecrawl) are billed by the provider's plan,
+    # so only a model without a price is worth a warning.
+    if usd is None and kind == "llm":
         logger.warning("No price for %s %s; its cost is not counted", provider, model)
     # stdout, like the metrics: one JSON line per call for log queries.
     print(json.dumps(event, separators=(",", ":")), flush=True)

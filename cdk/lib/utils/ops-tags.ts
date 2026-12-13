@@ -1,13 +1,36 @@
 import { IConstruct } from "constructs";
-import { IAspect, Tags } from "aws-cdk-lib";
+import { Aspects, IAspect, Tags } from "aws-cdk-lib";
 import * as lambda from "aws-cdk-lib/aws-lambda";
 
 /** The project name of the OPS-1 tags (agent-config/ops-standard.md section 5). */
 export const OPS_PROJECT = "bedrock-chat";
 
 /** The OPS-1 stage of an environment: the default one is the live deployment. */
-export const opsStage = (envName: string): string =>
-  envName === "default" ? "prod" : envName;
+export const opsStage = (envName: string): string => {
+  if (envName === "prod") {
+    // It would share the default environment's stage, alarm names and costs.
+    throw new Error('envName "prod" is reserved for the default environment');
+  }
+  return envName === "default" ? "prod" : envName;
+};
+
+/** ChatErrors to chat-errors. */
+const kebabCase = (name: string): string =>
+  name.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
+
+/**
+ * OPS-1 alarm name: <project>-<stage>-<condition>, such as
+ * bedrock-chat-prod-chat-errors; a part such as one published API goes
+ * before the condition.
+ */
+export const opsAlarmName = (
+  envName: string,
+  condition: string,
+  part?: string
+): string =>
+  [OPS_PROJECT, opsStage(envName), part?.toLowerCase(), kebabCase(condition)]
+    .filter(Boolean)
+    .join("-");
 
 /**
  * Tag every resource with Project, Stage and ManagedBy (OPS-1), so that costs
@@ -17,6 +40,7 @@ export const applyOpsTags = (scope: IConstruct, envName: string): void => {
   Tags.of(scope).add("Project", OPS_PROJECT);
   Tags.of(scope).add("Stage", opsStage(envName));
   Tags.of(scope).add("ManagedBy", "cdk");
+  Aspects.of(scope).add(new OpsEnvironment(envName));
 };
 
 /**

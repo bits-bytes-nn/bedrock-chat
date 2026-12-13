@@ -203,6 +203,7 @@ def test_user_settings_belong_to_the_signed_in_user(client_as):
             "/user/settings", json={"customInstructions": "  Be brief.  "}
         )
         assert saved.status_code == 200
+        assert saved.json() == {"customInstructions": "Be brief."}
         assert stored[NO_GROUPS.id].custom_instructions == "Be brief."
         too_long = client.put("/user/settings", json={"customInstructions": "x" * 3001})
     assert too_long.status_code == 422

@@ -19,19 +19,29 @@ export const userMessage = (model, body, parentMessageId) => ({
   parentMessageId,
 });
 
-/** Send one message and collect the streamed answer. */
-export const post = (wsUrl, token, input) =>
+/** Send one message and collect the streamed answer, for up to `timeoutMs`. */
+export const post = (wsUrl, token, input, { timeoutMs = 5 * 60_000 } = {}) =>
   new Promise((resolve) => {
     const started = Date.now();
     const result = { ttftMs: null, text: '', reasoningEvents: 0, error: null };
     const ws = new WebSocket(`${wsUrl}?token=${encodeURIComponent(token)}`);
+    const timer = setTimeout(() => {
+      result.error ??= `no end after ${timeoutMs} ms`;
+      ws.close();
+    }, timeoutMs);
     const payload = JSON.stringify({ ...input, token });
     ws.onopen = () => ws.send(JSON.stringify({ step: 'START', token }));
     ws.onmessage = ({ data }) => {
       if (data === '' || data === 'Message sent.') return;
       if (data === 'Session started.') return ws.send(JSON.stringify({ step: 'BODY', index: 0, part: payload }));
       if (data === 'Message part received.') return ws.send(JSON.stringify({ step: 'END', token }));
-      const frame = JSON.parse(data);
+      let frame;
+      try {
+        frame = JSON.parse(data);
+      } catch {
+        result.error = `unexpected frame ${JSON.stringify(String(data).slice(0, 80))}`;
+        return ws.close();
+      }
       if (frame.status === 'STREAMING') {
         result.ttftMs ??= Date.now() - started;
         result.text += frame.completion;
@@ -45,5 +55,8 @@ export const post = (wsUrl, token, input) =>
         ws.close();
       }
     };
-    ws.onclose = () => resolve({ ...result, totalMs: Date.now() - started });
+    ws.onclose = () => {
+      clearTimeout(timer);
+      resolve({ ...result, totalMs: Date.now() - started });
+    };
   });

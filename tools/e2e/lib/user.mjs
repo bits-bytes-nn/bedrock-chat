@@ -20,9 +20,11 @@ export const withTemporaryUser = async ({ aws, cli, userPoolId, tables }, use) =
       .UserAttributes.find((a) => a.Name === 'sub').Value;
     return await use({ email, password });
   } finally {
+    let cleanupError;
     if (sub) {
       // Conversations, large messages and related documents of the user.
-      execFileSync(path.join(backend, '.venv/bin/python'), ['scripts/delete_user_data.py', sub, '--yes'], {
+      try {
+        execFileSync(path.join(backend, '.venv/bin/python'), ['scripts/delete_user_data.py', sub, '--yes'], {
         cwd: backend,
         stdio: ['ignore', 'ignore', 'inherit'],
         env: {
@@ -35,12 +37,18 @@ export const withTemporaryUser = async ({ aws, cli, userPoolId, tables }, use) =
           BOT_TABLE_NAME: tables.bot,
           LARGE_MESSAGE_BUCKET: tables.largeMessageBucket,
         },
-      });
+        });
+      } catch (error) {
+        // The user goes anyway; its data can be deleted later by its id.
+        cleanupError = error;
+        console.error(`FAIL deleting the data of user ${sub}: ${error.message}`);
+      }
     }
     try {
       aws(['cognito-idp', 'admin-delete-user', '--user-pool-id', userPoolId, '--username', email], { json: false });
     } catch {
       // Not created.
     }
+    if (cleanupError) process.exitCode = 1;
   }
 };

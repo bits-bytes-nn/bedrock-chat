@@ -3,8 +3,8 @@
 
 Checks before deploying:
   - the working tree is clean and HEAD is the remote branch (default origin/v3),
-  - every CI check of HEAD passed (or of the pull request merged as HEAD,
-    when HEAD has none),
+  - every CI check of HEAD and of the pull request merged as HEAD passed,
+    ci-ok among them,
   - the alarm topic has at least one confirmed subscriber.
 Then it shows `cdk diff`, deploys after a confirmation and writes the release
 record to SSM (/ops/bedrock-chat/<stage>/release), whose version history is the
@@ -30,7 +30,6 @@ sys.path.insert(0, str(ROOT / "backend" / "app"))
 import ops_helper  # noqa: E402  (copied from agent-config/ops)
 
 PROJECT = "bedrock-chat"
-CHAT_STACK = "BedrockChatStack"
 
 
 def run(*args: str, cwd: Path = ROOT, capture: bool = True) -> str:
@@ -46,13 +45,12 @@ def fail(message: str) -> NoReturn:
 
 
 def check_runs(sha: str) -> list[dict]:
-    """Every check run of a commit (the push workflows of a merge commit)."""
-    return json.loads(
-        run(
-            "gh", "api", f"repos/{{owner}}/{{repo}}/commits/{sha}/check-runs",
-            "--jq", "[.check_runs[] | {name, status, conclusion, html_url}]",
-        )
+    """Every check run of a commit, across pages."""
+    lines = run(
+        "gh", "api", "--paginate", f"repos/{{owner}}/{{repo}}/commits/{sha}/check-runs",
+        "--jq", ".check_runs[] | {name, status, conclusion, html_url}",
     )
+    return [json.loads(line) for line in lines.splitlines() if line]
 
 
 def merged_pull_request(sha: str) -> dict | None:
@@ -81,17 +79,17 @@ def main() -> None:
     if sha != run("git", "rev-parse", f"origin/{options.branch}"):
         fail(f"HEAD is not origin/{options.branch}")
 
+    # ci-ok runs on pull requests; a merge commit runs only the push workflows
+    # of the packages it changes (none for scripts/ or docs/). So the checks are
+    # those of HEAD and of the pull request merged as HEAD, and ci-ok must be
+    # among them.
     runs = check_runs(sha)
-    if not runs:
-        # A merge commit runs only the push workflows of the packages it
-        # changes, none for scripts/ or docs/. Branch protection requires ci-ok
-        # on the pull request before the merge, so its checks stand in.
-        pull = merged_pull_request(sha)
-        if pull is None:
-            fail(f"no CI checks for {sha[:12]} and no pull request merged as it")
-        runs = check_runs(pull["head"]["sha"])
-        if "ci-ok" not in {r["name"] for r in runs}:
-            fail(f"pull request #{pull['number']} has no ci-ok check")
+    pull = merged_pull_request(sha)
+    if pull is not None:
+        runs += check_runs(pull["head"]["sha"])
+    ci_ok = next((r for r in runs if r["name"] == "ci-ok"), None)
+    if ci_ok is None:
+        fail(f"no ci-ok check for {sha[:12]} or a pull request merged as it")
     unfinished = [r["name"] for r in runs if r["status"] != "completed"]
     failed = [
         r["name"] for r in runs
@@ -100,18 +98,32 @@ def main() -> None:
     ]
     if unfinished or failed:
         fail(f"CI of {sha[:12]}: unfinished {unfinished}, failed {failed}")
-    passed = runs
+
+    cdk = ROOT / "cdk"
+    context = ["-c", f"envName={options.env_name}"] if options.env_name != "default" else []
+    env_args = ["env", f"AWS_PROFILE={options.profile}", f"AWS_REGION={options.region}",
+                f"AWS_DEFAULT_REGION={options.region}"]
+    # The stacks of this environment and their Regions, as the app defines them.
+    app_stacks = [
+        (stack["name"], stack["environment"]["region"])
+        for stack in json.loads(
+            run(*env_args, "npx", "cdk", "ls", "--long", "--json", *context, cwd=cdk)
+        )
+    ]
+    chat_stack = next((n for n, _ in app_stacks if n.endswith("BedrockChatStack")), None)
+    if chat_stack is None:
+        fail(f"no chat stack among {[n for n, _ in app_stacks]}")
 
     # JSON output: the CLI applies a text query to each page of the listing.
     topics = json.loads(
         run(
-            "aws", "cloudformation", "list-stack-resources", "--stack-name", CHAT_STACK,
+            "aws", "cloudformation", "list-stack-resources", "--stack-name", chat_stack,
             "--query", "StackResourceSummaries[?ResourceType=='AWS::SNS::Topic'].PhysicalResourceId",
             "--output", "json", *aws,
         )
     )
     if len(topics) != 1:
-        fail(f"expected one alarm topic in {CHAT_STACK}, found {len(topics)}")
+        fail(f"expected one alarm topic in {chat_stack}, found {len(topics)}")
     topic = topics[0]
     confirmed = run(
         "aws", "sns", "get-topic-attributes", "--topic-arn", topic,
@@ -120,22 +132,20 @@ def main() -> None:
     if int(confirmed or 0) < 1:
         fail("the alarm topic has no confirmed subscriber; confirm the email first")
 
-    cdk = ROOT / "cdk"
-    context = ["-c", f"envName={options.env_name}"] if options.env_name != "default" else []
-    env_args = ["env", f"AWS_PROFILE={options.profile}", f"AWS_REGION={options.region}",
-                f"AWS_DEFAULT_REGION={options.region}"]
     run(*env_args, "npx", "cdk", "diff", "--all", *context, cwd=cdk, capture=False)
     if not options.yes and input("Deploy these changes? [y/N] ").strip().lower() != "y":
         fail("not deployed")
     run(*env_args, "npx", "cdk", "deploy", "--all", "--require-approval", "never",
         *context, cwd=cdk, capture=False)
 
-    stacks = json.loads(
-        run("aws", "cloudformation", "list-stacks", "--stack-status-filter",
-            "CREATE_COMPLETE", "UPDATE_COMPLETE",
-            "--query", "StackSummaries[?starts_with(StackName, 'BedrockChatStack') || starts_with(StackName, 'BedrockRegionResourcesStack')].StackName",
-            "--output", "json", *aws)
-    )
+    stacks = [
+        name
+        for name, region in app_stacks
+        if run("aws", "cloudformation", "describe-stacks", "--stack-name", name,
+               "--query", "Stacks[0].StackStatus", "--output", "text",
+               "--profile", options.profile, "--region", region)
+        in ("CREATE_COMPLETE", "UPDATE_COMPLETE")
+    ]
     record = ops_helper.release_record(
         project=PROJECT,
         stage=stage,
@@ -145,7 +155,7 @@ def main() -> None:
         image_digests={},
         deployer_arn=run("aws", "sts", "get-caller-identity", "--query", "Arn",
                          "--output", "text", *aws),
-        ci_run=passed[0].get("html_url"),
+        ci_run=ci_ok.get("html_url"),
         stacks=stacks,
     )
     run("aws", "ssm", "put-parameter", "--name", f"/ops/{PROJECT}/{stage}/release",
