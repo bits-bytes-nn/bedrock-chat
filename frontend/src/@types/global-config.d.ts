@@ -13,8 +13,10 @@ export interface ModelConfig {
 export interface GlobalConfig {
   /** In the order of the model picker. */
   models: ModelConfig[];
-  /** The names of every model, also of those that are not offered here. */
+  /** The names of every model, also of those that are not offered here or retired. */
   modelLabels: Record<string, string>;
+  /** Models that Bedrock no longer offers; old conversations name them. */
+  retiredModels: string[];
   defaultModel: string;
   logoPath: string;
   /** Whether bots and conversations can be searched (the bot store is on). */

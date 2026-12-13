@@ -24,6 +24,7 @@ const translation = {
       openAnsweringChat: 'Open it',
     },
     model: {
+      retired: '{{model}} (retired)',
       'claude-v4.8-opus': {
         description:
           'Opus model for complex reasoning, coding, and long-running agentic tasks.',
