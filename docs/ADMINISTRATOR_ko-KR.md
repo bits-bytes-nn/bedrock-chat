@@ -126,7 +126,7 @@ ORDER BY
 scripts/deploy.py --profile <프로필> --region <리전>   # 기본 --branch v3
 ```
 
-작업 트리에 변경이 있거나, HEAD가 `origin/<브랜치>`가 아니거나, HEAD의 `ci-ok` 검사가 통과하지 않았거나, 알람 주제에 확인된 구독자가 없으면 배포하지 않습니다. 이어서 `cdk diff`를 보여 주고 배포 전에 묻습니다(`--yes`는 묻지 않음). 배포가 끝나면 배포 기록(커밋, CI 실행, 배포자, 스택)을 SSM 파라미터 `/ops/bedrock-chat/<stage>/release`에 쓰며, 이 파라미터의 버전 이력이 곧 배포 이력입니다. 되돌릴 때는 이전 커밋을 같은 방법으로 배포합니다.
+작업 트리에 변경이 있거나, HEAD가 `origin/<브랜치>`가 아니거나, HEAD의 CI 검사가 하나라도 통과하지 않았거나, 알람 주제에 확인된 구독자가 없으면 배포하지 않습니다. 이어서 `cdk diff`를 보여 주고 배포 전에 묻습니다(`--yes`는 묻지 않음). 배포가 끝나면 배포 기록(커밋, CI 실행, 배포자, 스택)을 SSM 파라미터 `/ops/bedrock-chat/<stage>/release`에 쓰며, 이 파라미터의 버전 이력이 곧 배포 이력입니다. 되돌릴 때는 이전 커밋을 같은 방법으로 배포합니다.
 
 배포별 값(`bedrockRegion`, `enableBotStore`, `dailyChatCostAlarmUsd`, `alarmEmail` 등)은 Git이 무시하는 `cdk/cdk.context.json`에 둡니다. 이 파일에 `cdk context --clear`를 실행하지 마세요. 배포 뒤에는 [tools/e2e](../tools/e2e/README.md)의 종단 간 점검을 실행합니다.
 

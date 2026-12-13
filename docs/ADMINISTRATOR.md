@@ -126,7 +126,7 @@ ORDER BY
 scripts/deploy.py --profile <profile> --region <region>   # --branch v3 by default
 ```
 
-It refuses to deploy when the working tree has changes, HEAD is not `origin/<branch>`, the `ci-ok` check has not passed for HEAD or the alarm topic has no confirmed subscriber. It then shows `cdk diff`, asks before deploying (`--yes` skips the question) and writes a release record (commit, CI run, deployer, stacks) to the SSM parameter `/ops/bedrock-chat/<stage>/release`, whose version history is the release log. To roll back, deploy the previous commit from its tag or branch the same way.
+It refuses to deploy when the working tree has changes, HEAD is not `origin/<branch>`, a CI check of HEAD has not passed or the alarm topic has no confirmed subscriber. It then shows `cdk diff`, asks before deploying (`--yes` skips the question) and writes a release record (commit, CI run, deployer, stacks) to the SSM parameter `/ops/bedrock-chat/<stage>/release`, whose version history is the release log. To roll back, deploy the previous commit from its tag or branch the same way.
 
 The deployment's own values (`bedrockRegion`, `enableBotStore`, `dailyChatCostAlarmUsd`, `alarmEmail` and so on) stay in the git-ignored `cdk/cdk.context.json`; never run `cdk context --clear` on it. After a deploy, run the end-to-end checks in [tools/e2e](../tools/e2e/README.md).
 

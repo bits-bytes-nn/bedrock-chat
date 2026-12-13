@@ -3,7 +3,7 @@
 
 Checks before deploying:
   - the working tree is clean and HEAD is the remote branch (default origin/v3),
-  - CI (the ci-ok check) passed for HEAD,
+  - every CI check of HEAD passed,
   - the alarm topic has at least one confirmed subscriber.
 Then it shows `cdk diff`, deploys after a confirmation and writes the release
 record to SSM (/ops/bedrock-chat/<stage>/release), whose version history is the
@@ -63,15 +63,25 @@ def main() -> None:
     if sha != run("git", "rev-parse", f"origin/{options.branch}"):
         fail(f"HEAD is not origin/{options.branch}")
 
+    # A merge commit on the branch runs the push workflows of the packages it
+    # changes (ci-ok runs on pull requests), so every check of HEAD must pass.
     runs = json.loads(
         run(
             "gh", "api", f"repos/{{owner}}/{{repo}}/commits/{sha}/check-runs",
-            "--jq", '[.check_runs[] | select(.name == "ci-ok")]',
+            "--jq", "[.check_runs[] | {name, status, conclusion, html_url}]",
         )
     )
-    passed = [r for r in runs if r.get("conclusion") == "success"]
-    if not passed:
-        fail(f"CI (ci-ok) has not passed for {sha[:12]}")
+    if not runs:
+        fail(f"no CI checks for {sha[:12]}")
+    unfinished = [r["name"] for r in runs if r["status"] != "completed"]
+    failed = [
+        r["name"] for r in runs
+        if r["status"] == "completed"
+        and r["conclusion"] not in ("success", "skipped", "neutral")
+    ]
+    if unfinished or failed:
+        fail(f"CI of {sha[:12]}: unfinished {unfinished}, failed {failed}")
+    passed = runs
 
     topic = run(
         "aws", "cloudformation", "list-stack-resources", "--stack-name", CHAT_STACK,
