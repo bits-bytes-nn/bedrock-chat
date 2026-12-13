@@ -30,7 +30,9 @@ const ExpandableDrawerGroup: React.FC<Props> = ({
         }}>
         <PiCaretDown className={`mx-1 text-sm ${isShow ? '' : 'rotate-180'}`} />
 
-        <div className="italic">{props.label}</div>
+        <div className="text-xs font-semibold uppercase tracking-wide opacity-75">
+          {props.label}
+        </div>
       </button>
       <div className="">
         <div

@@ -5,6 +5,16 @@ follow from them are in the code and in [ADMINISTRATOR.md](./ADMINISTRATOR.md);
 this file records why, so that a settled question is not reopened without new
 evidence.
 
+## 2026-12-13: Operator decisions on budget, sign-in and memory
+
+Do not propose these again without new evidence or the operator asking.
+
+- No monthly budget, cost allocation tags or cost anomaly monitor for now; the
+  daily chat cost alarm (10 USD in this deployment) watches the spending. This
+  is an exception to OPS-1, which asks for a budget per product project.
+- No MFA, and refresh tokens keep Cognito's default of 30 days.
+- No custom instructions and no memory across conversations for now.
+
 ## 2026-12-13: OPS-1 adoption and its exceptions
 
 The operator's cross-project standard (OPS-1, kept outside this repository)
@@ -22,9 +32,6 @@ applies to this fork as a `product` stage project.
 - Exception, review by 2027-03-31: an answer writes one usage event for all of
   its model calls. Strands reports the usage of an agent run, not of each call;
   `model_calls` in the answer metrics gives the count.
-- Waiting for the operator: the monthly budget amount, the account's cost
-  anomaly monitor and the activation of the cost allocation tags (account
-  changes).
 
 ## 2026-12-13: The bot store is off
 
