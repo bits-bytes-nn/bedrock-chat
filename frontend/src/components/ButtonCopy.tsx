@@ -6,7 +6,8 @@ import copy from 'copy-to-clipboard';
 import { useTranslation } from 'react-i18next';
 
 type Props = BaseProps & {
-  text: string;
+  /** The text, or a function that makes it when the button is clicked. */
+  text: string | (() => string);
 };
 
 const ButtonCopy: React.FC<Props> = (props) => {
@@ -27,7 +28,7 @@ const ButtonCopy: React.FC<Props> = (props) => {
       className={props.className}
       label={t('button.copy')}
       onClick={() => {
-        copyMessage(props.text);
+        copyMessage(typeof props.text === 'function' ? props.text() : props.text);
       }}>
       {showsCheck ? <PiCheck /> : <PiClipboard />}
     </ButtonIcon>

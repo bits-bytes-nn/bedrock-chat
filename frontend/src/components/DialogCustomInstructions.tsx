@@ -28,7 +28,11 @@ const DialogCustomInstructions: React.FC<Props> = (props) => {
     }
   }, [props.isOpen, settings?.customInstructions]);
 
-  const tooLong = text.length > MAX_CUSTOM_INSTRUCTIONS_CHARS;
+  // As the server counts: characters (not UTF-16 units) after trimming.
+  const length = [...text.trim()].length;
+  const tooLong = length > MAX_CUSTOM_INSTRUCTIONS_CHARS;
+  // Until the saved instructions load, saving would replace them with nothing.
+  const loading = settings === undefined && error === undefined;
 
   return (
     <ModalDialog {...props} title={t('customInstructions.title')}>
@@ -42,12 +46,12 @@ const DialogCustomInstructions: React.FC<Props> = (props) => {
         value={text}
         onChange={setText}
         rows={8}
-        disabled={error !== undefined}
+        disabled={loading || error !== undefined}
       />
       <div
         className={`mt-1 text-right text-xs ${tooLong ? 'text-red' : 'text-dark-gray dark:text-light-gray'}`}>
         {t('customInstructions.count', {
-          count: text.length,
+          count: length,
           max: MAX_CUSTOM_INSTRUCTIONS_CHARS,
         })}
       </div>
@@ -62,7 +66,7 @@ const DialogCustomInstructions: React.FC<Props> = (props) => {
         </Button>
         <Button
           className="p-2"
-          disabled={tooLong || isSaving || error !== undefined}
+          disabled={loading || tooLong || isSaving || error !== undefined}
           loading={isSaving}
           onClick={() => {
             setIsSaving(true);

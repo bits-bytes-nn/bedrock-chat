@@ -122,10 +122,20 @@
   scrollbar-width: thin;
 }
 
+/* Japanese and Chinese have no spaces between words: in their UI, lines may
+   break anywhere. Japanese text gets Japanese glyphs. */
+html:lang(ja) {
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Hiragino Sans',
+    'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', Meiryo, 'Noto Sans JP',
+    'Segoe UI', Roboto, sans-serif;
+}
+/* Korean breaks between words, long tokens anywhere. */
+html:not(:lang(ja), :lang(zh)) .prose {
+  word-break: keep-all;
+}
+
 /* Answers: one place for how their parts look. */
 .prose {
-  /* Korean breaks between words, long tokens anywhere. */
-  word-break: keep-all;
   overflow-wrap: anywhere;
   --tw-prose-td-borders: #d4d8dc;
   --tw-prose-th-borders: #9ca3af;
@@ -186,9 +196,10 @@
   overflow-y: hidden;
 }
 
-/* List markers in the text color, a little lighter (the default gray is faint). */
+/* List markers in the text color, a little lighter (the default gray is faint;
+   80% keeps the numbers above 4.5:1). */
 .prose :is(ul, ol) > li::marker {
-  color: color-mix(in srgb, currentColor 60%, transparent);
+  color: color-mix(in srgb, currentColor 80%, transparent);
 }
 
 /* Code blocks: one frame (the highlighter's), wrapped lines. */

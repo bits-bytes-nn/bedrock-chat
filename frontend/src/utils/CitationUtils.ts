@@ -13,7 +13,7 @@ type Range = [start: number, end: number];
  * The parts of the Markdown that are code or math, where [^...] is text, such
  * as the character class of a regular expression.
  */
-const literalRanges = (markdown: string): Range[] => {
+export const literalRanges = (markdown: string): Range[] => {
   const tree = unified()
     .use(remarkParse)
     .use(remarkGfm)
@@ -36,9 +36,12 @@ const literalRanges = (markdown: string): Range[] => {
  * Whether the text ends in code or math, where a streaming cursor would become
  * part of it, or would keep a closing fence from closing.
  */
-export const endsInsideLiteral = (markdown: string): boolean => {
+export const endsInsideLiteral = (
+  markdown: string,
+  ranges: Range[] = literalRanges(markdown)
+): boolean => {
   const end = markdown.trimEnd().length;
-  return literalRanges(markdown).some(([, rangeEnd]) => rangeEnd >= end);
+  return ranges.some(([, rangeEnd]) => rangeEnd >= end);
 };
 
 const isInside = (ranges: Range[], index: number) =>
@@ -49,13 +52,14 @@ const isInside = (ranges: Range[], index: number) =>
  *
  * @param isSource Whether an ID names a source; other [^...] stay as written.
  * @param replace The text for a citation, given its source ID.
+ * @param ranges The code and math of the text, when already parsed.
  */
 export const replaceCitations = (
   markdown: string,
   isSource: (sourceId: string) => boolean,
-  replace: (sourceId: string) => string
+  replace: (sourceId: string) => string,
+  ranges: Range[] = literalRanges(markdown)
 ): string => {
-  const ranges = literalRanges(markdown);
   return markdown.replace(
     CITATION,
     (citation, sourceId: string, offset: number) =>
@@ -68,15 +72,21 @@ export const replaceCitations = (
 /** The source IDs that the text cites, in order of first citation. */
 export const citedSourceIds = (
   markdown: string,
-  isSource: (sourceId: string) => boolean
+  isSource: (sourceId: string) => boolean,
+  ranges: Range[] = literalRanges(markdown)
 ): string[] => {
   const ids: string[] = [];
-  replaceCitations(markdown, isSource, (sourceId) => {
-    if (!ids.includes(sourceId)) {
-      ids.push(sourceId);
-    }
-    return '';
-  });
+  replaceCitations(
+    markdown,
+    isSource,
+    (sourceId) => {
+      if (!ids.includes(sourceId)) {
+        ids.push(sourceId);
+      }
+      return '';
+    },
+    ranges
+  );
   return ids;
 };
 

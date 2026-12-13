@@ -988,6 +988,8 @@ How would you categorize this email?`,
         unauthorized: 'Your session has expired. Sign in again.',
         invalidResponse:
           'Unexpected response received. The response format does not match the expected format.',
+        waitingForSavedAnswer:
+          'The connection was lost. Waiting for the answer that the server saves…',
         connectionClosed:
           'The connection was closed before the answer was complete. Reload the page to see the saved answer.',
       },

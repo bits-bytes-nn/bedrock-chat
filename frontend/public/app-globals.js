@@ -15,3 +15,16 @@ window.addEventListener(
   },
   true
 );
+
+// The same for a chunk loaded later by import(); once per page, so that a
+// chunk that keeps failing does not reload forever.
+window.addEventListener('vite:preloadError', (event) => {
+  if (!sessionStorage.getItem('reloadedForChunk')) {
+    event.preventDefault();
+    sessionStorage.setItem('reloadedForChunk', '1');
+    window.location.reload();
+  }
+});
+window.addEventListener('load', () => {
+  setTimeout(() => sessionStorage.removeItem('reloadedForChunk'), 10000);
+});

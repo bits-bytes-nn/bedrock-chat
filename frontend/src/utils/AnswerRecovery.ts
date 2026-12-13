@@ -31,10 +31,18 @@ export const recoveryDelays = (
   return delays;
 };
 
+/** A signed-out or forbidden request: waiting longer would not help. */
+export const isAuthError = (error: unknown): boolean => {
+  const status = (error as { response?: { status?: number } } | undefined)?.response
+    ?.status;
+  return status === 401 || status === 403;
+};
+
 /**
  * Check for the saved answer after each delay.
  *
- * @returns The saved conversation, or undefined if it did not come in time.
+ * @returns The saved conversation, or undefined if it did not come in time or
+ * a check failed for good (`isFatal`).
  */
 export const waitForSavedAnswer = async <T>(
   fetch: () => Promise<T | undefined>,
@@ -42,7 +50,12 @@ export const waitForSavedAnswer = async <T>(
   {
     delays = recoveryDelays(),
     sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms)),
-  }: { delays?: number[]; sleep?: (ms: number) => Promise<void> } = {}
+    isFatal = isAuthError,
+  }: {
+    delays?: number[];
+    sleep?: (ms: number) => Promise<void>;
+    isFatal?: (error: unknown) => boolean;
+  } = {}
 ): Promise<T | undefined> => {
   for (const delay of delays) {
     await sleep(delay);
@@ -51,7 +64,10 @@ export const waitForSavedAnswer = async <T>(
       if (conversation !== undefined && isSaved(conversation)) {
         return conversation;
       }
-    } catch {
+    } catch (error) {
+      if (isFatal(error)) {
+        return undefined;
+      }
       // Not saved yet (a new conversation is 404 until the answer ends), or
       // offline for a moment: check again.
     }

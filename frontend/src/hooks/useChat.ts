@@ -17,6 +17,7 @@ import {
 } from '../@types/conversation';
 import useConversation from './useConversation';
 import { create } from 'zustand';
+import { useSnackbarState } from './useSnackbar';
 import usePostMessageStreaming from './usePostMessageStreaming';
 import { ulid } from 'ulid';
 import {
@@ -514,6 +515,8 @@ const useChat = () => {
     id: string,
     previousLastMessageId: string | undefined
   ): Promise<boolean> => {
+    // The streamed text and the cursor stay meanwhile; say why.
+    useSnackbarState.getState().open(i18next.t('error.predict.waitingForSavedAnswer'));
     const saved = await waitForSavedAnswer(
       () => conversationApi.fetchConversation(id),
       (stored) =>

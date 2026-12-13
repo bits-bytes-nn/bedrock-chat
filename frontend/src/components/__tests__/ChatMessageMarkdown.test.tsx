@@ -34,6 +34,12 @@ describe('ChatMessageMarkdown citations', () => {
     expect(html).toContain('[^a-z0-9]');
     expect(html).toContain('[1]');
   });
+
+  it('keeps the footnote definitions out of a code block still open', () => {
+    const html = render('Fact [^t@0].\n\n```py\nx = 1\n');
+    expect(html).not.toContain('dummy');
+    expect(html).toContain('[1]');
+  });
 });
 
 describe('ChatMessageMarkdown math', () => {

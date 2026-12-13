@@ -30,7 +30,7 @@ const ReasoningCard: React.FC<ReasoningCardProps> = ({
         onClick={() => setToggled(!isExpanded)}>
         <div className="flex items-center text-base">
           <PiBrain
-            className={twMerge('mr-2 text-aws-aqua', isReasoning && 'animate-pulse')}
+            className={twMerge('mr-2 text-aws-aqua', isReasoning && 'motion-safe:animate-pulse')}
           />
           {t('reasoning.card.label')}
           <span className="ml-2 text-xs text-dark-gray dark:text-light-gray">

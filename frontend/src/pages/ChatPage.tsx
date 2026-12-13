@@ -531,9 +531,11 @@ const ChatPage: React.FC = () => {
       onDragEnd={endDnd}>
       <div className="flex-1 overflow-hidden">
         <div className="sticky top-0 z-10 mb-1.5 flex h-14 w-full items-center justify-between border-b border-gray bg-aws-paper-light p-2 dark:bg-aws-paper-dark">
-          <div className="flex w-full justify-between">
-            <div className="p-2">
-              <div className="mr-10 flex items-center whitespace-nowrap font-bold">
+          <div className="flex w-full min-w-0 justify-between">
+            {/* min-w-0 down to the label, so that a long title and the model
+                label shrink instead of covering the buttons on a phone. */}
+            <div className="min-w-0 p-2">
+              <div className="mr-10 flex min-w-0 items-center whitespace-nowrap font-bold">
                 {isLoadingBot ? (
                   <Skeleton className="h-5 w-32" />
                 ) : (
@@ -542,7 +544,7 @@ const ChatPage: React.FC = () => {
                       botSharedStatus={bot?.sharedStatus}
                       className="mr-1 text-aws-aqua"
                     />
-                    {pageTitle}
+                    <span className="truncate">{pageTitle}</span>
                     {/* The model of the conversation, next to its title. */}
                     {getPostedModel() && (
                       <span className="ml-3 truncate text-xs font-normal text-dark-gray dark:text-light-gray">

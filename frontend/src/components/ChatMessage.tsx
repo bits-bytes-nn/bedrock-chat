@@ -94,6 +94,19 @@ const ChatMessage: React.FC<Props> = (props) => {
     }
   }, [props.relatedDocuments, chatContent]);
 
+  // Citations show as footnotes and are not part of the copied answer. Made
+  // on click: parsing a long answer for every streamed chunk is slow.
+  const copyText = useCallback(
+    () =>
+      (chatContent?.content ?? [])
+        .filter((c): c is TextContent => c.contentType === 'text')
+        .map((c) =>
+          withoutCitations(c.body, isCitedSource(relatedDocuments, chatContent?.id))
+        )
+        .join('\n'),
+    [chatContent, relatedDocuments]
+  );
+
   const reasoning = useMemo(() => {
     if (props.reasoning) {
       return props.reasoning;
@@ -433,16 +446,7 @@ const ChatMessage: React.FC<Props> = (props) => {
               </ButtonIcon>
               <ButtonCopy
                 className="text-dark-gray dark:text-light-gray"
-                text={chatContent.content
-                  .filter((c): c is TextContent => c.contentType === 'text')
-                  // Citations show as footnotes and are not part of the answer.
-                  .map((c) =>
-                    withoutCitations(
-                      c.body,
-                      isCitedSource(relatedDocuments, chatContent.id)
-                    )
-                  )
-                  .join('\n')}
+                text={copyText}
               />
             </div>
           )}
