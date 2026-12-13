@@ -951,7 +951,7 @@ How would you categorize this email?`,
         api_unpublishing:
           'The previous API is still being removed. Publish again after that.',
       },
-      answerResponse: 'An error occurred while responding.',
+      answerResponse: 'The answer could not be completed. Press Resend to try again.',
       notFoundConversation:
         'Since the specified chat does not exist, a new chat screen is displayed.',
       notFoundPage: 'The page you are looking for is not found.',
@@ -961,12 +961,12 @@ How would you categorize this email?`,
         restore: 'Go to TOP page',
       },
       predict: {
-        general: 'An error occurred while predicting.',
+        general: 'The answer could not be generated. Press Resend to try again.',
         throttled:
           'Too many requests are being sent to the model. Wait a moment and try again.',
         model_unavailable:
           'The selected model is not available. Select another model.',
-        model_error: 'The model could not process the request: {{reason}}',
+        model_error: 'The model could not process the request: {{reason}} Resend it, or choose another model in a new chat.',
         bot_not_found: 'The bot was not found. It may have been deleted.',
         invalid_request: 'The request is invalid: {{reason}}',
         generation_failed: 'Failed to generate the answer. Try again.',
@@ -1094,6 +1094,7 @@ How would you categorize this email?`,
       },
       card: {
         label: 'Reasoning Process',
+        length: '{{count, number}} characters',
       },
     },
   },

@@ -488,6 +488,17 @@ const InputChatContent = forwardRef<HTMLElement, Props>(
           e.clipboardData,
           model?.supportMediaType ?? []
         );
+        // Other pasted files, such as a PDF copied in the file manager, are
+        // attached as if they were dropped.
+        const files = Array.from(e.clipboardData.files).filter(
+          (file) => !file.type.startsWith('image/')
+        );
+        if (files.length > 0) {
+          e.preventDefault();
+          const transfer = new DataTransfer();
+          files.forEach((file) => transfer.items.add(file));
+          onChangeFile(transfer.files);
+        }
         if (images.length > 0) {
           e.preventDefault();
           images.forEach(encodeAndPushImage);

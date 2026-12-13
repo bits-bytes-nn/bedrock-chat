@@ -1,3 +1,4 @@
+import { isCitedSource, withoutCitations } from '../utils/CitationUtils';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { twMerge } from 'tailwind-merge';
 import ChatMessageMarkdown from './ChatMessageMarkdown';
@@ -49,9 +50,6 @@ type Props = BaseProps & {
   onSubmit?: (messageId: string, content: string) => void;
   onSubmitFeedback?: (messageId: string, feedback: PutFeedbackRequest) => void;
 };
-
-// Citation tags such as [^1] are rendered as footnotes and are not part of the answer.
-const CITATION_TAG_PATTERN = /\[\^[^\]]*\]/g;
 
 const ChatMessage: React.FC<Props> = (props) => {
   const { t } = useTranslation();
@@ -231,6 +229,12 @@ const ChatMessage: React.FC<Props> = (props) => {
             // ReasoningCard for ReasoningContent in assistant message itself.
             <ReasoningCard
               content={reasoning}
+              isReasoning={
+                props.isStreaming &&
+                !chatContent.content.some(
+                  (c) => c.contentType === 'text' && c.body.trim() !== ''
+                )
+              }
               className="mx-auto mb-3 mt-0 flex w-full max-w-5xl flex-col rounded-sm border border-gray bg-aws-paper-light text-aws-font-color-light/80 dark:bg-aws-paper-dark dark:text-aws-font-color-dark/80"
             />
           )}
@@ -431,7 +435,13 @@ const ChatMessage: React.FC<Props> = (props) => {
                 className="text-dark-gray dark:text-light-gray"
                 text={chatContent.content
                   .filter((c): c is TextContent => c.contentType === 'text')
-                  .map((c) => c.body.replace(CITATION_TAG_PATTERN, ''))
+                  // Citations show as footnotes and are not part of the answer.
+                  .map((c) =>
+                    withoutCitations(
+                      c.body,
+                      isCitedSource(relatedDocuments, chatContent.id)
+                    )
+                  )
                   .join('\n')}
               />
             </div>

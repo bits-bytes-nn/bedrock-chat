@@ -5,6 +5,8 @@ import { RouterProvider } from 'react-router-dom';
 
 import './i18n';
 import { router } from './routes';
+// Copying rendered formulas gives their LaTeX source.
+import 'katex/contrib/copy-tex';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
