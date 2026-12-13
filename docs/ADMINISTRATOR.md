@@ -219,4 +219,13 @@ The user id is the user's `sub` attribute in Cognito, which differs from the Use
 
 The script deletes the bot items directly, without the API's check for publications in progress. Run it when none of the user's bots is being published, and afterwards check that no `ApiPublishmentStack*` stack of the user's bots is left in CloudFormation.
 
-Deleted items stay in the tables' point-in-time recovery backups for up to 35 days, and the usage analysis exports expire after `usageAnalysisRetentionDays`. Unpublishing an API keeps its clients' conversations; they are deleted when the bot is deleted.
+Deleted items stay in the tables' point-in-time recovery backups for up to 35 days, the large messages' earlier versions for 30 days, and the usage analysis exports expire after `usageAnalysisRetentionDays`. Unpublishing an API keeps its clients' conversations; they are deleted when the bot is deleted.
+
+## Restoring conversations
+
+A conversation is an item of the conversation table (`<user-id>` and `<user-id>#CONV#<conversation-id>`); a large one keeps its messages in the large message bucket under `<user-id>/<conversation-id>/` (the item's `LargeMessagePath`). Both can be restored for a while after they were deleted or overwritten:
+
+- The tables have point-in-time recovery (35 days). Restore the table to a new table at a time before the change (`aws dynamodb restore-table-to-point-in-time --source-table-name <table> --target-table-name <table>-restore --restore-date-time <time>`), read the item from it, put it back into the live table, and delete the restored table.
+- The large message bucket keeps earlier versions for 30 days. List them with `aws s3api list-object-versions --bucket <bucket> --prefix <user-id>/<conversation-id>/`; to undo a deletion, delete its delete marker (`aws s3api delete-object --bucket <bucket> --key <key> --version-id <delete-marker-version-id>`); to go back to an earlier content, copy that version over the current one (`aws s3api copy-object --bucket <bucket> --key <key> --copy-source <bucket>/<key>?versionId=<version-id>`).
+
+Restore the item and its large messages from the same point in time, so that the item's `LargeMessagePath` names messages that belong to it.

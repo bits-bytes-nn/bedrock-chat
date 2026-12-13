@@ -1695,6 +1695,23 @@ describe("Bot store off", () => {
   });
 });
 
+describe("Large messages", () => {
+  test("keep earlier versions for 30 days", () => {
+    const template = newChatStack();
+    template.hasResourceProperties("AWS::S3::Bucket", {
+      VersioningConfiguration: { Status: "Enabled" },
+      LifecycleConfiguration: {
+        Rules: Match.arrayWith([
+          Match.objectLike({
+            NoncurrentVersionExpiration: { NoncurrentDays: 30 },
+            ExpiredObjectDeleteMarker: true,
+          }),
+        ]),
+      },
+    });
+  });
+});
+
 describe("OPS-1 names", () => {
   test("the stage of the default environment is prod", () => {
     expect(opsAlarmName("default", "ChatErrors")).toBe("bedrock-chat-prod-chat-errors");

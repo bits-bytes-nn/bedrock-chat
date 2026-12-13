@@ -22,6 +22,7 @@ npx playwright install chromium   # or set PLAYWRIGHT_CHROMIUM to a local Chromi
 node run.mjs smoke --profile <profile> --region <region> [model ...]
 node run.mjs ux --profile <profile> --region <region>
 node run.mjs instructions --profile <profile> --region <region>
+node run.mjs eval --profile <profile> --region <region> [model ...]
 node run.mjs search-off --profile <profile> --region <region>
 ```
 
@@ -33,4 +34,5 @@ another name). A run exits with 1 and prints `FAIL` lines when a check fails.
 | `smoke` | Every offered model (or the listed ones) answers two turns through the WebSocket API with the right numbers, and the stored answer equals the streamed one. |
 | `ux` | The model picker shows the saved model, the reasoning toggle survives a reload, a new chat gets its address and a reload shows it, with no console errors. |
 | `instructions` | Custom instructions saved from the menu reach a new chat, that chat keeps them after they change, and a later chat uses the new ones. |
+| `eval` | The fixed eval set ([fixtures/eval.json](fixtures/eval.json)) for each listed model (default Claude 5.5 Haiku): cases passed by rules that do not depend on wording (facts, language, formats), and the time to first text. Compare models or prompt changes on the same set; `EVAL_OUT=<file>` keeps the details. The rules are unit-tested with `node --test lib/score.test.mjs`. |
 | `search-off` | With the bot store off, the page shows no search entry points and makes no failing requests. |
