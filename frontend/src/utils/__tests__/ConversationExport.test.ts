@@ -73,6 +73,8 @@ describe('exportFileName', () => {
   it('keeps the title readable and safe', () => {
     expect(exportFileName('a/b: 정렬?')).toBe('a b 정렬.md');
     expect(exportFileName('  ')).toBe('conversation.md');
+    expect(exportFileName('Done.')).toBe('Done.md');
+    expect(exportFileName('😀'.repeat(100))).toBe(`${'😀'.repeat(80)}.md`);
   });
 });
 

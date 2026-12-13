@@ -141,7 +141,7 @@ def generation_params_to_converse_configuration(
         if budget_tokens > max_tokens - 1024:
             adjusted = max(max_tokens - 1024, 1024)
             logger.warning(
-                "budget_tokens (%d) must be less than max_tokens (%d). Using %d.",
+                "budget_tokens (%d) leaves too little of max_tokens (%d) for the answer. Using %d.",
                 budget_tokens,
                 max_tokens,
                 adjusted,
