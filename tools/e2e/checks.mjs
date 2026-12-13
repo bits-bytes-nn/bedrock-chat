@@ -96,6 +96,55 @@ export const ux = async ({ endpoints, session }) => {
   return failures;
 };
 
+/**
+ * Custom instructions: saved from the menu dialog, used by a new chat, and kept
+ * by that chat after they change (a later change applies to later chats).
+ */
+export const instructions = async ({ endpoints, session }) => {
+  const { page, consoleErrors, token } = session;
+  const call = api(endpoints.apiUrl, token);
+  const failures = [];
+  const model = 'claude-v5.5-haiku';
+  const first = 'My codeword is HEDGEHOG-42. When I ask for my codeword, reply with it only.';
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('button', { name: 'Custom instructions' }).click();
+  await page.getByLabel('Instructions').fill(first);
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page
+    .getByText('Saved. New chats use these instructions.')
+    .waitFor({ timeout: 15_000 })
+    .catch(() => failures.push('no confirmation after saving'));
+  const saved = await call('GET', '/user/settings');
+  if (saved.customInstructions !== first) failures.push('the saved instructions differ from the typed ones');
+  const id = ulid();
+  try {
+    const answer = await post(endpoints.wsUrl, token, {
+      conversationId: id,
+      message: userMessage(model, 'What is my codeword?', null),
+      enableReasoning: false,
+    });
+    if (answer.error || !answer.text.includes('HEDGEHOG-42')) {
+      failures.push(`new chat: ${answer.error ?? JSON.stringify(answer.text.slice(0, 80))}`);
+    }
+    await call('PUT', '/user/settings', {
+      customInstructions: 'My codeword is OTTER-7. When I ask for my codeword, reply with it only.',
+    });
+    const stored = await call('GET', `/conversation/${id}`);
+    const again = await post(endpoints.wsUrl, token, {
+      conversationId: id,
+      message: userMessage(model, 'Tell me my codeword again.', stored.lastMessageId),
+      enableReasoning: false,
+    });
+    if (again.error || !again.text.includes('HEDGEHOG-42') || again.text.includes('OTTER-7')) {
+      failures.push(`same chat after a change: ${again.error ?? JSON.stringify(again.text.slice(0, 80))}`);
+    }
+  } finally {
+    await call('DELETE', `/conversation/${id}`).catch(() => {});
+  }
+  if (consoleErrors.length) failures.push(`console errors: ${consoleErrors.slice(0, 3).join(' | ')}`);
+  return failures;
+};
+
 /** With the bot store off, no search entry points and no failing requests. */
 export const searchOff = async ({ endpoints, session }) => {
   const { page, consoleErrors, failedRequests } = session;
