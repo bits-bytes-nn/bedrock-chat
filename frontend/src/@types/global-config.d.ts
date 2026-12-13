@@ -17,6 +17,8 @@ export interface GlobalConfig {
   modelLabels: Record<string, string>;
   defaultModel: string;
   logoPath: string;
+  /** Whether bots and conversations can be searched (the bot store is on). */
+  searchEnabled: boolean;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type

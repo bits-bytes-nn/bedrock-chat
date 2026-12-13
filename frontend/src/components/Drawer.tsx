@@ -240,6 +240,7 @@ const Drawer: React.FC<Props> = (props) => {
   const { getGlobalConfig } = useGlobalConfig();
   const { data: globalConfig } = getGlobalConfig();
   const logoSrc = globalConfig?.logoPath ?? '';
+  const searchEnabled = globalConfig?.searchEnabled;
 
   useEffect(() => {
     setPrevConversations(conversations);
@@ -353,7 +354,7 @@ const Drawer: React.FC<Props> = (props) => {
                   onClick={closeSmallDrawer}
                 />
               )}
-              {drawerOptions.show.discoverBots && (
+              {drawerOptions.show.discoverBots && searchEnabled && (
                 <DrawerItem
                   isActive={false}
                   icon={<PiCompass />}

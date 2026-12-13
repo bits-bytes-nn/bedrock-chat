@@ -33,6 +33,7 @@ import { Monitoring } from "./constructs/monitoring";
 import { ThrottleSettings } from "aws-cdk-lib/aws-apigatewayv2";
 import { lambdaLogGroup } from "./utils/lambda-log-group";
 import { SEARCH_API_ENGINES } from "./utils/bedrock-policies";
+import { restrictsAddresses } from "./utils/ip-ranges";
 
 export interface BedrockChatStackProps extends StackProps {
   readonly envName: string;
@@ -191,7 +192,13 @@ export class BedrockChatStack extends cdk.Stack {
     });
 
     let cognitoWebAcl: WebAclForCognito | undefined;
-    if (props.allowedIpV4AddressRanges.length > 0 || props.allowedIpV6AddressRanges.length > 0) {
+    // Lists that allow every address need no web ACL.
+    if (
+      restrictsAddresses(
+        props.allowedIpV4AddressRanges,
+        props.allowedIpV6AddressRanges
+      )
+    ) {
       cognitoWebAcl = new WebAclForCognito(
         this,
         "WebAclForCognito",

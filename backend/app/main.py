@@ -7,6 +7,7 @@ from app.repositories.common import (
     RecordAccessNotAllowedError,
     RecordNotFoundError,
     ResourceConflictError,
+    SearchDisabledError,
 )
 from app.routes.admin import router as admin_router
 from app.routes.attachment import router as attachment_router
@@ -90,6 +91,7 @@ app.add_exception_handler(ValueError, error_handler_factory(400))
 app.add_exception_handler(PermissionError, error_handler_factory(403))
 app.add_exception_handler(ValidationError, error_handler_factory(422))
 app.add_exception_handler(ResourceConflictError, error_handler_factory(409))
+app.add_exception_handler(SearchDisabledError, error_handler_factory(404))
 
 
 def _user_from_authorization(authorization: str) -> User:

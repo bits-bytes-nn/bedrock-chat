@@ -62,6 +62,15 @@ class ResourceConflictError(Exception):
         self.code = code
 
 
+class SearchDisabledError(Exception):
+    """The deployment has no search collection (enableBotStore is false)."""
+
+
+def is_search_enabled() -> bool:
+    """Whether bots and conversations can be searched in this deployment."""
+    return bool(OPENSEARCH_DOMAIN_ENDPOINT)
+
+
 class LimitExceededError(ValueError):
     """A request that would exceed a configured limit (400)."""
 
@@ -218,8 +227,7 @@ def get_opensearch_client() -> OpenSearch:
     """Get an OpenSearch client for the collection that indexes bots and conversations."""
     endpoint = OPENSEARCH_DOMAIN_ENDPOINT
     if not endpoint:
-        # A deployment error, not a bad request (ValueError is returned as 400).
-        raise RuntimeError("OPENSEARCH_DOMAIN_ENDPOINT is not set")
+        raise SearchDisabledError("Search is turned off in this deployment.")
 
     # Get credentials from boto3
     credentials = boto3.Session().get_credentials()

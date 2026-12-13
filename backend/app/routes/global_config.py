@@ -3,6 +3,7 @@ from typing import Literal
 from fastapi import APIRouter
 
 from app.model_registry import MODELS, PROVIDER_LABELS, ModelSpec
+from app.repositories.common import is_search_enabled
 from app.routes.schemas.global_config import GlobalConfigOutput, ModelOutput
 from app.usecases.global_config import (
     get_default_model,
@@ -39,5 +40,6 @@ def get_global_config():
         models=[_model_output(m, MODELS[m]) for m in get_selectable_models()],
         model_labels={model: spec.label for model, spec in MODELS.items()},
         default_model=get_default_model(),
+        search_enabled=is_search_enabled(),
         logo_path=get_logo_path(),
     )

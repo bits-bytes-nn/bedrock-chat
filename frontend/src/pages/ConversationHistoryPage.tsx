@@ -11,6 +11,7 @@ import {
 import { useNavigate } from 'react-router-dom';
 import useConversation from '../hooks/useConversation';
 import useConversationSearch from '../hooks/useConversationSearch';
+import useSearchEnabled from '../hooks/useSearchEnabled';
 import { ConversationMeta } from '../@types/conversation';
 import ButtonIcon from '../components/ButtonIcon';
 import InputText from '../components/InputText';
@@ -58,6 +59,7 @@ const ConversationHistoryPage: React.FC = () => {
     clearSearch,
     retrySearch,
   } = useConversationSearch();
+  const searchEnabled = useSearchEnabled();
 
   // Input change handler
   const handleInputChange = useCallback(
@@ -196,25 +198,27 @@ const ConversationHistoryPage: React.FC = () => {
           </Button>
         }
         searchCondition={
-          <div className="relative mb-2">
-            <InputText
-              icon={<PiMagnifyingGlass />}
-              placeholder={t(
-                'conversationHistory.searchConversation.placeholder'
+          searchEnabled && (
+            <div className="relative mb-2">
+              <InputText
+                icon={<PiMagnifyingGlass />}
+                placeholder={t(
+                  'conversationHistory.searchConversation.placeholder'
+                )}
+                value={inputValue}
+                onChange={handleInputChange}
+              />
+              {inputValue && (
+                <button
+                  type="button"
+                  aria-label={t('button.clear')}
+                  className="absolute top-1/2 right-3 -translate-y-1/2 text-dark-gray hover:text-dark-gray dark:text-gray"
+                  onClick={handleClearSearch}>
+                  <PiX size={20} />
+                </button>
               )}
-              value={inputValue}
-              onChange={handleInputChange}
-            />
-            {inputValue && (
-              <button
-                type="button"
-                aria-label={t('button.clear')}
-                className="absolute top-1/2 right-3 -translate-y-1/2 text-dark-gray hover:text-dark-gray dark:text-gray"
-                onClick={handleClearSearch}>
-                <PiX size={20} />
-              </button>
-            )}
-          </div>
+            </div>
+          )
         }
         isLoading={isLoadingConversations && !hasSearched}
         isEmpty={conversations?.length === 0 && !hasSearched}

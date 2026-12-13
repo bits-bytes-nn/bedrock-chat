@@ -292,7 +292,7 @@ npm ci
 - If necessary, edit the following entries in [cdk.json](./cdk/cdk.json).
 
   - `bedrockRegion`: Region where Bedrock is available. **NOTE: Bedrock does NOT support all regions for now.**
-  - `allowedIpV4AddressRanges`, `allowedIpV6AddressRanges`: Allowed IP Address range.
+  - `allowedIpV4AddressRanges`, `allowedIpV6AddressRanges`: Allowed IP Address range. Lists that together allow every IPv4 and every IPv6 address (the default) create no web ACL for the frontend and Cognito, since such an ACL would block nothing and cost a monthly fee.
   - `enableLambdaSnapStart`: Defaults to true. Set to false if deploying to a [region that doesn't support Lambda SnapStart for Python functions](https://docs.aws.amazon.com/lambda/latest/dg/snapstart.html#snapstart-supported-regions).
   - `globalAvailableModels`: Defaults to all. If set (list of model IDs), allows to globally control which models appear in dropdown menus across chats for all users and during bot creation in the Bedrock Chat application.
   - `logoPath`: Relative path under `frontend/public` that points to the image displayed at the top of the application drawer.
@@ -563,7 +563,7 @@ The bot store feature allows users to share and discover custom bots. You can co
 }
 ```
 
-- **enableBotStore**: Controls whether the bot store feature is enabled (default: `true`). The bot store runs two OpenSearch Ingestion pipelines and an OpenSearch Serverless collection continuously, which incurs a baseline cost even when idle.
+- **enableBotStore**: Controls whether the bot store feature is enabled (default: `true`). The bot store runs two OpenSearch Ingestion pipelines and an OpenSearch Serverless collection continuously, which incurs a baseline cost even when idle. They also index conversations, so with `false` the app hides bot search on the Discover page and conversation search on the history page; bots are still shared by link. Turning it on again rebuilds the index from DynamoDB.
 - **botStoreLanguage**: Sets the primary language for bot search and discovery (default: `"en"`). This affects how bots are indexed and searched in the bot store, optimizing text analysis for the specified language.
 - **enableBotStoreReplicas**: Controls whether standby replicas are enabled for the OpenSearch Serverless collection used by bot store (default: `false`). Setting it to `true` improves availability but increases costs, while `false` reduces costs but may affect availability.
   > **Important**: You can't update this property after the collection is already created. If you attempt to modify this property, the collection continues to use the original value.
