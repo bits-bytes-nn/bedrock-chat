@@ -1695,6 +1695,21 @@ describe("Bot store off", () => {
   });
 });
 
+describe("Dashboard", () => {
+  test("one OPS-1 dashboard with the alarms, the cost and the answer metrics", () => {
+    const template = newChatStack();
+    const dashboards = Object.values(
+      template.findResources("AWS::CloudWatch::Dashboard")
+    ) as any[];
+    expect(dashboards).toHaveLength(1);
+    expect(dashboards[0].Properties.DashboardName).toBe("bedrock-chat-test");
+    const body = JSON.stringify(dashboards[0].Properties.DashboardBody);
+    expect(body).toContain("CostUSD");
+    expect(body).toContain("answer_metrics");
+    expect(body).toContain("alarm");
+  });
+});
+
 describe("OPS-1 names", () => {
   test("the stage of the default environment is prod", () => {
     expect(opsAlarmName("default", "ChatErrors")).toBe("bedrock-chat-prod-chat-errors");

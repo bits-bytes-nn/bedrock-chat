@@ -2,7 +2,7 @@ import { CfnOutput, Duration } from "aws-cdk-lib";
 import { IHttpApi } from "aws-cdk-lib/aws-apigatewayv2";
 import * as cloudwatch from "aws-cdk-lib/aws-cloudwatch";
 import { SnsAction } from "aws-cdk-lib/aws-cloudwatch-actions";
-import { opsAlarmName } from "../utils/ops-tags";
+import { OPS_PROJECT, opsAlarmName, opsStage } from "../utils/ops-tags";
 import { IFunction } from "aws-cdk-lib/aws-lambda";
 import * as logs from "aws-cdk-lib/aws-logs";
 import * as sns from "aws-cdk-lib/aws-sns";
@@ -39,6 +39,7 @@ export interface MonitoringProps {
 /** Alarms for failures that users notice: API errors, chat errors and failed knowledge syncs. */
 export class Monitoring extends Construct {
   readonly alarmTopic: sns.Topic;
+  readonly dashboard: cloudwatch.Dashboard;
 
   constructor(scope: Construct, id: string, props: MonitoringProps) {
     super(scope, id);
@@ -51,7 +52,10 @@ export class Monitoring extends Construct {
 
     const period = Duration.minutes(5);
     const minutes = period.toMinutes();
-    const errorThreshold = 5;
+    // One failure is worth a message at this deployment's traffic: in the 30
+    // days to 2026-12-13 no alarm fired and the APIs answered no 5xx, and a
+    // failure is an answer that a user did not get.
+    const errorThreshold = 1;
     // The handlers catch errors and answer with an error, so the Lambda error metric
     // misses them. Count the errors they log instead.
     const loggedErrors = (
@@ -71,7 +75,7 @@ export class Monitoring extends Construct {
         "ApiServerErrors",
         props.api.metricServerError({ period, statistic: "Sum" }),
         errorThreshold,
-        `The HTTP API answered with a server error at least ${errorThreshold} times in ${minutes} minutes.`,
+        `The HTTP API answered with a server error at least ${errorThreshold} time(s) in ${minutes} minutes.`,
       ],
       [
         "ChatErrors",
@@ -82,7 +86,7 @@ export class Monitoring extends Construct {
           "Bedrock throttled the request",
         ]),
         errorThreshold,
-        `Generating chat answers failed at least ${errorThreshold} times in ${minutes} minutes.`,
+        `Generating chat answers failed at least ${errorThreshold} time(s) in ${minutes} minutes.`,
       ],
       [
         "WebSocketHandlerErrors",
@@ -180,7 +184,7 @@ export class Monitoring extends Construct {
         period: Duration.hours(1),
       }),
       errorThreshold,
-      `Updating the usage of bots failed at least ${errorThreshold} times in an hour.`,
+      `Updating the usage of bots failed at least ${errorThreshold} time(s) in an hour.`,
     ]);
     alarms.push([
       "InternetSearchFailures",
@@ -194,7 +198,7 @@ export class Monitoring extends Construct {
         period: Duration.hours(1),
       }),
       errorThreshold,
-      `Internet searches failed at least ${errorThreshold} times in an hour.`,
+      `Internet searches failed at least ${errorThreshold} time(s) in an hour.`,
     ]);
     if (props.dailyChatCostAlarmUsd > 0) {
       alarms.push([
@@ -210,6 +214,7 @@ export class Monitoring extends Construct {
         `Chat answers cost at least ${props.dailyChatCostAlarmUsd} USD in a day, by the model prices in the backend.`,
       ]);
     }
+    const created: cloudwatch.Alarm[] = [];
     for (const [alarmId, metric, threshold, description] of alarms) {
       const alarm = new cloudwatch.Alarm(this, alarmId, {
         alarmName: opsAlarmName(props.envName, alarmId),
@@ -224,8 +229,103 @@ export class Monitoring extends Construct {
       // OK too, so that a recovery is reported as well as the failure.
       alarm.addAlarmAction(action);
       alarm.addOkAction(action);
+      created.push(alarm);
     }
 
+    this.dashboard = this.createDashboard(props, created);
+
     new CfnOutput(this, "AlarmTopicArn", { value: this.alarmTopic.topicArn });
+    new CfnOutput(this, "DashboardName", { value: this.dashboard.dashboardName });
+  }
+
+  /**
+   * One page for the operator: alarms, cost, chat handler health, answer
+   * latency and tokens. The cost is the OPS-1 Ops/CostUSD metric, by component.
+   */
+  private createDashboard(
+    props: MonitoringProps,
+    alarms: cloudwatch.Alarm[]
+  ): cloudwatch.Dashboard {
+    const stage = opsStage(props.envName);
+    const day = Duration.days(1);
+    const dashboard = new cloudwatch.Dashboard(this, "Dashboard", {
+      dashboardName: `${OPS_PROJECT}-${stage}`,
+      defaultInterval: Duration.days(14),
+    });
+    dashboard.addWidgets(
+      new cloudwatch.AlarmStatusWidget({
+        title: "Alarms",
+        alarms,
+        width: 24,
+        height: 3,
+      })
+    );
+    dashboard.addWidgets(
+      new cloudwatch.GraphWidget({
+        title: "Cost per day by component (USD, model prices in the backend)",
+        width: 12,
+        stacked: true,
+        left: [
+          new cloudwatch.MathExpression({
+            expression: `SEARCH('{Ops,Component,Project,Stage} MetricName="CostUSD" Project="${OPS_PROJECT}" Stage="${stage}"', 'Sum', 86400)`,
+            label: "",
+            period: day,
+          }),
+        ],
+        leftAnnotations:
+          props.dailyChatCostAlarmUsd > 0
+            ? [{ value: props.dailyChatCostAlarmUsd, label: "Daily cost alarm" }]
+            : [],
+      }),
+      new cloudwatch.GraphWidget({
+        title: "Chat handler",
+        width: 12,
+        left: [
+          props.webSocketHandler.metricInvocations({ period: Duration.hours(1) }),
+          props.webSocketHandler.metricErrors({ period: Duration.hours(1) }),
+          props.webSocketHandler.metricThrottles({ period: Duration.hours(1) }),
+        ],
+        right: [
+          props.webSocketHandler.metricDuration({
+            period: Duration.hours(1),
+            statistic: "p95",
+          }),
+        ],
+      })
+    );
+    dashboard.addWidgets(
+      new cloudwatch.LogQueryWidget({
+        title: "Answers by model (answer_metrics)",
+        width: 24,
+        height: 6,
+        logGroupNames: [props.webSocketLogGroup.logGroupName],
+        // The same query as docs/ADMINISTRATOR.md, Answer metrics.
+        queryLines: [
+          'filter event = "answer_metrics"',
+          "stats count(*) as answers, pct(ttft_ms, 50) as ttft_p50, pct(ttft_ms, 95) as ttft_p95, pct(duration_ms, 95) as p95, sum(output) as output_tokens, sum(usd_micros) / 1000000 as usd by model",
+          "sort answers desc",
+        ],
+      })
+    );
+    dashboard.addWidgets(
+      new cloudwatch.GraphWidget({
+        title: "HTTP API",
+        width: 12,
+        left: [
+          props.api.metricCount({ period: Duration.hours(1), statistic: "Sum" }),
+          props.api.metricClientError({ period: Duration.hours(1), statistic: "Sum" }),
+          props.api.metricServerError({ period: Duration.hours(1), statistic: "Sum" }),
+        ],
+      }),
+      new cloudwatch.GraphWidget({
+        title: "Knowledge syncs",
+        width: 12,
+        left: [
+          props.embeddingStateMachine.metricSucceeded({ period: day }),
+          props.embeddingStateMachine.metricFailed({ period: day }),
+        ],
+      })
+    );
+    return dashboard;
   }
 }

@@ -33,7 +33,9 @@ Data analysts can access to conversation logs using [Amazon Athena](https://aws.
 
 ## Dashboard
 
-Currently provides a basic overview of public bot usage, aggregating data for each bot over specified time periods and sorting the results by usage fees.
+The CloudWatch dashboard `bedrock-chat-<stage>` (stack output `DashboardName`) shows the alarms, the cost per day by component (`Ops/CostUSD`, with the daily cost alarm's line), the chat handler's invocations, errors, throttles and p95 duration, the answers by model from `answer_metrics` (count, time to first text, p95 duration, output tokens, USD), the HTTP API's requests and errors, and knowledge syncs. The error alarms fire on one failure in their period.
+
+The admin page of the app also provides a basic overview of public bot usage, aggregating data for each bot over specified time periods and sorting the results by usage fees.
 
 ![](./imgs/admin_bot_analytics.png)
 
