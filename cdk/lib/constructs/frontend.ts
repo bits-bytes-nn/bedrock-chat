@@ -8,6 +8,7 @@ import {
 } from "aws-cdk-lib/aws-s3";
 import {
   CachePolicy,
+  CfnResponseHeadersPolicy,
   Distribution,
   HeadersFrameOption,
   HeadersReferrerPolicy,
@@ -56,6 +57,8 @@ export class Frontend extends Construct {
   /** Alternate domain name for the CloudFront distribution */
   private readonly alternateDomainName?: string;
   private readonly allowedCountries: string[];
+  private readonly contentSecurityPolicy: (connectSources: string[]) => string;
+  private readonly headersPolicies: ResponseHeadersPolicy[];
 
   constructor(scope: Construct, id: string, props: FrontendProps) {
     super(scope, id);
@@ -93,9 +96,28 @@ export class Frontend extends Construct {
     const logoOrigin = /^https?:\/\//.test(props.logoPath ?? "")
       ? ` ${new URL(props.logoPath!).origin}`
       : "";
+    this.contentSecurityPolicy = (connectSources: string[]) =>
+      [
+        "default-src 'self'",
+        "script-src 'self'",
+        // React, KaTeX, Mermaid and the code highlighter set inline styles.
+        "style-src 'self' 'unsafe-inline'",
+        `img-src 'self' data: blob:${logoOrigin}`,
+        "font-src 'self' data:",
+        // Requests go to the app's APIs only, so injected content (such as CSS
+        // in a Mermaid diagram) cannot send data elsewhere.
+        `connect-src 'self' ${connectSources.join(" ")}`.trim(),
+        "worker-src 'self' blob:",
+        "manifest-src 'self'",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+        "frame-ancestors 'none'",
+      ].join("; ");
     const securityHeadersBehavior: ResponseSecurityHeadersBehavior = {
       contentSecurityPolicy: {
-        contentSecurityPolicy: `img-src 'self' data: blob:${logoOrigin}; object-src 'none'; base-uri 'self'; frame-ancestors 'none'`,
+        // Completed with the API endpoints in buildViteApp.
+        contentSecurityPolicy: this.contentSecurityPolicy([]),
         override: true,
       },
       strictTransportSecurity: {
@@ -124,6 +146,7 @@ export class Frontend extends Construct {
         ],
       },
     });
+    this.headersPolicies = [responseHeadersPolicy, revalidateHeadersPolicy];
 
     const origin = S3BucketOrigin.withOriginAccessControl(assetBucket);
     const distribution = new Distribution(this, "Distribution", {
@@ -241,15 +264,33 @@ export class Frontend extends Construct {
     userPoolDomainPrefix,
     auth,
     idp,
+    uploadRegion,
   }: {
     backendApiEndpoint: string;
     webSocketApiEndpoint: string;
     userPoolDomainPrefix: string;
     auth: Auth;
     idp: Idp;
+    /** The Region of the presigned upload URLs (path-style S3 endpoints). */
+    uploadRegion: string;
   }) {
     const region = Stack.of(auth.userPool).region;
     const cognitoDomain = `${userPoolDomainPrefix}.auth.${region}.amazoncognito.com`;
+    // API Gateway hosts of the Region rather than the APIs themselves: the APIs
+    // allow the distribution's origin, so the distribution cannot refer to them.
+    const connectSources = [
+      `https://*.execute-api.${region}.amazonaws.com`,
+      `wss://*.execute-api.${region}.amazonaws.com`,
+      `https://cognito-idp.${region}.amazonaws.com`,
+      `https://s3.${uploadRegion}.amazonaws.com`,
+      ...(idp.isExist() ? [`https://${cognitoDomain}`] : []),
+    ];
+    for (const policy of this.headersPolicies) {
+      (policy.node.defaultChild as CfnResponseHeadersPolicy).addPropertyOverride(
+        "ResponseHeadersPolicyConfig.SecurityHeadersConfig.ContentSecurityPolicy.ContentSecurityPolicy",
+        this.contentSecurityPolicy(connectSources)
+      );
+    }
     const buildEnvProps = (() => {
       const defaultProps = {
         VITE_APP_API_ENDPOINT: backendApiEndpoint,

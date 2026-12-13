@@ -593,6 +593,23 @@ describe("Bedrock Chat Stack Test", () => {
         }),
       }),
     });
+    // Scripts only from the app, and requests only to its own APIs, so
+    // injected content cannot send data to another host.
+    const headersPolicies = Object.values(
+      template.findResources("AWS::CloudFront::ResponseHeadersPolicy")
+    ) as any[];
+    expect(headersPolicies).toHaveLength(2);
+    for (const policy of headersPolicies) {
+      const csp = JSON.stringify(
+        policy.Properties.ResponseHeadersPolicyConfig.SecurityHeadersConfig
+          .ContentSecurityPolicy.ContentSecurityPolicy
+      );
+      expect(csp).toContain("default-src 'self'");
+      expect(csp).toContain("script-src 'self'");
+      expect(csp).toMatch(/connect-src 'self' .*execute-api/);
+      expect(csp).toContain("https://s3.us-east-1.amazonaws.com");
+      expect(csp).not.toContain("unsafe-eval");
+    }
     template.hasResourceProperties("AWS::CloudFront::Distribution", {
       DistributionConfig: Match.objectLike({
         CacheBehaviors: [

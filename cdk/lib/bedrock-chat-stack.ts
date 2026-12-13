@@ -403,6 +403,8 @@ export class BedrockChatStack extends cdk.Stack {
       userPoolDomainPrefix: props.userPoolDomainPrefix,
       auth,
       idp,
+      // generate_presigned_url signs with the Bedrock Region's S3 endpoint.
+      uploadRegion: props.bedrockRegion,
     });
 
     props.documentBucket.addCorsRule({

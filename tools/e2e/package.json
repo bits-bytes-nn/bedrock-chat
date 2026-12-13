@@ -1,0 +1,15 @@
+{
+  "name": "bedrock-chat-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Checks of a deployed bedrock-chat with a temporary Cognito user. They call Bedrock and cost money.",
+  "scripts": {
+    "smoke": "node run.mjs smoke",
+    "ux": "node run.mjs ux",
+    "search-off": "node run.mjs search-off"
+  },
+  "dependencies": {
+    "playwright": "1.58.2",
+    "ulid": "2.4.0"
+  }
+}
