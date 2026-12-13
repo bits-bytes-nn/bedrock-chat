@@ -148,9 +148,11 @@ const ChatMessageMarkdown: React.FC<Props> = ({
     }
 
     // Default Footnote link is not shown, so set dummy definitions. They go
-    // first: at the end, an open code block or $$ would take them in.
+    // first: at the end, an open code block or $$ would take them in. A link
+    // definition (not rendered) ends them, or an indented first line of the
+    // answer would become part of the last definition.
     if (sourceIds.length > 0) {
-      textReplacedSourceId = `${sourceIds.map((_, index) => `[^${index + 1}]: dummy`).join('\n')}\n\n${textReplacedSourceId}`;
+      textReplacedSourceId = `${sourceIds.map((_, index) => `[^${index + 1}]: dummy`).join('\n')}\n\n[end-of-footnotes]: #\n\n${textReplacedSourceId}`;
     }
 
     return { text: textReplacedSourceId, sourceIds };

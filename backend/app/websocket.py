@@ -9,6 +9,7 @@ from typing import Callable, Literal, TypedDict
 
 import boto3
 import jwt
+from app.metrics import current_run_id
 from app.stream import ToolRunResult
 from app.auth import verify_token
 from app.repositories.conversation import RecordNotFoundError
@@ -369,6 +370,8 @@ def process_chat_input(
 
 
 def handler(event, context):
+    # A warm Lambda keeps the last answer's run id; this invocation has its own.
+    current_run_id.set("")
     route_key = event["requestContext"]["routeKey"]
     logger.info(
         "Received event: route_key=%s, connection_id=%s",

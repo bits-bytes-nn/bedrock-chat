@@ -345,34 +345,9 @@ def chat(
     should_stop: Callable[[], bool] | None = None,
 ) -> tuple[ConversationModel, MessageModel]:
     # The paid calls and log records of this answer share its run id (OPS-1).
-    # A warm Lambda runs the next invocation in the same context, so the id
-    # ends with the answer.
-    token = current_run_id.set(str(ULID()))
-    try:
-        return _chat(
-            user,
-            chat_input,
-            on_stream=on_stream,
-            on_stop=on_stop,
-            on_thinking=on_thinking,
-            on_tool_result=on_tool_result,
-            on_reasoning=on_reasoning,
-            should_stop=should_stop,
-        )
-    finally:
-        current_run_id.reset(token)
-
-
-def _chat(
-    user: User,
-    chat_input: ChatInput,
-    on_stream: Callable[[str], None] | None,
-    on_stop: Callable[[OnStopInput], None] | None,
-    on_thinking: Callable[[OnThinking], None] | None,
-    on_tool_result: Callable[[ToolRunResult], None] | None,
-    on_reasoning: Callable[[str], None] | None,
-    should_stop: Callable[[], bool] | None,
-) -> tuple[ConversationModel, MessageModel]:
+    # It stays set for the caller's error logs; the Lambda handlers clear it
+    # when the next invocation or message starts.
+    current_run_id.set(str(ULID()))
     user_msg_id, conversation, bot = prepare_conversation(user, chat_input)
     validate_model_is_available(chat_input.message.model, bot)
     # Without tool use there is no internet search to cite.

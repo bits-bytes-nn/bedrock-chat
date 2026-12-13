@@ -34,6 +34,7 @@ import {
 import useModel from './useModel';
 import {
   ConnectionLostError,
+  isAuthError,
   waitForSavedAnswer,
 } from '../utils/AnswerRecovery';
 import {
@@ -517,14 +518,19 @@ const useChat = () => {
   ): Promise<boolean> => {
     // The streamed text and the cursor stay meanwhile; say why.
     useSnackbarState.getState().open(i18next.t('error.predict.waitingForSavedAnswer'));
+    let signedOut = false;
     const saved = await waitForSavedAnswer(
       () => conversationApi.fetchConversation(id),
       (stored) =>
         stored.lastMessageId !== previousLastMessageId &&
-        stored.messageMap[stored.lastMessageId]?.role === 'assistant'
+        stored.messageMap[stored.lastMessageId]?.role === 'assistant',
+      { isFatal: (error) => (signedOut = isAuthError(error)) }
     );
     if (saved === undefined) {
-      reportConnectionClosed(id);
+      reportConnectionClosed(
+        id,
+        signedOut ? i18next.t('error.predict.unauthorized') : undefined
+      );
       return false;
     }
     // Into the cache, also when another conversation is shown by now.

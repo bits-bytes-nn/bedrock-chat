@@ -485,3 +485,18 @@ class TestChatCostMetric(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_an_invocation_starts_without_the_last_answers_run_id():
+    from app.metrics import current_run_id
+
+    current_run_id.set("last-answer")
+    seen: list[str] = []
+    with patch.object(
+        websocket.logger,
+        "info",
+        side_effect=lambda *a: seen.append(current_run_id.get()),
+    ):
+        websocket.handler({"requestContext": {"routeKey": "$connect"}}, None)
+
+    assert seen == [""]

@@ -3,7 +3,7 @@ import logging
 import os
 
 import boto3
-from app.metrics import emit_metric
+from app.metrics import current_run_id, emit_metric
 from app.repositories.common import RecordNotFoundError
 from app.repositories.conversation import (
     find_conversation_by_id,
@@ -70,6 +70,8 @@ def handler(event, context):
     """
     batch_item_failures = []
     for record in event["Records"]:
+        # The run id of the last message's answer ends with it.
+        current_run_id.set("")
         message_body = json.loads(record["body"])
         chat_input = ChatInput(**message_body)
 
