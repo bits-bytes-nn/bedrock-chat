@@ -9,6 +9,7 @@ import usePostMessageStreaming, {
   getPredictErrorMessage,
 } from '../usePostMessageStreaming';
 import { PostMessageRequest } from '../../@types/conversation';
+import { ConnectionLostError } from '../../utils/AnswerRecovery';
 
 class FakeWebSocket {
   static last: FakeWebSocket;
@@ -138,10 +139,24 @@ describe('usePostMessageStreaming', () => {
     await expect(promise).rejects.toBe('throttled');
   });
 
-  test('rejects when the connection closes before the end of the stream', async () => {
+  test('reports a lost connection while the server writes the answer', async () => {
+    // The server saves the answer anyway, so the caller can wait for it.
     const { promise, ws } = await startPost();
     ws.receive({ status: 'STREAMING', completion: 'partial' });
+    ws.onerror?.(new Error('network'));
     ws.close();
+
+    await expect(promise).rejects.toBeInstanceOf(ConnectionLostError);
+    expect(usePostMessageStreaming.getState().errorDetail).toBeNull();
+  });
+
+  test('fails when the connection closes before the message was sent', async () => {
+    const promise = usePostMessageStreaming
+      .getState()
+      .post({ input, handleStreamingEvent: () => {} });
+    await flush();
+    await flush();
+    FakeWebSocket.last.close();
 
     await expect(promise).rejects.toBe(
       i18next.t('error.predict.connectionClosed')

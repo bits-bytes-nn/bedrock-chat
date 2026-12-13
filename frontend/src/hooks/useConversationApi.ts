@@ -36,6 +36,13 @@ const useConversationApi = () => {
         }
       );
     },
+    /** The conversation now, outside the SWR cache; undefined if not saved. */
+    fetchConversation: async (conversationId: string) => {
+      const res = await http.getOnce<Conversation>(
+        `conversation/${conversationId}`
+      );
+      return res.data;
+    },
     postMessage: (input: PostMessageRequest) => {
       return http.post<PostMessageResponse>('conversation', {
         ...input,

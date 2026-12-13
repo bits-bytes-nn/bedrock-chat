@@ -5,6 +5,7 @@ import i18next from 'i18next';
 import { StreamingEvent } from './xstates/streaming';
 import { PostStreamingStatus } from '../constants';
 import { isEnglishLanguage } from '../utils/ErrorUtils';
+import { ConnectionLostError } from '../utils/AnswerRecovery';
 
 const WS_ENDPOINT: string = import.meta.env.VITE_APP_WS_ENDPOINT;
 // API Gateway closes the connection for frames over 32 KB. 8K UTF-16 code units
@@ -85,11 +86,18 @@ const usePostMessageStreaming = create<{
   errorConversationId: string | null;
   /** Ends the answer being generated, keeping what was written; null without one. */
   stop: (() => void) | null;
+  /** Shows that the answer of a conversation could not be followed to its end. */
+  reportConnectionClosed: (conversationId: string | undefined) => void;
 }>((set) => {
   return {
     errorDetail: null,
     errorConversationId: null,
     stop: null,
+    reportConnectionClosed: (conversationId) =>
+      set({
+        errorDetail: i18next.t('error.predict.connectionClosed'),
+        errorConversationId: conversationId ?? null,
+      }),
     post: async ({ input, handleStreamingEvent }) => {
       set({
         errorDetail: null,
@@ -109,6 +117,9 @@ const usePostMessageStreaming = create<{
       let sentCount = 0;
       let streamEnded = false;
       let failed = false;
+      // After END the server generates and saves the answer whatever happens to
+      // the connection.
+      let generating = false;
       return new Promise<void>((resolve, reject) => {
         // The $connect authorizer reads the token; browsers cannot set headers here.
         const ws = new WebSocket(
@@ -180,6 +191,7 @@ const usePostMessageStreaming = create<{
                     token: token,
                   })
                 );
+                generating = true;
                 allowStop();
               }
               return;
@@ -271,7 +283,10 @@ const usePostMessageStreaming = create<{
 
         ws.onerror = (e) => {
           console.error('[FRONTEND_WS] WebSocket error:', e);
-          fail(i18next.t('error.predict.general'));
+          // A broken connection while generating is handled when it closes.
+          if (!generating) {
+            fail(i18next.t('error.predict.general'));
+          }
         };
         ws.onclose = (event) => {
           set({ stop: null });
@@ -284,6 +299,12 @@ const usePostMessageStreaming = create<{
             '[FRONTEND_WS] Closed before the end of the stream:',
             event.code
           );
+          if (generating && !failed) {
+            // The caller waits for the answer that the server saves.
+            failed = true;
+            reject(new ConnectionLostError());
+            return;
+          }
           fail(i18next.t('error.predict.connectionClosed'));
         };
       });
