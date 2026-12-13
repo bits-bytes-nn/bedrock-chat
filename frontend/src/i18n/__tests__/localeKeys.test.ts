@@ -61,6 +61,12 @@ describe('locales', () => {
   )('%s has only keys that English has', (_, locale) => {
     expect(flattenKeys(locale).filter((key) => !enKeys.has(key))).toEqual([]);
   });
+
+  // The maintained translations; the others fall back to English.
+  test.each(Object.entries({ ja, ko }))('%s has every key of English', (_, locale) => {
+    const keys = new Set(flattenKeys(locale));
+    expect([...enKeys].filter((key) => !keys.has(key))).toEqual([]);
+  });
 });
 
 /** The leaves with their text, keyed by dotted path. */

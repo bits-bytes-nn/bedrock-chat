@@ -1,0 +1,35 @@
+// node run.mjs <smoke|ux|search-off> --profile <p> --region <r> [model ...]
+import { parseArgs } from 'node:util';
+import { awsCli, stackEndpoints } from './lib/aws.mjs';
+import { withTemporaryUser } from './lib/user.mjs';
+import { signIn } from './lib/browser.mjs';
+import * as checks from './checks.mjs';
+
+const { values, positionals } = parseArgs({
+  options: { profile: { type: 'string' }, region: { type: 'string' }, stack: { type: 'string' } },
+  allowPositionals: true,
+});
+const [name, ...models] = positionals;
+const check = { smoke: checks.smoke, ux: checks.ux, 'search-off': checks.searchOff }[name];
+if (!check || !values.profile || !values.region) {
+  console.error('usage: node run.mjs <smoke|ux|search-off> --profile <p> --region <r> [model ...]');
+  process.exit(2);
+}
+const cli = { profile: values.profile, region: values.region };
+const aws = awsCli(cli);
+const endpoints = stackEndpoints(aws, values.stack);
+
+const failures = await withTemporaryUser(
+  { aws, cli, userPoolId: endpoints.userPoolId, tables: endpoints.tables },
+  async (user) => {
+    const session = await signIn(endpoints.appUrl, user);
+    try {
+      return await check({ endpoints, session, models });
+    } finally {
+      await session.browser.close();
+    }
+  }
+);
+for (const failure of failures) console.error(`FAIL ${failure}`);
+console.log(failures.length ? `${name}: ${failures.length} failure(s)` : `${name}: passed`);
+process.exit(failures.length ? 1 : 0);

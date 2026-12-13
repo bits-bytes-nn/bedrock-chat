@@ -1,0 +1,34 @@
+# End-to-end checks
+
+Checks of a deployed bedrock-chat, run as a temporary Cognito user that has no
+groups. The user and all of its data (conversations, large messages, related
+documents) are deleted afterwards, also when a check fails.
+
+They call Amazon Bedrock and write to the deployment, so run them only for a
+deployment you may test and with the approval your rules require. A full
+`smoke` run sends two short turns to every offered model (about 30 models,
+well under 1 USD); `ux` sends one.
+
+## Run
+
+Prerequisites: Node.js, the AWS CLI signed in to the deployment account, rights
+to create and delete users in its Cognito user pool, and `backend/.venv` (used
+for `backend/scripts/delete_user_data.py`).
+
+```sh
+cd tools/e2e
+npm ci
+npx playwright install chromium   # or set PLAYWRIGHT_CHROMIUM to a local Chromium
+node run.mjs smoke --profile <profile> --region <region> [model ...]
+node run.mjs ux --profile <profile> --region <region>
+node run.mjs search-off --profile <profile> --region <region>
+```
+
+The endpoints come from the outputs of `BedrockChatStack` (`--stack` for
+another name). A run exits with 1 and prints `FAIL` lines when a check fails.
+
+| Check | What it verifies |
+|---|---|
+| `smoke` | Every offered model (or the listed ones) answers two turns through the WebSocket API with the right numbers, and the stored answer equals the streamed one. |
+| `ux` | The model picker shows the saved model, the reasoning toggle survives a reload, a new chat gets its address and a reload shows it, with no console errors. |
+| `search-off` | With the bot store off, the page shows no search entry points and makes no failing requests. |
