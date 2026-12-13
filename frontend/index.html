@@ -11,14 +11,9 @@
   </head>
   <body class="min-h-dvh">
     <div id="root"></div>
-    <script type="module" src="/src/main.tsx" onerror="window.location.reload(true)"></script>
-    <!-- Vite＋AmplifyUIの際は以下の設定が必要 -->
-    <script>
-      window.global = window;
-      window.process = {
-        env: { DEBUG: undefined },
-      }
-      var exports = {};
-    </script>
+    <!-- Globals that Amplify UI expects, before the app; a file, since the
+         content security policy allows no inline script. -->
+    <script src="/app-globals.js"></script>
+    <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
