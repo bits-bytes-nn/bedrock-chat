@@ -396,7 +396,7 @@ const CopyToClipboard = ({
 }) => {
   // A header row, so that the buttons do not cover the first line of code.
   return (
-    <div className="my-4 max-w-full overflow-hidden rounded-lg">
+    <div className="my-4 max-w-full overflow-hidden rounded-lg dark:border dark:border-white/15">
       <div className="flex items-center justify-between border-b border-white/10 bg-[#1e1e1e] px-3 py-0.5 text-xs text-[#d4d4d4]">
         <span>{language ?? ''}</span>
         <div className="flex gap-0">
