@@ -615,6 +615,15 @@ const translation: typeof en = {
       label: {
         noConversations: '대화 기록이 없습니다',
       },
+      filterByTitle: '제목으로 찾기...',
+      noTitleMatch: '제목이 일치하는 대화가 없습니다.',
+      export: {
+        button: 'Markdown으로 내보내기',
+        user: '사용자',
+        assistant: '어시스턴트',
+        attachment: '첨부 파일: {{fileName}}',
+        image: '이미지',
+      },
       searchConversation: {
         placeholder: '대화 검색...',
         searching: '검색 중...',

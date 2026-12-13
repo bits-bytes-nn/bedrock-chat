@@ -1,7 +1,14 @@
-import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   PiCheck,
+  PiDownloadSimple,
   PiMagnifyingGlass,
   PiPencilLine,
   PiPlus,
@@ -23,6 +30,13 @@ import ConversationSearchResults from '../components/ConversationSearchResults';
 import { isSubmitEnter } from '../utils/KeyboardUtils';
 import useSnackbar from '../hooks/useSnackbar';
 import { getApiErrorMessage } from '../utils/ErrorUtils';
+import useConversationApi from '../hooks/useConversationApi';
+import {
+  conversationToMarkdown,
+  exportFileName,
+  filterByTitle,
+} from '../utils/ConversationExport';
+import { saveTextFile } from '../utils/SaveFile';
 
 const ConversationHistoryPage: React.FC = () => {
   const { t } = useTranslation();
@@ -60,14 +74,18 @@ const ConversationHistoryPage: React.FC = () => {
     retrySearch,
   } = useConversationSearch();
   const searchEnabled = useSearchEnabled();
+  const conversationApi = useConversationApi();
 
-  // Input change handler
+  // Input change handler: the search of the bot store when it is on, else
+  // a filter of the list by title.
   const handleInputChange = useCallback(
     (value: string) => {
       setInputValue(value);
-      handleSearch(value);
+      if (searchEnabled) {
+        handleSearch(value);
+      }
     },
-    [handleSearch]
+    [handleSearch, searchEnabled]
   );
 
   // Clear search
@@ -75,6 +93,37 @@ const ConversationHistoryPage: React.FC = () => {
     setInputValue('');
     clearSearch();
   }, [clearSearch]);
+
+  const shownConversations = useMemo(
+    () =>
+      searchEnabled || !conversations
+        ? conversations
+        : filterByTitle(conversations, inputValue),
+    [conversations, inputValue, searchEnabled]
+  );
+
+  const onClickExport = useCallback(
+    (e: React.MouseEvent, conversation: ConversationMeta) => {
+      e.stopPropagation();
+      conversationApi
+        .fetchConversation(conversation.id)
+        .then((full) =>
+          saveTextFile(
+            conversationToMarkdown(full, {
+              user: t('conversationHistory.export.user'),
+              assistant: t('conversationHistory.export.assistant'),
+              attachment: (fileName) =>
+                t('conversationHistory.export.attachment', { fileName }),
+              image: t('conversationHistory.export.image'),
+            }),
+            exportFileName(full.title),
+            'text/markdown'
+          )
+        )
+        .catch(() => openSnackbar(t('error.loadFailed')));
+    },
+    [conversationApi, openSnackbar, t]
+  );
 
   const onClickNewChat = useCallback(() => {
     newChat();
@@ -198,13 +247,15 @@ const ConversationHistoryPage: React.FC = () => {
           </Button>
         }
         searchCondition={
-          searchEnabled && (
+          (searchEnabled || (conversations?.length ?? 0) > 0) && (
             <div className="relative mb-2">
               <InputText
                 icon={<PiMagnifyingGlass />}
-                placeholder={t(
-                  'conversationHistory.searchConversation.placeholder'
-                )}
+                placeholder={
+                  searchEnabled
+                    ? t('conversationHistory.searchConversation.placeholder')
+                    : t('conversationHistory.filterByTitle')
+                }
                 value={inputValue}
                 onChange={handleInputChange}
               />
@@ -242,8 +293,13 @@ const ConversationHistoryPage: React.FC = () => {
         />
 
         {/* Regular conversation list (hidden during search) */}
+        {!searchEnabled && inputValue && shownConversations?.length === 0 && (
+          <div className="p-2 text-sm text-dark-gray dark:text-light-gray">
+            {t('conversationHistory.noTitleMatch')}
+          </div>
+        )}
         {!hasSearched &&
-          conversations?.map((conversation) => (
+          shownConversations?.map((conversation) => (
             <div
               key={conversation.id}
               className="group flex cursor-pointer items-center justify-between border-b border-gray p-2 hover:bg-light-gray dark:border-dark-gray dark:hover:bg-aws-font-color-dark/10"
@@ -301,6 +357,11 @@ const ConversationHistoryPage: React.FC = () => {
               </div>
               {editingConversationId !== conversation.id && (
                 <div className="flex items-center opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+                  <ButtonIcon
+                    label={t('conversationHistory.export.button')}
+                    onClick={(e) => onClickExport(e, conversation)}>
+                    <PiDownloadSimple />
+                  </ButtonIcon>
                   <ButtonIcon
                     label={t('button.delete')}
                     onClick={(e) => onClickDelete(e, conversation)}>
