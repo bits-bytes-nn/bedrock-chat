@@ -985,6 +985,8 @@ const translation: typeof en = {
         unauthorized: '세션이 만료되었습니다. 다시 로그인하세요.',
         invalidResponse:
           '예상치 못한 응답을 받았습니다. 응답 형식이 예상 형식과 일치하지 않습니다.',
+        waitingForSavedAnswer:
+          '연결이 끊겼습니다. 서버에 저장되는 답변을 기다리는 중입니다…',
         connectionClosed:
           '답변이 끝나기 전에 연결이 끊겼습니다. 페이지를 새로 고치면 저장된 답변을 확인할 수 있습니다.',
       },

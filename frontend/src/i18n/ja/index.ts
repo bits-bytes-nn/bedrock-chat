@@ -989,6 +989,8 @@ const translation: typeof en = {
           '会話が大きすぎるため、これ以上メッセージを保存できません。新しい会話を開始してください。',
         unauthorized: 'セッションの有効期限が切れました。再度サインインしてください。',
         invalidResponse: '想定外のResponseが返ってきました。',
+        waitingForSavedAnswer:
+          '接続が切れました。サーバーに保存される回答を待っています…',
         connectionClosed:
           '回答が完了する前に接続が切断されました。ページを再読み込みすると保存された回答を確認できます。',
       },

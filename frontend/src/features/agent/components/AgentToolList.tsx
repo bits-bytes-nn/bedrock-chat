@@ -25,6 +25,8 @@ const AgentToolList: React.FC<AgentToolListProps> = ({messageId, tools, relatedD
         // ReasoningCard for ReasoningContent in thinkingLog of assistant message.
         <ReasoningCard
           content={tools.reasoning}
+          // Open while the agent still reasons, before its first words.
+          isReasoning={isRunning && !tools.thought}
           className="border-b border-gray"
         />
       )}

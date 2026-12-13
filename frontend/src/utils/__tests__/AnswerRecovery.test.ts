@@ -49,4 +49,18 @@ describe('waitForSavedAnswer', () => {
     );
     expect(saved).toBeUndefined();
   });
+
+  it('stops at once when the session is no longer valid', async () => {
+    let calls = 0;
+    const saved = await waitForSavedAnswer(
+      async () => {
+        calls += 1;
+        throw Object.assign(new Error('401'), { response: { status: 401 } });
+      },
+      () => true,
+      { delays: [1, 1, 1], sleep: noSleep }
+    );
+    expect(saved).toBeUndefined();
+    expect(calls).toBe(1);
+  });
 });

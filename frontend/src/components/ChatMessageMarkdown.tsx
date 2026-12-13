@@ -3,6 +3,7 @@ import {
   citedSourceIds,
   endsInsideLiteral,
   isCitedSource,
+  literalRanges,
   replaceCitations,
 } from '../utils/CitationUtils';
 import React, { ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
@@ -116,40 +117,44 @@ const ChatMessageMarkdown: React.FC<Props> = ({
     [relatedDocuments, messageId]
   );
   const normalized = useMemo(() => normalizeMathDelimiters(children), [children]);
-  const sourceIds = useMemo(
-    () => citedSourceIds(normalized, isSource),
-    [normalized, isSource]
-  );
 
   const chatWaitingSymbol = useMemo(() => t('app.chatWaitingSymbol'), [t]);
-  const text = useMemo(() => {
+  const { text, sourceIds } = useMemo(() => {
     // A citation still being streamed shows as its start only.
     const textRemovedIncompleteCitation = isStreaming
       ? normalized.replace(/\[\^[^\]\s]*?$/, '[^')
       : normalized;
+    // One parse for the citations and the cursor: a long answer is rendered
+    // again for every streamed chunk.
+    const ranges = literalRanges(textRemovedIncompleteCitation);
+    const sourceIds = citedSourceIds(textRemovedIncompleteCitation, isSource, ranges);
     let textReplacedSourceId = replaceCitations(
       textRemovedIncompleteCitation,
       isSource,
-      (sourceId) => `[^${sourceIds.indexOf(sourceId) + 1}]`
+      (sourceId) => `[^${sourceIds.indexOf(sourceId) + 1}]`,
+      ranges
     );
 
     // At the end of code or math, the cursor would be rendered as part of it.
+    // Citations are replaced outside code and math only, so the ranges still
+    // tell where the text ends.
     if (
       isStreaming &&
-      !endsInsideLiteral(textReplacedSourceId) &&
+      !endsInsideLiteral(textRemovedIncompleteCitation, ranges) &&
       // Inline $$ still open: not math for the parser until it closes.
       !endsInsideMath(textReplacedSourceId)
     ) {
       textReplacedSourceId += chatWaitingSymbol;
     }
 
-    // Default Footnote link is not shown, so set dummy
+    // Default Footnote link is not shown, so set dummy definitions. They go
+    // first: at the end, an open code block or $$ would take them in.
     if (sourceIds.length > 0) {
-      textReplacedSourceId += `\n${sourceIds.map((_, index) => `[^${index + 1}]: dummy`).join('\n')}`;
+      textReplacedSourceId = `${sourceIds.map((_, index) => `[^${index + 1}]: dummy`).join('\n')}\n\n${textReplacedSourceId}`;
     }
 
-    return textReplacedSourceId;
-  }, [normalized, isStreaming, isSource, sourceIds, chatWaitingSymbol]);
+    return { text: textReplacedSourceId, sourceIds };
+  }, [normalized, isStreaming, isSource, chatWaitingSymbol]);
 
   type RemarkPlugins = Exclude<MarkdownOptions['remarkPlugins'], null | undefined>
   const remarkPlugins = useMemo((): RemarkPlugins => [
