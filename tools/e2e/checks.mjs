@@ -114,3 +114,66 @@ export const searchOff = async ({ endpoints, session }) => {
   if (consoleErrors.length) failures.push(`console errors: ${consoleErrors.slice(0, 3).join(' | ')}`);
   return failures;
 };
+
+/**
+ * Screenshots of the main screens for a design review: a conversation with a
+ * table, code, math and a list, the empty chat, the history page and the
+ * model picker, on desktop and phone, light and dark. Saved to SCREENS_DIR.
+ */
+export const screens = async ({ endpoints, session }) => {
+  const dir = process.env.SCREENS_DIR;
+  if (!dir) return ['set SCREENS_DIR to the folder for the screenshots'];
+  const { page, token } = session;
+  const id = ulid();
+  await post(endpoints.wsUrl, token, {
+    conversationId: id,
+    message: userMessage(
+      'claude-v5.5-haiku',
+      'Compare three sorting algorithms in a short answer: a Markdown table of time and space complexity, ' +
+        'a Python quicksort in a code block, the average comparisons of quicksort as display math, and a short bulleted summary.',
+      null
+    ),
+    enableReasoning: false,
+  });
+  const shots = [];
+  const capture = async (name, width, height, theme, path) => {
+    await page.setViewportSize({ width, height });
+    await page.evaluate((t) => localStorage.setItem('theme', t), theme);
+    await page.goto(`${endpoints.appUrl}${path}`);
+    await page.waitForTimeout(5000);
+    // The conversation scrolls inside its container: one shot per screenful.
+    const pages =
+      name === 'conversation'
+        ? await page.evaluate(() => {
+            const list = document.getElementById('messages');
+            return list ? Math.min(4, Math.ceil(list.scrollHeight / list.clientHeight)) : 1;
+          })
+        : 1;
+    for (let i = 0; i < pages; i++) {
+      await page.evaluate((n) => {
+        const list = document.getElementById('messages');
+        if (list) list.scrollTop = n * list.clientHeight;
+      }, i);
+      await page.waitForTimeout(300);
+      const file = `${dir}/${name}-${width}-${theme}${pages > 1 ? `-${i + 1}` : ''}.png`;
+      await page.screenshot({ path: file });
+      shots.push(file);
+    }
+  };
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    for (const theme of ['light', 'dark']) {
+      await capture('conversation', width, height, theme, `/${id}`);
+      await capture('new-chat', width, height, theme, '/');
+      await capture('history', width, height, theme, '/conversations');
+    }
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${endpoints.appUrl}/`);
+  await page.waitForTimeout(4000);
+  await page.locator('button[aria-haspopup="listbox"]').first().click().catch(() => {});
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: `${dir}/model-picker-1440-light.png` });
+  console.log(shots.length + 1, 'screenshots in', dir);
+  await api(endpoints.apiUrl, token)('DELETE', `/conversation/${id}`).catch(() => {});
+  return [];
+};
