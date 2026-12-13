@@ -17,37 +17,30 @@ const translation = {
     },
     model: {
       'claude-v4.5-opus': {
-        label: 'Claude 4.5 (Opus)',
         description:
           'Mô hình Opus hiệu suất cao kết hợp khả năng lý luận mạnh mẽ với hiệu suất thực tế.',
       },
       'claude-v4.6-opus': {
-        label: 'Claude 4.6 (Opus)',
         description:
           'Mô hình hàng đầu lập kế hoạch cẩn thận hơn, duy trì tác vụ agent lâu hơn và hoạt động đáng tin cậy trong các codebase lớn với cửa sổ ngữ cảnh 1M token.',
       },
       'claude-v4.7-opus': {
-        label: 'Claude 4.7 (Opus)',
         description:
           'Mô hình Opus hiệu suất cao được xây dựng cho việc lập trình, quy trình doanh nghiệp và các tác vụ agent dài hạn.',
       },
       'mistral-large': {
-        label: 'Mistral Large',
         description:
           'Phù hợp cho các tác vụ phức tạp đòi hỏi suy luận đáng kể hoặc các tác vụ chuyên biệt như sinh văn bản tổng hợp hoặc sinh mã.',
       },
       'amazon-nova-pro': {
-        label: 'Amazon Nova Pro',
         description:
           'Mô hình đa phương tiện rất mạnh mẽ, kết hợp tốt nhất giữa độ chính xác, tốc độ, và chi phí cho nhiều loại tác vụ.',
       },
       'amazon-nova-lite': {
-        label: 'Amazon Nova Lite',
         description:
           'Mô hình đa phương tiện chi phí rất thấp, siêu nhanh trong xử lý hình ảnh, video và văn bản.',
       },
       'amazon-nova-micro': {
-        label: 'Amazon Nova Micro',
         description:
           'Mô hình chỉ văn bản, cho độ trễ phản hồi thấp nhất trong họ Nova với chi phí rất thấp.',
       },

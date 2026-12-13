@@ -1,85 +1,19 @@
 from typing import Annotated, Literal, Self
 
+from app.model_registry import type_model_name
 from app.repositories.models.common import Base64EncodedBytes
 from app.routes.schemas.base import BaseSchema
 from mypy_boto3_bedrock_runtime.literals import DocumentFormatType, ImageFormatType
 from pydantic import Discriminator, Field, JsonValue, field_validator, model_validator
 
-# Every model name ever offered. Retired models stay here so that stored
-# conversations and bots remain readable; see app/model_registry.py.
-type_model_name = Literal[
-    # Anthropic Claude
-    "claude-v4.5-opus",
-    "claude-v4.6-opus",
-    "claude-v4.7-opus",
-    "claude-v4.8-opus",
-    "claude-v5-opus",
-    "claude-v5.5-opus",
-    "claude-v4.5-sonnet",
-    "claude-v4.6-sonnet",
-    "claude-v5-sonnet",
-    "claude-v5.5-sonnet",
-    "claude-v4.5-haiku",
-    "claude-v5.5-haiku",
-    # OpenAI
-    "gpt-5.5",
-    "gpt-5.6-luna",
-    "gpt-5.6-sol",
-    "gpt-5.6-terra",
-    "gpt-6-astra",
-    "gpt-6-luna",
-    "gpt-6-sol",
-    "gpt-6.1-sol",
-    "gpt-6.1-terra",
-    "gpt-6.2-astra",
-    "gpt-6.2-sol",
-    "gpt-oss-20b",
-    "gpt-oss-120b",
-    # Amazon Nova
-    "amazon-nova-pro",
-    "amazon-nova-lite",
-    "amazon-nova-micro",
-    "amazon-nova-2-lite",
-    # Mistral
-    "mistral-large",
-    "mistral-large-2",
-    # Retired
-    "deepseek-r1",
-    "llama3-3-70b-instruct",
-    "claude-v4-opus",
-    "claude-v4.1-opus",
-    "claude-v4-sonnet",
-    "mistral-7b-instruct",
-    "mixtral-8x7b-instruct",
-    "claude-v3.5-sonnet",
-    "claude-v3.5-sonnet-v2",
-    "claude-v3.7-sonnet",
-    "claude-v3.5-haiku",
-    "claude-v3-haiku",
-    "claude-v3-opus",
-    "llama3-2-1b-instruct",
-    "llama3-2-3b-instruct",
-    "llama3-2-11b-instruct",
-    "llama3-2-90b-instruct",
-]
-
-
-def active_model_field_name(model: str) -> str:
-    """Name of the model's field in the active models of a bot."""
-    return model.replace("-", "_").replace(".", "_")
-
 
 class TextContent(BaseSchema):
-    content_type: Literal["text"] = Field(
-        ..., description="Content type. Note that image is only available for claude 3."
-    )
+    content_type: Literal["text"] = Field(..., description="Content type.")
     body: str = Field(..., description="Content body.")
 
 
 class ImageContent(BaseSchema):
-    content_type: Literal["image"] = Field(
-        ..., description="Content type. Note that image is only available for claude 3."
-    )
+    content_type: Literal["image"] = Field(..., description="Content type.")
     media_type: str = Field(
         ...,
         description="MIME type of the image. Must be specified if `content_type` is `image`.",
@@ -88,9 +22,7 @@ class ImageContent(BaseSchema):
 
 
 class AttachmentContent(BaseSchema):
-    content_type: Literal["attachment"] = Field(
-        ..., description="Content type. Note that image is only available for claude 3."
-    )
+    content_type: Literal["attachment"] = Field(..., description="Content type.")
     file_name: str = Field(
         ...,
         description="File name of the attachment. Must be specified if `content_type` is `attachment`.",
@@ -132,9 +64,7 @@ class ToolUseContentBody(BaseSchema):
 
 
 class ToolUseContent(BaseSchema):
-    content_type: Literal["toolUse"] = Field(
-        ..., description="Content type. Note that image is only available for claude 3."
-    )
+    content_type: Literal["toolUse"] = Field(..., description="Content type.")
     body: ToolUseContentBody
 
 
@@ -169,16 +99,12 @@ class ToolResultContentBody(BaseSchema):
 
 
 class ToolResultContent(BaseSchema):
-    content_type: Literal["toolResult"] = Field(
-        ..., description="Content type. Note that image is only available for claude 3."
-    )
+    content_type: Literal["toolResult"] = Field(..., description="Content type.")
     body: ToolResultContentBody
 
 
 class ReasoningContent(BaseSchema):
-    content_type: Literal["reasoning"] = Field(
-        ..., description="Content type. Note that image is only available for claude 3."
-    )
+    content_type: Literal["reasoning"] = Field(..., description="Content type.")
     text: str
     signature: str
     redacted_content: Base64EncodedBytes

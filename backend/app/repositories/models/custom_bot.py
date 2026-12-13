@@ -30,7 +30,7 @@ from app.routes.schemas.bot import (
     type_shared_scope,
     type_sync_status,
 )
-from app.routes.schemas.conversation import active_model_field_name, type_model_name
+from app.model_registry import MODEL_NAMES, active_model_field_name, type_model_name
 from app.user import User
 from app.utils import (
     get_api_key_from_secret_manager,
@@ -57,9 +57,7 @@ def _create_model_activate_model(model_names: List[str]) -> Type[DynamicBaseMode
     return create_model("ActiveModelsModel", __base__=DynamicBaseModel, **fields)
 
 
-ActiveModelsModel: Type[BaseModel] = _create_model_activate_model(
-    list(get_args(type_model_name))
-)
+ActiveModelsModel: Type[BaseModel] = _create_model_activate_model(list(MODEL_NAMES))
 
 
 default_active_models = ActiveModelsModel.model_validate(

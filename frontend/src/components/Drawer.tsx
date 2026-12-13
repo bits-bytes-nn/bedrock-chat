@@ -246,7 +246,7 @@ const Drawer: React.FC<Props> = (props) => {
   }, [conversations]);
 
   useEffect(() => {
-    // 新規チャットの場合はTitleをLazy表示にする
+    // A new chat shows its title lazily
     if (!conversations || !prevConversations) {
       return;
     }
@@ -289,13 +289,13 @@ const Drawer: React.FC<Props> = (props) => {
   }, [navigate, closeSmallDrawer]);
 
   useLayoutEffect(() => {
-    // リサイズイベントを拾って状態を更新する
+    // Follow the window size
     const onResize = () => {
       if (isMobile) {
         return;
       }
 
-      // 狭い画面のDrawerが表示されていて、画面サイズが大きくなったら状態を更新
+      // Update the state when the small-screen drawer is open and the window grows
       if (!smallDrawer.current?.checkVisibility() && opened) {
         switchOpen();
       }

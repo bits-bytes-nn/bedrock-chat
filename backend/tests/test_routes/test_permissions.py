@@ -132,3 +132,34 @@ def test_unpublished_bot_returns_a_coded_404(client_as):
     assert response.status_code == 404
     assert response.json()["code"] == "bot_not_published"
     assert "is not published" in response.json()["errors"][0]
+
+
+def test_global_config_describes_the_selectable_models(client_as):
+    from app.routes import global_config as route
+
+    with patch.object(
+        route, "get_selectable_models", return_value=["grok-4.7", "amazon-nova-micro"]
+    ):
+        body = client_as(NO_GROUPS).get("/config/global").json()
+
+    assert body["models"] == [
+        {
+            "modelId": "grok-4.7",
+            "label": "Grok 4.7",
+            "provider": "xAI",
+            "supportsImages": True,
+            "supportsDocuments": False,
+            "reasoning": "always",
+        },
+        {
+            "modelId": "amazon-nova-micro",
+            "label": "Amazon Nova Micro",
+            "provider": "Amazon",
+            "supportsImages": False,
+            "supportsDocuments": True,
+            "reasoning": "none",
+        },
+    ]
+    assert set(body) == {"models", "modelLabels", "defaultModel", "logoPath"}
+    # Keys are model IDs, not camelCase aliases.
+    assert body["modelLabels"]["claude-v5.5-opus"] == "Claude 5.5 (Opus)"

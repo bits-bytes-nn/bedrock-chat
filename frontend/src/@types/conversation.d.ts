@@ -1,7 +1,7 @@
-import { AVAILABLE_MODEL_KEYS } from '../constants/index';
 export type Role = 'system' | 'assistant' | 'user';
 
-export type Model = (typeof AVAILABLE_MODEL_KEYS)[number];
+/** A model ID of the registry in backend/app/model_registry.py. */
+export type Model = string;
 
 export type Content =
   | TextContent

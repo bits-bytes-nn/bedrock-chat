@@ -18,10 +18,9 @@ import boto3
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 from app.config import DEFAULT_GENERATION_CONFIG
-from app.model_registry import get_model_spec
 from app.repositories.models.custom_bot import GenerationParamsModel
 from app.repositories.models.custom_bot_guardrails import BedrockGuardrailsModel
-from app.routes.schemas.conversation import type_model_name
+from app.model_registry import get_model_spec, type_model_name
 from app.utils import get_bedrock_runtime_client
 
 if TYPE_CHECKING:
@@ -44,11 +43,6 @@ ENABLE_BEDROCK_CROSS_REGION_INFERENCE = (
 )
 
 
-def is_nova_model(model: type_model_name) -> bool:
-    """Check if the model is an Amazon Nova model"""
-    return get_model_spec(model).provider == "amazon"
-
-
 def is_tooluse_supported(model: type_model_name) -> bool:
     return get_model_spec(model).supports_tool_use
 
@@ -64,10 +58,7 @@ def is_prompt_caching_supported(
 
 
 def is_prompt_caching_automatic(model: type_model_name) -> bool:
-    """Strands places the cache points of Anthropic models itself: after the system
-    prompt, after the tools and on the last user message, moving it forward as the
-    agent loop adds tool results."""
-    return get_model_spec(model).provider == "anthropic"
+    return get_model_spec(model).cache_points_by_strands
 
 
 def is_unsigned_reasoning_content_supported(model: type_model_name) -> bool:

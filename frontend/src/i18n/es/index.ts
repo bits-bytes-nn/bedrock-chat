@@ -17,30 +17,22 @@ const translation = {
     },
     model: {
       'claude-v4.5-opus': {
-        label: 'Claude 4.5 (Opus)',
         description:
           'Modelo Opus de alta capacidad que combina razonamiento sólido con rendimiento práctico.',
       },
       'claude-v4.6-opus': {
-        label: 'Claude 4.6 (Opus)',
         description:
           'Modelo insignia que planifica con más cuidado, mantiene tareas de agente por más tiempo y opera de forma fiable en grandes bases de código con ventana de contexto de 1M de tokens.',
       },
       'claude-v4.7-opus': {
-        label: 'Claude 4.7 (Opus)',
         description:
           'Modelo Opus de alta capacidad diseñado para codificación, flujos de trabajo empresariales y tareas de agente de larga duración.',
       },
-      'mistral-large': {
-        label: 'Mistral Grande',
-      },
       'gpt-oss-20b': {
-        label: 'GPT-OSS 20B',
         description:
           'Modelo de peso abierto de 20B parámetros con ventana de contexto de 128K y capacidades de razonamiento.',
       },
       'gpt-oss-120b': {
-        label: 'GPT-OSS 120B',
         description:
           'Modelo de peso abierto de 120B parámetros con ventana de contexto de 128K y capacidades avanzadas de razonamiento.',
       },

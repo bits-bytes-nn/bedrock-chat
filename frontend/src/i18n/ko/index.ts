@@ -22,151 +22,125 @@ const translation: typeof en = {
       userGroups: '사용자 그룹',
       loading: '불러오는 중...',
       currentModel: '모델: {{model}}',
+      answeringElsewhere: '다른 대화에서 답변을 작성하고 있습니다.',
+      openAnsweringChat: '열기',
     },
     model: {
       'claude-v4.8-opus': {
-        label: 'Claude 4.8 (Opus)',
         description:
           '복잡한 추론, 코딩, 장시간 실행되는 에이전트 작업에 적합한 Opus 모델입니다.',
       },
       'claude-v5-opus': {
-        label: 'Claude 5 (Opus)',
         description:
           '가장 까다로운 추론과 에이전트 작업을 위한 5세대 Opus 모델입니다.',
       },
       'claude-v5.5-opus': {
-        label: 'Claude 5.5 (Opus)',
         description:
           '복잡한 추론, 코딩, 장시간 실행되는 에이전트에 적합한 가장 뛰어난 Claude 모델입니다.',
       },
       'claude-v5-sonnet': {
-        label: 'Claude 5 (Sonnet)',
         description: '지능, 속도, 비용의 균형을 갖춘 5세대 Sonnet 모델입니다.',
       },
       'claude-v5.5-sonnet': {
-        label: 'Claude 5.5 (Sonnet)',
         description:
           '대규모 환경에서도 뛰어난 코딩 및 에이전트 성능을 제공하는 최신 Sonnet 모델입니다.',
       },
       'claude-v5.5-haiku': {
-        label: 'Claude 5.5 (Haiku)',
         description:
           '대량 작업에 적합한 가장 빠르고 비용 효율적인 Claude 모델입니다.',
       },
       'gpt-5.5': {
-        label: 'GPT-5.5',
         description: '일반 작업을 위한 OpenAI 추론 모델입니다.',
       },
       'gpt-5.6-luna': {
-        label: 'GPT-5.6 Luna',
         description: '속도와 비용에 최적화된 OpenAI GPT-5.6 모델입니다.',
       },
       'gpt-5.6-sol': {
-        label: 'GPT-5.6 Sol',
         description: '복잡한 추론을 위한 OpenAI GPT-5.6 모델입니다.',
       },
       'gpt-5.6-terra': {
-        label: 'GPT-5.6 Terra',
         description: '성능과 비용의 균형을 갖춘 OpenAI GPT-5.6 모델입니다.',
       },
       'gpt-6-astra': {
-        label: 'GPT-6 Astra',
         description:
           '가장 까다로운 작업을 위한 OpenAI GPT-6 플래그십 모델입니다.',
       },
       'gpt-6-luna': {
-        label: 'GPT-6 Luna',
         description: '속도와 비용에 최적화된 OpenAI GPT-6 모델입니다.',
       },
       'gpt-6-sol': {
-        label: 'GPT-6 Sol',
         description: '복잡한 추론을 위한 OpenAI GPT-6 모델입니다.',
       },
       'gpt-6.1-sol': {
-        label: 'GPT-6.1 Sol',
         description: '복잡한 추론을 위한 OpenAI GPT-6.1 모델입니다.',
       },
       'gpt-6.1-terra': {
-        label: 'GPT-6.1 Terra',
         description: '성능과 비용의 균형을 갖춘 OpenAI GPT-6.1 모델입니다.',
       },
       'gpt-6.2-astra': {
-        label: 'GPT-6.2 Astra',
         description:
           '복잡한 다단계 작업을 위한 최신 OpenAI 플래그십 모델입니다.',
       },
       'gpt-6.2-sol': {
-        label: 'GPT-6.2 Sol',
         description:
           '일상 업무를 위한 빠르고 다재다능한 최신 OpenAI 모델입니다.',
       },
+      'grok-4.7': {
+        description: '도구 사용과 이미지 입력을 지원하는 xAI 추론 모델입니다.',
+      },
       'amazon-nova-2-lite': {
-        label: 'Amazon Nova 2 Lite',
         description:
           '빠른 일상 작업에 적합한 저비용 멀티모달 Amazon Nova 모델입니다.',
       },
       'claude-v4.5-opus': {
-        label: 'Claude 4.5 (Opus)',
         description:
           '강력한 추론과 실용적인 성능을 갖추면서도 이전 Opus 모델보다 합리적인 가격으로 이용할 수 있는 고성능 Opus 모델입니다.',
       },
       'claude-v4.6-opus': {
-        label: 'Claude 4.6 (Opus)',
         description:
           '더 신중하게 계획하고, 에이전트 작업을 더 오래 지속하며, 100만 토큰 컨텍스트 윈도로 대규모 코드베이스에서도 안정적으로 동작하는 플래그십 모델입니다.',
       },
       'claude-v4.7-opus': {
-        label: 'Claude 4.7 (Opus)',
         description:
           '코딩, 엔터프라이즈 워크플로, 장시간 실행되는 에이전트 작업을 위해 설계된 고성능 Opus 모델입니다.',
       },
       'claude-v4.5-sonnet': {
-        label: 'Claude 4.5 (Sonnet)',
         description:
           '뛰어난 코딩 성능과 확장된 작업 처리 능력을 갖춘 이전 세대 Sonnet 모델입니다.',
       },
       'claude-v4.6-sonnet': {
-        label: 'Claude 4.6 (Sonnet)',
         description:
           '코딩, 컴퓨터 사용, 긴 컨텍스트 추론, 에이전트 계획 능력을 개선하고 100만 토큰 컨텍스트 윈도를 지원하는 전면 업그레이드된 중간 등급 모델입니다.',
       },
       'claude-v4.5-haiku': {
-        label: 'Claude 4.5 (Haiku)',
         description:
           '최첨단에 가까운 성능과 확장된 사고(extended thinking) 기능을 갖춘 가장 빠르고 지능적인 Haiku 모델입니다.',
       },
       'mistral-large': {
-        label: 'Mistral Large',
         description:
           '상당한 추론 능력이 필요한 복잡한 작업이나 합성 텍스트 생성, 코드 생성처럼 고도로 전문화된 작업에 적합합니다.',
       },
       'mistral-large-2': {
-        label: 'Mistral Large2',
         description:
           '수십 개 언어와 80개 이상의 프로그래밍 언어를 지원하고, 네이티브 함수 호출, JSON 출력, 추론 등 동급 최고의 에이전트 기능을 갖춘 고급 LLM입니다.',
       },
       'amazon-nova-pro': {
-        label: 'Amazon Nova Pro',
         description:
           '다양한 작업에서 정확도, 속도, 비용의 최적 조합을 제공하는 고성능 멀티모달 모델입니다.',
       },
       'amazon-nova-lite': {
-        label: 'Amazon Nova Lite',
         description:
           '이미지, 동영상, 텍스트 입력을 매우 빠르게 처리하는 초저비용 멀티모달 모델입니다.',
       },
       'amazon-nova-micro': {
-        label: 'Amazon Nova Micro',
         description:
           'Amazon Nova 모델 제품군 중 가장 낮은 지연 시간의 응답을 매우 저렴한 비용으로 제공하는 텍스트 전용 모델입니다.',
       },
       'gpt-oss-20b': {
-        label: 'GPT-OSS 20B',
         description:
           '128K 컨텍스트 윈도와 추론 기능을 갖춘 200억 파라미터 오픈 웨이트 모델입니다.',
       },
       'gpt-oss-120b': {
-        label: 'GPT-OSS 120B',
         description:
           '128K 컨텍스트 윈도와 고급 추론 기능을 갖춘 1,200억 파라미터 오픈 웨이트 모델입니다.',
       },

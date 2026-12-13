@@ -15,7 +15,7 @@ from botocore.exceptions import ClientError
 
 from app import bedrock
 from app.bedrock import get_model_id
-from app.routes.schemas.conversation import type_model_name
+from app.model_registry import type_model_name
 
 MODEL: type_model_name = "claude-v5.5-haiku"
 

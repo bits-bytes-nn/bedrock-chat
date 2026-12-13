@@ -101,15 +101,3 @@ export type CreateBotPublicationApiKeyResponse = {
   enabled: boolean;
   createdDate: Date;
 };
-
-export type GetUserUsagesRequest = {
-  limit?: number;
-  start?: string;
-  end?: string;
-};
-
-export type GetUserUsagesResponse = {
-  id: string;
-  email: string;
-  totalPrice: number;
-}[];

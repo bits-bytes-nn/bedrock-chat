@@ -4,9 +4,13 @@ import os
 from typing import get_args
 
 from app.bedrock import filter_available_models
-from app.model_registry import MODELS
 from app.routes.schemas.bot import type_search_engine
-from app.routes.schemas.conversation import type_model_name
+from app.model_registry import (
+    DEFAULT_MODEL as REGISTRY_DEFAULT_MODEL,
+    DEFAULT_TITLE_MODEL,
+    MODELS,
+    type_model_name,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -43,14 +47,17 @@ def get_global_available_models() -> list[str]:
 
 
 def get_selectable_models() -> list[str]:
-    """The models that users can choose: the configured models, or every model
-    when none are configured, without those that Bedrock does not offer in the
-    region.
+    """The models that users can choose, in the order of the registry: the
+    configured models, or every model when none are configured, without those
+    that Bedrock does not offer in the region.
 
-    The frontend shows every model for an empty list, so when no candidate is
-    offered, the candidates are returned unfiltered and fail when they are used.
+    When no candidate is offered, the candidates are returned unfiltered, so that
+    the page still offers them and their use reports the error.
     """
-    candidates = get_global_available_models() or list(MODELS)
+    configured = set(get_global_available_models())
+    for model in configured - set(MODELS):
+        logger.warning("Ignoring configured model %s: it is retired or unknown", model)
+    candidates = [m for m in MODELS if not configured or m in configured]
     models = filter_available_models(candidates)
     if not models:
         logger.warning("None of the models %s is offered in the region", candidates)
@@ -70,16 +77,14 @@ def _first_available_model(*candidates: str | None) -> str | None:
 
 
 def get_default_model() -> type_model_name:
-    """Return the configured default model, falling back to claude-v5.5-sonnet."""
-    return _first_available_model(DEFAULT_MODEL) or "claude-v5.5-sonnet"  # type: ignore[return-value]
+    """Return the configured default model, or the registry's default."""
+    return _first_available_model(DEFAULT_MODEL) or REGISTRY_DEFAULT_MODEL
 
 
 def get_title_model() -> type_model_name:
-    """Return the model for title generation.
-
-    Falls back to: TITLE_MODEL -> DEFAULT_MODEL -> claude-v5.5-haiku
-    """
-    return _first_available_model(TITLE_MODEL, DEFAULT_MODEL) or "claude-v5.5-haiku"  # type: ignore[return-value]
+    """Return the model for title generation: TITLE_MODEL, then DEFAULT_MODEL,
+    then the registry's title model."""
+    return _first_available_model(TITLE_MODEL, DEFAULT_MODEL) or DEFAULT_TITLE_MODEL
 
 
 def get_logo_path() -> str:

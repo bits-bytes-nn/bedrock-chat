@@ -1,22 +1,43 @@
+from typing import Literal
+
 from fastapi import APIRouter
 
+from app.model_registry import MODELS, PROVIDER_LABELS, ModelSpec
+from app.routes.schemas.global_config import GlobalConfigOutput, ModelOutput
 from app.usecases.global_config import (
+    get_default_model,
     get_logo_path,
     get_selectable_models,
-    get_default_model,
 )
 
 router = APIRouter(tags=["config"])
 
+# Budget and adaptive thinking both show as a toggle.
+_REASONING_OF_THE_PAGE: dict[str, Literal["none", "toggle", "always"]] = {
+    "none": "none",
+    "budget": "toggle",
+    "adaptive": "toggle",
+    "always": "always",
+}
 
-@router.get("/config/global")
+
+def _model_output(model: str, spec: ModelSpec) -> ModelOutput:
+    return ModelOutput(
+        model_id=model,
+        label=spec.label,
+        provider=PROVIDER_LABELS[spec.provider],
+        supports_images=spec.supports_images,
+        supports_documents=spec.supports_documents,
+        reasoning=_REASONING_OF_THE_PAGE[spec.reasoning],
+    )
+
+
+@router.get("/config/global", response_model=GlobalConfigOutput)
 def get_global_config():
     """Get global configuration including the models that users can choose."""
-    global_models = get_selectable_models()
-    default_model = get_default_model()
-    logo_path = get_logo_path()
-    return {
-        "globalAvailableModels": global_models,
-        "defaultModel": default_model,
-        "logoPath": logo_path,
-    }
+    return GlobalConfigOutput(
+        models=[_model_output(m, MODELS[m]) for m in get_selectable_models()],
+        model_labels={model: spec.label for model, spec in MODELS.items()},
+        default_model=get_default_model(),
+        logo_path=get_logo_path(),
+    )

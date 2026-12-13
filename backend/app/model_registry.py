@@ -1,12 +1,16 @@
 """Single source of truth for the models offered by the application.
 
-Each entry describes how to call the model through the Bedrock Converse API. Parameter
-support was verified with Converse calls. Prices come from the AWS Price List API or
-the Bedrock model cards and are per 1,000 tokens for global cross-Region inference.
+Each entry describes how to call the model through the Bedrock Converse API and
+what the chat page offers for it; the frontend reads the list from
+/config/global. Parameter support was verified with Converse calls. Prices come
+from the AWS Price List API or the Bedrock model cards and are per 1,000 tokens
+for global cross-Region inference. The order is the order of the model picker.
 """
 
 from dataclasses import dataclass, field, replace
-from typing import Literal
+from typing import Annotated, Literal
+
+from pydantic import AfterValidator, WithJsonSchema
 
 from app.config import (
     DEFAULT_GENERATION_CONFIG,
@@ -15,7 +19,14 @@ from app.config import (
     GenerationParams,
 )
 
-Provider = Literal["anthropic", "amazon", "openai", "mistral"]
+Provider = Literal["anthropic", "amazon", "openai", "xai", "mistral"]
+PROVIDER_LABELS: dict[Provider, str] = {
+    "anthropic": "Anthropic",
+    "openai": "OpenAI",
+    "xai": "xAI",
+    "amazon": "Amazon",
+    "mistral": "Mistral AI",
+}
 CachingTarget = Literal["system", "message", "tool"]
 
 
@@ -33,6 +44,8 @@ class ModelPrice:
 class ModelSpec:
     bedrock_id: str
     provider: Provider
+    # The name in the model picker.
+    label: str
     price: ModelPrice
     defaults: GenerationParams = field(
         default_factory=lambda: DEFAULT_GENERATION_CONFIG
@@ -50,11 +63,23 @@ class ModelSpec:
     top_k_field: Literal["claude", "nova"] | None = None
     supports_stop_sequences: bool = True
     supports_tool_use: bool = True
+    # Image attachments (JPEG, PNG, GIF and WebP).
+    supports_images: bool = True
     # Converse document blocks. Attachments are sent as text to models without them.
     supports_documents: bool = True
     prompt_caching: frozenset[CachingTarget] = frozenset()
+    # Strands places the cache points itself (its "anthropic" strategy): after the
+    # system prompt, after the tools and on the last user message, moving it
+    # forward as the agent loop adds tool results. Otherwise the application
+    # places them where prompt_caching allows.
+    cache_points_by_strands: bool = False
+    # Citation examples in the prompt: some models copy the bad examples.
+    good_citation_examples_only: bool = False
     # Reasoning blocks without a signature cannot be sent back to these models.
     accepts_unsigned_reasoning: bool = True
+    # The tag that wraps reasoning written into the answer text, such as Nova's
+    # <thinking> before a tool call. It is shown and stored as reasoning.
+    reasoning_tag: str | None = None
 
 
 _ALL_CACHING: frozenset[CachingTarget] = frozenset({"system", "message", "tool"})
@@ -69,6 +94,7 @@ _CACHE_WRITE_PRICE_FACTOR = {"5m": 1.25, "1h": 2.0}
 
 def _claude(
     bedrock_id: str,
+    label: str,
     price: ModelPrice,
     reasoning: Literal["budget", "adaptive"],
     *,
@@ -84,6 +110,7 @@ def _claude(
     return ModelSpec(
         bedrock_id=bedrock_id,
         provider="anthropic",
+        label=label,
         price=replace(
             price,
             cache_write_input=price.input * _CACHE_WRITE_PRICE_FACTOR[CLAUDE_CACHE_TTL],
@@ -95,15 +122,17 @@ def _claude(
         exclusive_temperature_top_p=not modern,
         top_k_field=None if modern else "claude",
         prompt_caching=_ALL_CACHING,
+        cache_points_by_strands=True,
     )
 
 
-def _gpt(bedrock_id: str, price: ModelPrice) -> ModelSpec:
+def _gpt(bedrock_id: str, label: str, price: ModelPrice) -> ModelSpec:
     """OpenAI GPT-5.5 and later. Converse rejects temperature, topP, stopSequences,
     cache points and document blocks for these models."""
     return ModelSpec(
         bedrock_id=bedrock_id,
         provider="openai",
+        label=label,
         price=price,
         default_max_tokens=16384,
         reasoning="always",
@@ -115,31 +144,60 @@ def _gpt(bedrock_id: str, price: ModelPrice) -> ModelSpec:
     )
 
 
-def _nova(bedrock_id: str, price: ModelPrice) -> ModelSpec:
+def _nova(
+    bedrock_id: str, label: str, price: ModelPrice, *, supports_images: bool = True
+) -> ModelSpec:
+    """Amazon Nova. Its tagged reasoning has no signature and is not sent back."""
     return ModelSpec(
         bedrock_id=bedrock_id,
         provider="amazon",
+        label=label,
         price=price,
+        supports_images=supports_images,
         defaults=DEFAULT_NOVA_GENERATION_CONFIG,
         top_k_field="nova",
         prompt_caching=frozenset({"system", "message"}),
+        accepts_unsigned_reasoning=False,
+        reasoning_tag="thinking",
+        good_citation_examples_only=True,
     )
 
 
-def _mistral(bedrock_id: str, price: ModelPrice) -> ModelSpec:
+def _grok(bedrock_id: str, label: str, price: ModelPrice) -> ModelSpec:
+    """xAI Grok. Like GPT, Converse rejects sampling parameters, stop sequences,
+    cache points and document blocks; Bedrock caches the prompt by itself."""
+    return ModelSpec(
+        bedrock_id=bedrock_id,
+        provider="xai",
+        label=label,
+        price=price,
+        default_max_tokens=16384,
+        reasoning="always",
+        supports_temperature=False,
+        supports_top_p=False,
+        supports_stop_sequences=False,
+        supports_documents=False,
+    )
+
+
+def _mistral(bedrock_id: str, label: str, price: ModelPrice) -> ModelSpec:
     return ModelSpec(
         bedrock_id=bedrock_id,
         provider="mistral",
+        label=label,
         price=price,
+        supports_images=False,
         defaults=DEFAULT_MISTRAL_GENERATION_CONFIG,
     )
 
 
-def _gpt_oss(bedrock_id: str, price: ModelPrice) -> ModelSpec:
+def _gpt_oss(bedrock_id: str, label: str, price: ModelPrice) -> ModelSpec:
     return ModelSpec(
         bedrock_id=bedrock_id,
         provider="openai",
+        label=label,
         price=price,
+        supports_images=False,
         default_max_tokens=8192,
         reasoning="always",
         supports_stop_sequences=False,
@@ -151,103 +209,157 @@ _OPUS_4_5_PRICE = ModelPrice(0.005, 0.025, 0.0005)
 _SONNET_4_PRICE = ModelPrice(0.003, 0.015, 0.0003)
 
 MODELS: dict[str, ModelSpec] = {
-    "claude-v4.5-opus": _claude(
-        "anthropic.claude-opus-4-5-20251101-v1:0", _OPUS_4_5_PRICE, "budget"
-    ),
-    "claude-v4.6-opus": _claude(
-        "anthropic.claude-opus-4-6-v1",
-        _OPUS_4_5_PRICE,
-        "adaptive",
-    ),
-    "claude-v4.7-opus": _claude(
-        "anthropic.claude-opus-4-7", _OPUS_4_5_PRICE, "adaptive", modern=True
-    ),
-    "claude-v4.8-opus": _claude(
-        "anthropic.claude-opus-4-8", _OPUS_4_5_PRICE, "adaptive", modern=True
-    ),
-    "claude-v5-opus": _claude(
-        "anthropic.claude-opus-5", _OPUS_4_5_PRICE, "adaptive", modern=True
-    ),
     "claude-v5.5-opus": _claude(
         "anthropic.claude-opus-5-5",
+        "Claude 5.5 (Opus)",
         ModelPrice(0.004, 0.02, 0.0002),
-        "adaptive",
-        modern=True,
-    ),
-    "claude-v4.5-sonnet": _claude(
-        "anthropic.claude-sonnet-4-5-20250929-v1:0", _SONNET_4_PRICE, "budget"
-    ),
-    "claude-v4.6-sonnet": _claude(
-        "anthropic.claude-sonnet-4-6",
-        _SONNET_4_PRICE,
-        "adaptive",
-    ),
-    "claude-v5-sonnet": _claude(
-        "anthropic.claude-sonnet-5",
-        ModelPrice(0.002, 0.01, 0.0002),
         "adaptive",
         modern=True,
     ),
     "claude-v5.5-sonnet": _claude(
         "anthropic.claude-sonnet-5-5",
+        "Claude 5.5 (Sonnet)",
         ModelPrice(0.002, 0.01, 0.0001),
         "adaptive",
         modern=True,
     ),
-    "claude-v4.5-haiku": _claude(
-        "anthropic.claude-haiku-4-5-20251001-v1:0",
-        ModelPrice(0.001, 0.005, 0.0001),
-        "budget",
-    ),
     "claude-v5.5-haiku": _claude(
         "anthropic.claude-haiku-5-5",
+        "Claude 5.5 (Haiku)",
         ModelPrice(0.0001, 0.0005, 0.00001),
         "adaptive",
         modern=True,
     ),
-    # GPT-5.5 has no global cross-Region price; this is the In-Region price.
-    "gpt-5.5": _gpt("openai.gpt-5.5", ModelPrice(0.0055, 0.033, 0.00055)),
-    "gpt-5.6-luna": _gpt(
-        "openai.gpt-5.6-luna", ModelPrice(0.0002, 0.0012, 0.00002, 0.00025)
+    "claude-v5-opus": _claude(
+        "anthropic.claude-opus-5",
+        "Claude 5 (Opus)",
+        _OPUS_4_5_PRICE,
+        "adaptive",
+        modern=True,
     ),
-    "gpt-5.6-sol": _gpt("openai.gpt-5.6-sol", ModelPrice(0.004, 0.02, 0.0004, 0.005)),
-    "gpt-5.6-terra": _gpt(
-        "openai.gpt-5.6-terra", ModelPrice(0.002, 0.012, 0.0002, 0.0025)
+    "claude-v5-sonnet": _claude(
+        "anthropic.claude-sonnet-5",
+        "Claude 5 (Sonnet)",
+        ModelPrice(0.002, 0.01, 0.0002),
+        "adaptive",
+        modern=True,
     ),
-    "gpt-6-astra": _gpt("openai.gpt-6-astra", ModelPrice(0.01, 0.05, 0.001, 0.0125)),
-    "gpt-6-luna": _gpt(
-        "openai.gpt-6-luna", ModelPrice(0.0001, 0.0005, 0.00001, 0.000125)
+    "claude-v4.8-opus": _claude(
+        "anthropic.claude-opus-4-8",
+        "Claude 4.8 (Opus)",
+        _OPUS_4_5_PRICE,
+        "adaptive",
+        modern=True,
     ),
-    "gpt-6-sol": _gpt("openai.gpt-6-sol", ModelPrice(0.002, 0.01, 0.0002, 0.0025)),
-    "gpt-6.1-sol": _gpt("openai.gpt-6.1-sol", ModelPrice(0.002, 0.01, 0.0001, 0.0025)),
+    "claude-v4.7-opus": _claude(
+        "anthropic.claude-opus-4-7",
+        "Claude 4.7 (Opus)",
+        _OPUS_4_5_PRICE,
+        "adaptive",
+        modern=True,
+    ),
+    "claude-v4.6-opus": _claude(
+        "anthropic.claude-opus-4-6-v1", "Claude 4.6 (Opus)", _OPUS_4_5_PRICE, "adaptive"
+    ),
+    "claude-v4.6-sonnet": _claude(
+        "anthropic.claude-sonnet-4-6",
+        "Claude 4.6 (Sonnet)",
+        _SONNET_4_PRICE,
+        "adaptive",
+    ),
+    "claude-v4.5-opus": _claude(
+        "anthropic.claude-opus-4-5-20251101-v1:0",
+        "Claude 4.5 (Opus)",
+        _OPUS_4_5_PRICE,
+        "budget",
+    ),
+    "claude-v4.5-sonnet": _claude(
+        "anthropic.claude-sonnet-4-5-20250929-v1:0",
+        "Claude 4.5 (Sonnet)",
+        _SONNET_4_PRICE,
+        "budget",
+    ),
+    "claude-v4.5-haiku": _claude(
+        "anthropic.claude-haiku-4-5-20251001-v1:0",
+        "Claude 4.5 (Haiku)",
+        ModelPrice(0.001, 0.005, 0.0001),
+        "budget",
+    ),
     "gpt-6.2-astra": _gpt(
-        "openai.gpt-6.2-astra", ModelPrice(0.008, 0.04, 0.0004, 0.01)
+        "openai.gpt-6.2-astra", "GPT-6.2 Astra", ModelPrice(0.008, 0.04, 0.0004, 0.01)
     ),
-    "gpt-6.2-sol": _gpt("openai.gpt-6.2-sol", ModelPrice(0.002, 0.01, 0.0001, 0.0025)),
+    "gpt-6.2-sol": _gpt(
+        "openai.gpt-6.2-sol", "GPT-6.2 Sol", ModelPrice(0.002, 0.01, 0.0001, 0.0025)
+    ),
+    "gpt-6.1-sol": _gpt(
+        "openai.gpt-6.1-sol", "GPT-6.1 Sol", ModelPrice(0.002, 0.01, 0.0001, 0.0025)
+    ),
     "gpt-6.1-terra": _gpt(
-        "openai.gpt-6.1-terra", ModelPrice(0.001, 0.005, 0.00005, 0.00125)
+        "openai.gpt-6.1-terra",
+        "GPT-6.1 Terra",
+        ModelPrice(0.001, 0.005, 0.00005, 0.00125),
     ),
-    "gpt-oss-20b": _gpt_oss("openai.gpt-oss-20b-1:0", ModelPrice(0.00015, 0.0003)),
-    "gpt-oss-120b": _gpt_oss("openai.gpt-oss-120b-1:0", ModelPrice(0.0003, 0.0006)),
+    "gpt-6-astra": _gpt(
+        "openai.gpt-6-astra", "GPT-6 Astra", ModelPrice(0.01, 0.05, 0.001, 0.0125)
+    ),
+    "gpt-6-sol": _gpt(
+        "openai.gpt-6-sol", "GPT-6 Sol", ModelPrice(0.002, 0.01, 0.0002, 0.0025)
+    ),
+    "gpt-6-luna": _gpt(
+        "openai.gpt-6-luna",
+        "GPT-6 Luna",
+        ModelPrice(0.0001, 0.0005, 0.00001, 0.000125),
+    ),
+    "gpt-5.6-terra": _gpt(
+        "openai.gpt-5.6-terra",
+        "GPT-5.6 Terra",
+        ModelPrice(0.002, 0.012, 0.0002, 0.0025),
+    ),
+    "gpt-5.6-sol": _gpt(
+        "openai.gpt-5.6-sol", "GPT-5.6 Sol", ModelPrice(0.004, 0.02, 0.0004, 0.005)
+    ),
+    "gpt-5.6-luna": _gpt(
+        "openai.gpt-5.6-luna",
+        "GPT-5.6 Luna",
+        ModelPrice(0.0002, 0.0012, 0.00002, 0.00025),
+    ),
+    # GPT-5.5 has no global cross-Region price; this is the In-Region price.
+    "gpt-5.5": _gpt("openai.gpt-5.5", "GPT-5.5", ModelPrice(0.0055, 0.033, 0.00055)),
+    "gpt-oss-120b": _gpt_oss(
+        "openai.gpt-oss-120b-1:0", "GPT-OSS 120B", ModelPrice(0.0003, 0.0006)
+    ),
+    "gpt-oss-20b": _gpt_oss(
+        "openai.gpt-oss-20b-1:0", "GPT-OSS 20B", ModelPrice(0.00015, 0.0003)
+    ),
+    # Grok has no cache write price (AWS Price List API).
+    "grok-4.7": _grok("xai.grok-4.7", "Grok 4.7", ModelPrice(0.002, 0.006, 0.0005)),
     # Amazon Nova does not charge for cache writes (AWS Price List API).
+    "amazon-nova-2-lite": _nova(
+        "amazon.nova-2-lite-v1:0",
+        "Amazon Nova 2 Lite",
+        ModelPrice(0.0003, 0.0025, 0.000075, 0.0),
+    ),
     "amazon-nova-pro": _nova(
-        "amazon.nova-pro-v1:0", ModelPrice(0.0008, 0.0032, 0.0002, 0.0)
+        "amazon.nova-pro-v1:0",
+        "Amazon Nova Pro",
+        ModelPrice(0.0008, 0.0032, 0.0002, 0.0),
     ),
     "amazon-nova-lite": _nova(
-        "amazon.nova-lite-v1:0", ModelPrice(0.00006, 0.00024, 0.000015, 0.0)
+        "amazon.nova-lite-v1:0",
+        "Amazon Nova Lite",
+        ModelPrice(0.00006, 0.00024, 0.000015, 0.0),
     ),
     "amazon-nova-micro": _nova(
         "amazon.nova-micro-v1:0",
+        "Amazon Nova Micro",
         ModelPrice(0.000035, 0.00014, 0.00000875, 0.0),
-    ),
-    "amazon-nova-2-lite": _nova(
-        "amazon.nova-2-lite-v1:0", ModelPrice(0.0003, 0.0025, 0.000075, 0.0)
-    ),
-    "mistral-large": _mistral(
-        "mistral.mistral-large-2402-v1:0", ModelPrice(0.004, 0.012)
+        supports_images=False,
     ),
     "mistral-large-2": _mistral(
-        "mistral.mistral-large-2407-v1:0", ModelPrice(0.002, 0.006)
+        "mistral.mistral-large-2407-v1:0", "Mistral Large 2", ModelPrice(0.002, 0.006)
+    ),
+    "mistral-large": _mistral(
+        "mistral.mistral-large-2402-v1:0", "Mistral Large", ModelPrice(0.004, 0.012)
     ),
 }
 
@@ -274,6 +386,33 @@ RETIRED_MODELS: frozenset[str] = frozenset(
         "llama3-2-90b-instruct",
     }
 )
+
+
+MODEL_NAMES: tuple[str, ...] = (*MODELS, *sorted(RETIRED_MODELS))
+
+# Used when the deployment configures none.
+DEFAULT_MODEL = "claude-v5.5-sonnet"
+DEFAULT_TITLE_MODEL = "claude-v5.5-haiku"
+
+
+def _known_model_name(model: str) -> str:
+    if model not in MODELS and model not in RETIRED_MODELS:
+        raise ValueError(f"Unknown model: {model}")
+    return model
+
+
+# A model name that the application knows, retired ones included so that old
+# conversations and bots can still be read.
+type_model_name = Annotated[
+    str,
+    AfterValidator(_known_model_name),
+    WithJsonSchema({"type": "string", "enum": list(MODEL_NAMES)}),
+]
+
+
+def active_model_field_name(model: str) -> str:
+    """Name of the model's field in the active models of a bot."""
+    return model.replace("-", "_").replace(".", "_")
 
 
 def get_model_spec(model: str) -> ModelSpec:

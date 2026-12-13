@@ -7,7 +7,7 @@ from collections.abc import Callable
 
 from app.bedrock import is_tooluse_supported
 from app.repositories.models.custom_bot import BotModel
-from app.routes.schemas.conversation import type_model_name
+from app.model_registry import type_model_name
 from app.usecases.global_config import get_default_chat_search_engine
 from strands.types.tools import AgentTool as StrandsAgentTool
 

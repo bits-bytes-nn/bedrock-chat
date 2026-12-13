@@ -4,7 +4,15 @@ import warnings
 from unittest.mock import patch
 
 import pytest
-from app.repositories.models.conversation import SimpleMessageModel, TextContentModel
+from app.repositories.models.conversation import (
+    SimpleMessageModel,
+    TextContentModel,
+    TextToolResultModel,
+    ToolResultContentModel,
+    ToolResultContentModelBody,
+    ToolUseContentModel,
+    ToolUseContentModelBody,
+)
 from app.strands_integration.agent.factory import create_strands_agent
 from app.strands_integration.converters.message_converter import (
     simple_message_models_to_strands_messages,
@@ -85,6 +93,41 @@ def test_nova_gets_its_cache_points_from_the_application():
 
     assert cache_points(req["system"]) == 1
     assert message_cache_points(req) == [1, 0, 1]
+
+
+def test_nova_gets_no_cache_point_next_to_a_tool_result():
+    # Bedrock rejects the request otherwise ("extraneous key [cachePoint]").
+    tool_use = SimpleMessageModel(
+        role="assistant",
+        content=[
+            ToolUseContentModel(
+                content_type="toolUse",
+                body=ToolUseContentModelBody(
+                    tool_use_id="t1", name="internet_search", input={"query": "q"}
+                ),
+            )
+        ],
+    )
+    tool_result = SimpleMessageModel(
+        role="user",
+        content=[
+            ToolResultContentModel(
+                content_type="toolResult",
+                body=ToolResultContentModelBody(
+                    tool_use_id="t1",
+                    content=[TextToolResultModel(text="result")],
+                    status="success",
+                ),
+            )
+        ],
+    )
+    history = [user("first"), tool_use, tool_result, assistant("answer"), user("next")]
+
+    messages = simple_message_models_to_strands_messages(
+        history, model="amazon-nova-pro"
+    )
+
+    assert [cache_points(m["content"]) for m in messages] == [1, 0, 0, 0, 1]
 
 
 def test_nova_with_tools_caches_no_system_prompt():

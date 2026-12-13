@@ -10,7 +10,7 @@ from app.bedrock import (
     is_prompt_caching_automatic,
     is_prompt_caching_supported,
 )
-from app.repositories.models.conversation import type_model_name
+from app.model_registry import type_model_name
 from app.repositories.models.custom_bot import GenerationParamsModel
 from app.repositories.models.custom_bot_guardrails import BedrockGuardrailsModel
 

@@ -10,12 +10,9 @@ class GenerationParams(TypedDict):
     reasoning_params: NotRequired[dict[str, int]]
 
 
-# Configure generation parameter for Claude chat response.
-# Adjust the values according to your application.
-# See: https://docs.anthropic.com/claude/reference/complete_post
+# Generation parameters of chats without a bot.
+# Each model's registry entry decides which of them its requests carry.
 DEFAULT_GENERATION_CONFIG: GenerationParams = {
-    # Minimum (Haiku) is 4096
-    # Ref: https://docs.anthropic.com/en/docs/about-claude/models/all-models#model-comparison
     "max_tokens": 4096,
     "top_k": 250,
     "top_p": 0.999,

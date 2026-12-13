@@ -1,5 +1,6 @@
 from app.routes.schemas.base import BaseSchema
-from app.routes.schemas.conversation import Content, MessageOutput, type_model_name
+from app.model_registry import type_model_name
+from app.routes.schemas.conversation import Content, MessageOutput
 from pydantic import Field
 
 

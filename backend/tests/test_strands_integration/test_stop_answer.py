@@ -45,14 +45,20 @@ class StreamingModel(Model):
         }
 
 
-def answer(words: list[str], should_stop=None, first_delay: float = 0.0):
+def answer(
+    words: list[str],
+    should_stop=None,
+    first_delay: float = 0.0,
+    model: str = "claude-v5.5-haiku",
+    reasoned: list[str] | None = None,
+):
     agent = Agent(
         model=StreamingModel(words, first_delay),
         callback_handler=None,
         conversation_manager=NullConversationManager(),
     )
     chat_input = MagicMock()
-    chat_input.message.model = "claude-v5.5-haiku"
+    chat_input.message.model = model
     streamed: list[str] = []
     with (
         patch.object(chat_strands, "STOP_CHECK_INTERVAL_SECONDS", 0.01),
@@ -74,6 +80,7 @@ def answer(words: list[str], should_stop=None, first_delay: float = 0.0):
                 messages=[],
                 search_results=[],
                 on_stream=streamed.append,
+                on_reasoning=reasoned.append if reasoned is not None else None,
                 should_stop=should_stop,
             ),
             streamed,
@@ -136,3 +143,34 @@ def test_the_bedrock_stream_sees_the_stop_signal():
         asyncio.run(consume())
 
     assert seen == [model.stop_signal]
+
+
+def test_tagged_reasoning_streams_and_stores_as_reasoning():
+    reasoned: list[str] = []
+    result, streamed = answer(
+        ["<thin", "king>No tool", " needed.</thi", "nking>\n\n", "51"],
+        model="amazon-nova-pro",
+        reasoned=reasoned,
+    )
+
+    assert "".join(reasoned) == "No tool needed."
+    assert "".join(streamed).strip() == "51"
+    assert [c.content_type for c in result["message"].content] == ["reasoning", "text"]
+    assert result["message"].content[-1].body == "51"
+
+
+def test_tagged_reasoning_streams_the_held_end_of_the_answer():
+    result, streamed = answer(["Use x <"], model="amazon-nova-pro", reasoned=[])
+
+    assert "".join(streamed) == "Use x <"
+    assert result["message"].content[-1].body == "Use x <"
+
+
+def test_unclosed_tagged_reasoning_keeps_the_answer_text():
+    reasoned: list[str] = []
+    result, streamed = answer(
+        ["<thinking>cut off"], model="amazon-nova-pro", reasoned=reasoned
+    )
+
+    assert "".join(reasoned) == "cut off"
+    assert result["message"].content[-1].body == "<thinking>cut off"

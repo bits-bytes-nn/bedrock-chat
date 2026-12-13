@@ -22,7 +22,7 @@ from app.routes.schemas.bot_kb import (
     BedrockKnowledgeBaseInput,
     BedrockKnowledgeBaseOutput,
 )
-from app.routes.schemas.conversation import active_model_field_name, type_model_name
+from app.model_registry import MODEL_NAMES, active_model_field_name, type_model_name
 from pydantic import (
     Discriminator,
     Field,
@@ -61,7 +61,7 @@ def _create_model_activate_input(model_names: List[str]) -> Type[BaseSchema]:
     return create_model("ActiveModelsInput", **fields, __base__=BaseSchema)
 
 
-ActiveModelsInput = _create_model_activate_input(list(get_args(type_model_name)))
+ActiveModelsInput = _create_model_activate_input(list(MODEL_NAMES))
 
 
 def create_model_activate_output(model_names: List[str]) -> Type[BaseSchema]:
@@ -71,7 +71,7 @@ def create_model_activate_output(model_names: List[str]) -> Type[BaseSchema]:
     return create_model("ActiveModelsOutput", **fields, __base__=BaseSchema)
 
 
-ActiveModelsOutput = create_model_activate_output(list(get_args(type_model_name)))
+ActiveModelsOutput = create_model_activate_output(list(MODEL_NAMES))
 
 
 class ReasoningParams(BaseSchema):

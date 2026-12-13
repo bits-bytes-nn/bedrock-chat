@@ -15,8 +15,8 @@ from app.repositories.models.conversation import (
     ContentModel,
     MessageModel,
     SimpleMessageModel,
-    type_model_name,
 )
+from app.model_registry import type_model_name
 from app.repositories.models.custom_bot_guardrails import BedrockGuardrailsModel
 from app.vector_search import SearchResult
 
@@ -132,15 +132,20 @@ def simple_message_models_to_strands_messages(
         and (has_tools or not _is_tool_step(message))
     ]
 
-    # Add message cache points, unless Strands places them
+    # Add message cache points, unless Strands places them. They go after the
+    # messages that the user wrote: Nova rejects a cache point next to a tool result.
     if (
         prompt_caching_enabled
         and not is_prompt_caching_automatic(model)
         and is_prompt_caching_supported(model, target="message")
     ):
-        for order, message in enumerate(
-            filter(lambda m: m["role"] == "user", reversed(messages))
-        ):
+        written_by_user = (
+            m
+            for m in reversed(messages)
+            if m["role"] == "user"
+            and not any("toolResult" in block for block in m["content"])
+        )
+        for order, message in enumerate(written_by_user):
             if order >= 2:
                 break
 

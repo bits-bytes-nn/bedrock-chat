@@ -58,8 +58,7 @@ import {
   GUARDRAILS_FILTERS_THRESHOLD,
   GUARDRAILS_CONTEXTUAL_GROUNDING_THRESHOLD,
 } from '../../../constants';
-import { Model } from '../../../@types/conversation';
-import { AVAILABLE_MODEL_KEYS } from '../../../constants/index';
+import { isModelActive } from '../../../utils/ModelSelection';
 import {
   ChunkingStrategy,
   FixedSizeParams,
@@ -217,41 +216,14 @@ const BotKbEditPage: React.FC = () => {
     excludePatterns: [''],
   });
 
-  const [activeModels, setActiveModels] = useState<ActiveModels>(() => {
-    const initialState = AVAILABLE_MODEL_KEYS.reduce(
-      (acc: ActiveModels, key: Model) => {
-        acc[toCamelCase(key) as keyof ActiveModels] = true;
-        return acc;
-      },
-      {} as ActiveModels
-    );
-    return initialState;
-  });
+  // Models that the bot does not list are offered.
+  const [activeModels, setActiveModels] = useState<ActiveModels>({});
 
-  const activeModelsOptions: {
-    key: Model;
-    label: string;
-    description: string;
-  }[] = (() => {
-    const getGeneralModels = () => {
-      let availableKeys = [...AVAILABLE_MODEL_KEYS];
-      
-      // Filter by global configuration if available
-      if (globalConfig?.globalAvailableModels && globalConfig.globalAvailableModels.length > 0) {
-        availableKeys = availableKeys.filter(key => 
-          globalConfig.globalAvailableModels!.includes(key)
-        );
-      }
-      
-      return availableKeys.map((key) => ({
-        key: key as Model,
-        label: t(`model.${key}.label`) as string,
-        description: t(`model.${key}.description`) as string,
-      }));
-    };
-
-    return getGeneralModels();
-  })();
+  const activeModelsOptions = (globalConfig?.models ?? []).map((model) => ({
+    key: model.modelId,
+    label: model.label,
+    description: t(`model.${model.modelId}.description`, { defaultValue: '' }),
+  }));
 
   const embeddingsModelOptions: {
     label: string;
@@ -735,12 +707,7 @@ const BotKbEditPage: React.FC = () => {
   }, [isNewBot, botId]);
 
   const onChangeActiveModels = useCallback((key: string, value: boolean) => {
-    setActiveModels((prevState) => {
-      const camelKey = toCamelCase(key) as keyof ActiveModels;
-      const newState = { ...prevState };
-      newState[camelKey] = value;
-      return newState;
-    });
+    setActiveModels((prevState) => ({ ...prevState, [toCamelCase(key)]: value }));
   }, []);
 
   const onChangeS3Url = useCallback(
@@ -2738,11 +2705,7 @@ const BotKbEditPage: React.FC = () => {
                       <div key={key} className="flex items-start">
                         <Toggle
                           ariaLabel={label}
-                          value={
-                            activeModels[
-                              toCamelCase(key) as keyof ActiveModels
-                            ] ?? true
-                          }
+                          value={isModelActive(activeModels, key)}
                           onChange={(value) => onChangeActiveModels(key, value)}
                         />
                         <div>

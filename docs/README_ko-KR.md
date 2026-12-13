@@ -1,5 +1,5 @@
 > [!NOTE]
-> 이 번역은 upstream aws-samples 프로젝트 기준이며, 배포 절차와 보안 기본값만 이 포크에 맞게 고쳤습니다. 모델 목록과 그 밖의 최신 내용은 [영어 README](../README.md)를 기준으로 합니다. 이 포크에서 바뀐 점은 [Changes from upstream](../README.md#changes-from-upstream), 프레젠테이션·녹음 변환은 [Presentations and recordings](../README.md#presentations-and-recordings), 첨부 파일과 대화 크기 제한은 [Size limits](../README.md#size-limits), 지식 기반 파싱 모델은 [Knowledge base parsing](../README.md#knowledge-base-parsing), 알람과 API 요청 제한은 [Alarms and API Throttling](../README.md#alarms-and-api-throttling), 사용자별 전용 지식 기반 수 제한은 [Limit dedicated knowledge bases](../README.md#limit-dedicated-knowledge-bases), 기본 모델 설정은 [Configure Default Models](../README.md#configure-default-models), 사용 분석 내보내기 보존 기간은 [Usage analysis retention](../README.md#usage-analysis-retention)을 참고하세요. 업그레이드 시 주의 사항은 [업그레이드](./ADMINISTRATOR_ko-KR.md#업그레이드), 사용자 데이터 삭제 방법은 [사용자 데이터 삭제](./ADMINISTRATOR_ko-KR.md#사용자-데이터-삭제)에 정리되어 있습니다.
+> 이 번역은 upstream aws-samples 프로젝트를 기준으로 이 포크에 맞게 고친 것입니다. 최신 내용은 [영어 README](../README.md)를 기준으로 합니다. 업그레이드 시 주의 사항은 [업그레이드](./ADMINISTRATOR_ko-KR.md#업그레이드), 사용자 데이터 삭제 방법은 [사용자 데이터 삭제](./ADMINISTRATOR_ko-KR.md#사용자-데이터-삭제)에 정리되어 있습니다.
 
 <h1 align="center">Bedrock Chat (BrChat)</h1>
 
@@ -14,6 +14,24 @@
 
 [English](../README.md) | [日本語](./README_ja-JP.md) | [한국어](./README_ko-KR.md) | [中文](./README_zh-CN.md) | [Français](./README_fr-FR.md) | [Deutsch](./README_de-DE.md) | [Español](./README_es-ES.md) | [Italian](./README_it-IT.md) | [Norsk](./README_nb-NO.md) | [ไทย](./README_th-TH.md) | [Bahasa Melayu](./README_ms-MY.md) | [Tiếng Việt](./README_vi-VN.md) | [Polski](./README_pl-PL.md) | [Português Brasil](./README_pt-BR.md)
 
+### upstream과 달라진 점
+
+이 포크는 [aws-samples/bedrock-chat](https://github.com/aws-samples/bedrock-chat)과 다음 점이 다릅니다.
+
+- Bedrock의 최신 Claude·OpenAI 모델을 제공합니다. 지원이 종료된 모델로 나눈 대화는 계속 읽을 수 있지만 그 모델을 선택할 수는 없습니다([모델](#cdk를-사용한-배포)).
+- 채팅 첨부 파일과 지식 파일에서 PowerPoint 파싱과 오디오·비디오 음성 변환을 지원합니다([프레젠테이션과 녹음](#프레젠테이션과-녹음)).
+- 지식 기반 파싱 모델로 Claude Haiku 4.5를 사용합니다([파싱](#지식-기반-파싱)).
+- 자체 회원가입이 기본적으로 꺼져 있고, 스택을 삭제해도 사용자 데이터(테이블, 사용자 풀, 버킷)는 남습니다([리소스 제거](#리소스-제거)).
+- 기존 지식 기반, S3 소스와 Bedrock 에이전트는 관리자만 봇에 연결할 수 있습니다.
+- 새 사용자는 어떤 그룹에도 가입되지 않습니다(`autoJoinUserGroups` 기본값 `[]`)([그룹](#새-사용자를-그룹에-자동으로-추가)).
+- 사용자마다 전용 지식 기반을 쓰는 봇 수를 `maxDedicatedKnowledgeBasesPerUser`로 제한합니다([제한](#전용-지식-기반-수-제한)).
+- 일일 채팅 비용 알람을 포함한 CloudWatch 알람과 API 요청 제한을 둡니다([알람](#알람과-api-요청-제한)).
+- WebSocket 연결은 `$connect` 단계에서 유효한 ID 토큰이 있어야 합니다([알람과 요청 제한](#알람과-api-요청-제한)).
+- HTTP API는 앱 출처와 `http://localhost:5173`에서 오는 요청만 CORS로 허용합니다([로컬 개발](./LOCAL_DEVELOPMENT_ko-KR.md#프론트엔드-개발)).
+- 게시된 API는 기본적으로 초당 10건, 버스트 20건까지 요청을 허용하며, 답변에 실패하면 알람이 울립니다([API 게시](./PUBLISH_API_ko-KR.md#아키텍처)).
+- 사용 분석 내보내기는 `usageAnalysisRetentionDays`(기본값 90일)가 지나면 삭제됩니다([보존 기간](#사용-분석-보존-기간)).
+- 사용자의 대화와 봇을 삭제하는 스크립트를 제공합니다([사용자 데이터 삭제](./ADMINISTRATOR_ko-KR.md#사용자-데이터-삭제)).
+- 대화를 저장할 때 동시에 들어온 업데이트를 덮어쓰지 않고 병합합니다.
 
 [Amazon Bedrock](https://aws.amazon.com/bedrock/)을 기반으로 한 다국어 생성형 AI 플랫폼입니다.
 채팅, 지식 기반 커스텀 봇(RAG), 봇 스토어를 통한 봇 공유, 에이전트를 사용한 작업 자동화를 지원합니다.
@@ -45,6 +63,21 @@
 > [!Important]
 > 거버넌스 상의 이유로 허가된 사용자만 커스텀 봇을 생성할 수 있습니다. 커스텀 봇 생성을 허용하려면 사용자가 `CreatingBotAllowed` 그룹의 멤버여야 합니다. 이는 관리 콘솔 > Amazon Cognito User pools 또는 aws cli를 통해 설정할 수 있습니다. 사용자 풀 ID는 CloudFormation > BedrockChatStack > Outputs > `AuthUserPoolIdxxxx`에서 확인할 수 있습니다.
 
+### 지식 기반의 멀티 테넌트 사용
+
+Amazon Bedrock Knowledge Bases에서는 AWS 계정 하나에 만들 수 있는 지식 기반 수가 기본적으로 100개로 제한됩니다. 이 제한을 피하려면 '멀티 테넌트' 모드를 사용할 수 있습니다. 공통 설정을 가진 지식 기반 하나를 여러 봇이 함께 쓰고, 각 봇이 업로드한 파일에는 봇 ID를 메타데이터로 붙여 봇별로 필터링합니다.
+
+새로 만든 봇은 기본적으로 멀티 테넌트 모드를 사용합니다. 기존 봇을 멀티 테넌트 모드로 옮기려면 봇의 지식 설정을 "공유 지식 기반에 테넌트 만들기"로 바꾸세요.
+
+여러 봇을 한꺼번에 멀티 테넌트 모드로 옮기려면 다음과 같은 명령을 실행하세요.
+
+```bash
+aws dynamodb execute-statement --statement "UPDATE \"$BotTableNameV3\" SET BedrockKnowledgeBase.type='shared' SET SyncStatus='QUEUED' WHERE PK='$UserID' AND SK='BOT#$BotID'"
+# 대상 봇마다 실행
+
+aws stepfunctions start-execution --state-machine-arn $EmbeddingStateMachineArn
+```
+
 ### 관리 기능
 
 API 관리, 필수 봇 표시, 봇 사용량 분석 [자세히 보기](./ADMINISTRATOR_ko-KR.md)
@@ -68,6 +101,37 @@ API 관리, 필수 봇 표시, 봇 사용량 분석 [자세히 보기](./ADMINIS
 
 ![](./imgs/agent1.png)
 ![](./imgs/agent2.png)
+
+</details>
+
+### 프레젠테이션과 녹음
+
+채팅 첨부 파일과 봇의 지식 파일로 Bedrock이 직접 읽지 못하는 PowerPoint 프레젠테이션(`.pptx`)과 녹음 파일(`.mp3`, `.mp4`, `.wav`, `.flac`, `.ogg`, `.amr`, `.webm`, `.m4a`)도 쓸 수 있습니다. 이 파일들은 업로드 후 텍스트로 변환됩니다.
+
+- 프레젠테이션은 슬라이드 텍스트, 표, 발표자 노트를 추출합니다(최대 100 MB).
+- 녹음 파일은 Amazon Transcribe로 텍스트로 변환합니다(최대 500 MB). 음성 언어는 한국어, 영어, 일본어, 중국어 중에서 식별하고 화자를 구분해 표시합니다.
+
+지식 파일은 `<filename>.txt`로 등록되고, 채팅 첨부 파일은 텍스트로 전송됩니다. 음성 변환은 Bedrock 리전에서 실행되며 오디오 길이(분)에 따라 요금이 부과됩니다. [Amazon Transcribe 요금](https://aws.amazon.com/transcribe/pricing/)을 참고하세요.
+
+### 크기 제한
+
+메시지 하나의 첨부 파일은 변환된 프레젠테이션과 녹음 파일의 텍스트를 포함해 모두 3 MB까지입니다. 따라서 긴 녹음 파일은 변환 텍스트가 이 한도를 넘을 수 있으니 봇의 지식에 추가하세요. 대화 하나는 5 MiB까지 커질 수 있습니다. 한도를 넘으면 첨부 파일을 빼거나 새 대화를 시작하세요.
+
+### 지식 기반 파싱
+
+봇의 지식 설정에서는 PDF 파일과 이미지 안의 그림, 차트, 표까지 읽는 고급 파싱 모델을 고를 수 있습니다. Claude Haiku 4.5는 글로벌 교차 리전 추론 프로파일로 호출되므로 문서가 다른 리전에서 처리될 수 있습니다. 정책이 글로벌 추론을 막는 경우처럼 `enableBedrockGlobalInference`가 false이면 새 봇에서는 이 파싱 모델을 쓸 수 없습니다(이전에 이 모델로 저장한 봇은 편집할 수 있지만 동기화는 실패합니다). 이때는 기본 파서를 사용하세요. Claude 3 Haiku는 레거시 옵션으로 남아 있으며 일부 리전에서는 사용할 수 없습니다. Bedrock이 더 이상 제공하지 않는 Claude 3 Sonnet이나 3.5 Sonnet으로 저장한 봇은 기본 파서를 사용합니다.
+
+> [!NOTE]
+> OpenSearch Serverless는 새로 인덱싱한 문서를 수집 후 1분쯤 지나야 검색 결과로 돌려줍니다. 그래서 동기화는 수집이 끝나고 1분 뒤에 성공으로 표시됩니다.
+
+## 🎓워크숍
+
+자세한 워크숍은 [여기](https://catalog.us-east-1.prod.workshops.aws/workshops/4bf8d30b-f7c9-440a-a853-9394a41909d2/en-US)에서 볼 수 있습니다.
+
+<details>
+<summary>스크린샷</summary>
+
+![](./imgs/workshop.png)
 
 </details>
 
@@ -230,13 +294,7 @@ npm ci
   - `enableLambdaSnapStart`: 기본값은 true입니다. [Python 함수에 대해 Lambda SnapStart를 지원하지 않는 리전](https://docs.aws.amazon.com/lambda/latest/dg/snapstart.html#snapstart-supported-regions)에 배포하는 경우 false로 설정하세요.
   - `globalAvailableModels`: 기본값은 모두입니다. 설정된 경우(모델 ID 목록), Bedrock Chat 애플리케이션의 모든 사용자의 채팅과 봇 생성 시 드롭다운 메뉴에 나타나는 모델을 전역적으로 제어할 수 있습니다.
   - `logoPath`: 애플리케이션 드로어 상단에 표시되는 이미지를 가리키는 `frontend/public` 아래의 상대 경로.
-다음 모델 ID가 지원됩니다(배포 리전의 Bedrock 콘솔의 Model access에서 활성화되어 있는지 확인하세요):
-- **Claude 모델:** `claude-v4.5-opus`, `claude-v4.6-opus`, `claude-v4.7-opus`, `claude-v4.8-opus`, `claude-v5-opus`, `claude-v5.5-opus`, `claude-v4.5-sonnet`, `claude-v4.6-sonnet`, `claude-v5-sonnet`, `claude-v5.5-sonnet`, `claude-v4.5-haiku`, `claude-v5.5-haiku`
-- **OpenAI 모델:** `gpt-5.5`, `gpt-5.6-luna`, `gpt-5.6-sol`, `gpt-5.6-terra`, `gpt-6-astra`, `gpt-6-luna`, `gpt-6-sol`, `gpt-6.1-sol`, `gpt-6.1-terra`, `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-oss-20b`, `gpt-oss-120b`
-- **Amazon Nova 모델:** `amazon-nova-pro`, `amazon-nova-lite`, `amazon-nova-micro`, `amazon-nova-2-lite`
-- **Mistral 모델:** `mistral-large`, `mistral-large-2`
-
-리전마다 사용할 수 있는 모델이 다릅니다. Amazon Bedrock이 더 이상 제공하지 않는 모델(Claude 3.x, Claude Opus 4·Opus 4.1·Sonnet 4, DeepSeek-R1, Llama 3.2·3.3, Mistral 7B, Mixtral 8x7B)은 기존 대화를 읽기 위해서만 남아 있으며 선택할 수 없습니다. 모델별 파라미터는 [model_registry.py](../backend/app/model_registry.py)에 정의되어 있습니다.
+모델 ID는 [model_registry.py](../backend/app/model_registry.py)의 `MODELS` 키입니다. 이 파일이 모델별 표시 이름, 기능, 가격과 요청 파라미터를 함께 정의합니다. 배포 리전의 Bedrock 콘솔 Model access에서 모델이 활성화되어 있는지 확인하세요. 리전에서 Bedrock이 제공하지 않는 모델은 메뉴에서 빠집니다. Amazon Bedrock이 더 이상 제공하지 않는 모델(`RETIRED_MODELS`)은 기존 대화를 읽기 위해서만 남아 있으며 선택할 수 없습니다.
 
 - CDK를 배포하기 전에 배포하려는 리전에 대해 한 번 Bootstrap 작업을 수행해야 합니다.
 
@@ -251,7 +309,7 @@ npx cdk deploy --require-approval never --all
 ```
 
 > [!NOTE]
-> 배포 환경별 값은 `-c`로 넘기세요(예: `npx cdk deploy --all -c bedrockRegion=ap-northeast-2`). 명령행 컨텍스트는 `cdk.json`보다 우선하지만, `cdk.context.json`의 값은 `cdk.json`에 같은 키가 있으면 적용되지 않습니다. 숫자와 `true`/`false` 값은 `-c`로 넘길 수 있지만, 목록과 객체(예: `allowedIpV4AddressRanges`)는 `cdk.json`이나 `--cdk-json-override`로 지정해야 합니다. 파라미터를 `parameter.ts`에서 가져오는 경우(`default` 항목이 있거나 `-c envName=...`을 지정한 경우)에는 `cdk.json`, `cdk.context.json`, `-c` 값이 모두 무시됩니다. `alarmEmail`을 어디에 둘지는 [Alarms and API Throttling](../README.md#alarms-and-api-throttling)을 참고하세요.
+> 배포 환경별 값은 `-c`로 넘기세요(예: `npx cdk deploy --all -c bedrockRegion=ap-northeast-2`). 명령행 컨텍스트는 `cdk.json`보다 우선하지만, `cdk.context.json`의 값은 `cdk.json`에 같은 키가 있으면 적용되지 않습니다. 숫자와 `true`/`false` 값은 `-c`로 넘길 수 있지만, 목록과 객체(예: `allowedIpV4AddressRanges`)는 `cdk.json`이나 `--cdk-json-override`로 지정해야 합니다. 파라미터를 `parameter.ts`에서 가져오는 경우(`default` 항목이 있거나 `-c envName=...`을 지정한 경우)에는 `cdk.json`, `cdk.context.json`, `-c` 값이 모두 무시됩니다. `alarmEmail`을 어디에 둘지는 [알람과 API 요청 제한](#알람과-api-요청-제한)을 참고하세요.
 
 - 다음과 같은 출력이 표시됩니다. 웹 앱의 URL은 `BedrockChatStack.FrontendURL`에 출력되므로 브라우저에서 접속하시기 바랍니다.
 
@@ -392,7 +450,7 @@ npx cdk deploy --all
 
 관리자 가이드의 [업그레이드](./ADMINISTRATOR_ko-KR.md#업그레이드)도 함께 참고하세요.
 
-- **이름 있는 환경의 공유 지식 기반**: `default`가 아닌 환경은 이제 Bedrock 리전에 자체 공유 지식 기반 스택 `<envPrefix>-BrChatSharedKbStack`을 사용합니다. 이전에는 모든 환경이 `BrChatSharedKbStack`을 사용했으며, 이름 있는 환경의 봇은 다시 동기화될 때까지 이 스택의 지식 기반 ID를 그대로 가집니다. 옮기려면 해당 환경에서 공유 지식 기반을 쓰는 봇에 `SyncStatus='QUEUED'`를 지정하고, 그 환경의 상태 머신(출력 `EmbeddingStateMachineArn`)을 시작하세요. 명령은 [README의 Multi-Tenant Usage of Knowledge Base](../README.md#multi-tenant-usage-of-knowledge-base)를 참고하세요. 기존 `BrChatSharedKbStack`은 자동으로 삭제되지 않습니다. 같은 계정과 Bedrock 리전에 `default` 환경이 배포되어 있지 않고(이 환경이 이 스택을 사용합니다), 모든 환경의 봇 테이블(출력 `BotTableNameV3`)에서 `BedrockKnowledgeBase.knowledge_base_id`가 이 스택의 `KnowledgeBaseId*` 출력값과 같은 항목이 없을 때만 CloudFormation에서 삭제하세요.
+- **이름 있는 환경의 공유 지식 기반**: `default`가 아닌 환경은 이제 Bedrock 리전에 자체 공유 지식 기반 스택 `<envPrefix>-BrChatSharedKbStack`을 사용합니다. 이전에는 모든 환경이 `BrChatSharedKbStack`을 사용했으며, 이름 있는 환경의 봇은 다시 동기화될 때까지 이 스택의 지식 기반 ID를 그대로 가집니다. 옮기려면 해당 환경에서 공유 지식 기반을 쓰는 봇에 `SyncStatus='QUEUED'`를 지정하고, 그 환경의 상태 머신(출력 `EmbeddingStateMachineArn`)을 시작하세요. 명령은 [지식 기반의 멀티 테넌트 사용](#지식-기반의-멀티-테넌트-사용)을 참고하세요. 기존 `BrChatSharedKbStack`은 자동으로 삭제되지 않습니다. 같은 계정과 Bedrock 리전에 `default` 환경이 배포되어 있지 않고(이 환경이 이 스택을 사용합니다), 모든 환경의 봇 테이블(출력 `BotTableNameV3`)에서 `BedrockKnowledgeBase.knowledge_base_id`가 이 스택의 `KnowledgeBaseId*` 출력값과 같은 항목이 없을 때만 CloudFormation에서 삭제하세요.
 - **`cdk.context.json`의 값**: 이제 `cdk.json`에 `defaultModel`, `titleModel`, `logoPath`, `dailyChatCostAlarmUsd`, `maxDedicatedKnowledgeBasesPerUser`, `usageAnalysisRetentionDays`, `apiThrottleRateLimit`, `apiThrottleBurstLimit`가 정의되어 있습니다. `cdk/cdk.context.json`에 둔 이 키의 값은 `cdk.json`이 우선하므로 적용되지 않습니다. `cdk.json`으로 옮기거나 `-c`로 넘기세요.
 
 ## 기타
@@ -411,9 +469,11 @@ npx cdk deploy --all
 
 > `https://example.com?lng=ja`
 
+백엔드가 알려진 코드와 함께 반환한 오류는 번역해서 보여 줍니다. 그 밖의 오류는 언어가 영어이면 백엔드의 영어 메시지를, 다른 언어이면 번역된 일반 메시지를 보여 줍니다.
+
 ### 자체 회원가입 비활성화
 
-자체 회원가입은 기본적으로 비활성화되어 있습니다(`selfSignUpEnabled: false`). 켜려면 [cdk.json](../cdk/cdk.json)에서 `selfSignUpEnabled`를 `true`로 바꾸세요. [외부 ID 공급자](#외부-id-공급자)를 구성하는 경우 이 값은 무시되지만, 공급자가 인증한 계정은 누구나 로그인할 수 있습니다. 해당 절을 참고하세요.
+자체 회원가입은 기본적으로 비활성화되어 있습니다(`selfSignUpEnabled: false`). 관리자가 Cognito 사용자 풀에서 사용자를 만들고, 로그인 화면에는 회원가입 탭이 없습니다. URL에 접근할 수 있는 누구나 계정을 만들게 하려면 [cdk.json](../cdk/cdk.json)에서 `selfSignUpEnabled`를 `true`로 바꾸세요. [외부 ID 공급자](#외부-id-공급자)를 구성하는 경우 이 값은 무시되지만, 공급자가 인증한 계정은 누구나 로그인할 수 있습니다. 해당 절을 참고하세요.
 
 ### 회원가입 이메일 주소의 도메인 제한
 
@@ -517,6 +577,61 @@ rm key.json
 
 키를 넣기 전에는 검색이 실패하고 모델은 검색 없이 답합니다. 엔진을 바꾸면 시크릿도 바뀌므로 새 엔진의 키를 다시 넣어야 합니다. 도구를 지원하지 않는 모델에는 검색이 붙지 않습니다. 봇 없는 대화의 답변에는 `agentcore`를 제외하고 본문 인용 표시가 없으며, 검색 결과는 답변과 함께 표시됩니다.
 
+### 알람과 API 요청 제한
+
+다음 상황이 생기면 CloudWatch 알람이 SNS 토픽(출력 `AlarmTopicArn`)으로 알림을 보냅니다.
+
+- HTTP API가 서버 오류(5xx)로 응답할 때
+- WebSocket 연결 권한 부여자(authorizer)가 실패해 모든 채팅 연결이 거부될 때
+- 채팅 답변 생성이 반복해서 실패할 때
+- WebSocket 채팅 Lambda가 시간 초과나 메모리 부족 등으로 실패할 때
+- Lambda 동시성 한도 때문에 채팅 요청이 제한될 때(`apiThrottleRateLimit`로 생기는 API Gateway 429 응답과는 다릅니다)
+- 지식 동기화 상태 머신이 실패하거나 시간 초과되거나 중단될 때, 또는 봇의 지식 동기화가 실패할 때
+- 지식 기반 동기화 상태 업데이트가 실패할 때. 삭제된 봇의 지식 기반 스택이 남아 있다는 뜻일 수 있으니, 대응하는 봇이 없는 `BrChatKbStack*` 스택을 찾아보세요
+- 삭제된 봇의 리소스를 제거하지 못했을 때([복구](./ADMINISTRATOR_ko-KR.md#봇-삭제-복구))
+- 사용 분석을 위한 매시간 대화 내보내기가 실패할 때
+- 봇 사용 횟수 업데이트가 1시간에 5번 이상 실패할 때(답변은 그대로 저장됩니다)
+- 검색 요금제 한도 소진, API 키 거부, AgentCore Web Search가 없는 `webSearchRegion` 등으로 인터넷 검색이 1시간에 5번 이상 실패할 때(답변은 검색 없이 계속됩니다)
+- 하루 동안의 채팅 답변 비용이 `dailyChatCostAlarmUsd`(기본값 100 USD, 0이면 끔) 이상일 때. 비용은 백엔드의 모델 가격으로 계산하며, 게시된 API와 AgentCore Web Search 질의를 정가 기준으로 포함합니다
+- 게시된 API가 답변하지 못하거나 그 Lambda 함수가 실패할 때. 이 알람은 각 `ApiPublishmentStack*` 스택에 있습니다([API 게시](./PUBLISH_API_ko-KR.md#아키텍처))
+
+이메일 주소로 알림을 받으려면 `alarmEmail`을 설정하세요. AWS가 먼저 구독 확인 이메일을 보냅니다. 실패했거나 멈춘 동기화에서 봇을 복구하는 방법은 [지식 동기화 복구](./ADMINISTRATOR_ko-KR.md#지식-동기화-복구)를 참고하세요.
+
+HTTP API와 WebSocket API는 초당 `apiThrottleRateLimit`건(기본값 500), 버스트 `apiThrottleBurstLimit`건(기본값 1000)까지 요청을 허용합니다. 대규모 배포라면 값을 높이세요. WebSocket API는 유효한 Cognito ID 토큰이 없는 연결을 `$connect` 단계에서 거부합니다.
+
+```typescript
+bedrockChatParams.set("default", {
+  alarmEmail: "ops@example.com",
+  apiThrottleRateLimit: 500,
+  apiThrottleBurstLimit: 1000,
+});
+```
+
+> [!Important]
+> `parameter.ts`에 `default` 환경을 정의하면 IP 제한을 포함한 `cdk.json`의 모든 설정을 대체합니다. 설정 하나만 바꾸려면 `cdk.json`에 추가하세요. `alarmEmail`을 둘 위치는 파라미터를 어디서 가져오는지에 따라 다릅니다.
+>
+> - `parameter.ts`(`default` 항목이 있거나 `-c envName=...`으로 환경을 선택한 경우): 해당 항목에 설정합니다. `cdk.json`, `cdk.context.json`, `-c` 값은 무시됩니다.
+> - `cdk.json`: Git이 무시하는 `cdk/cdk.context.json`에 둡니다. 예: `{"alarmEmail": "ops@example.com"}`
+> - `bin.sh`: CodeBuild는 `--repo-url`을 새로 복제해 배포하므로 `cdk.context.json`이 없습니다. 실행할 때마다 `--cdk-json-override '{"context": {"alarmEmail": "ops@example.com"}}'`를 넘기거나, 포크에 값을 커밋하세요.
+>
+> `-c`나 `--cdk-json-override`로 넘긴 값은 그 배포에만 적용되며, 값 없이 다시 배포하면 이메일 구독이 제거됩니다. `-c`는 문자열, 숫자, `true`/`false`에 쓸 수 있고, 목록과 객체는 `cdk.json`이나 `--cdk-json-override`로 설정하세요.
+
+### 전용 지식 기반 수 제한
+
+자체(전용) 지식 기반을 가진 봇마다 OpenSearch Serverless 컬렉션이 하나씩 있고, 봇이 있는 동안 계속 요금이 부과됩니다. `maxDedicatedKnowledgeBasesPerUser`(기본값 2)는 사용자 한 명이 소유할 수 있는 이런 봇의 수를 제한합니다. 0이면 제한이 없고, 관리자는 제한을 받지 않습니다. 공유 지식 기반이나 기존 지식 기반을 쓰는 봇은 세지 않습니다.
+
+```json
+"maxDedicatedKnowledgeBasesPerUser": 2
+```
+
+### 사용 분석 보존 기간
+
+[사용 분석](./ADMINISTRATOR_ko-KR.md#참고사항)에 쓰는 DynamoDB 내보내기와 Athena 쿼리 결과는 `usageAnalysisRetentionDays`(기본값 90일)가 지나면 삭제됩니다.
+
+```json
+"usageAnalysisRetentionDays": 90
+```
+
 ### 교차 리전 추론과 글로벌 추론
 
 [교차 리전 추론과 글로벌 추론](https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-support.html)을 사용하면 Amazon Bedrock이 모델 추론 요청을 여러 AWS 리전으로 동적으로 라우팅해 수요가 몰릴 때의 처리량과 복원력을 높입니다. 글로벌 추론은 전 세계 리전 중 지연 시간과 가용성이 가장 좋은 곳으로, 교차 리전 추론은 미국 안처럼 같은 지역 안의 리전으로 요청을 보냅니다. SCP가 둘 중 하나나 둘 다를 막을 수 있으므로 각각 따로 설정할 수 있으며, 기본값은 둘 다 사용입니다.
@@ -527,6 +642,38 @@ rm key.json
 "enableBedrockGlobalInference": false,
 "enableBedrockCrossRegionInference": false,
 ```
+
+### 기본 모델 구성
+
+기본적으로 애플리케이션은 새 대화의 기본 모델로 `claude-v5.5-sonnet`을, 대화 제목 생성과 인터넷 검색 결과 요약에는 `claude-v5.5-haiku`를 사용합니다. 하지만 AWS 계정에 따라 이 모델에 접근할 수 없거나, 다른 모델을 기본값으로 쓰고 싶을 수 있습니다.
+
+`parameter.ts`에서 다음 파라미터로 기본 모델을 구성할 수 있습니다.
+
+```typescript
+bedrockChatParams.set("default", {
+  // 사용자가 새 채팅을 시작할 때 기본으로 선택되는 모델
+  defaultModel: "claude-v5.5-sonnet",
+  
+  // 대화 제목 생성에 쓰는 모델(비용 최적화)
+  titleModel: "claude-v5.5-haiku",
+});
+```
+
+> [!WARNING]
+> `parameter.ts`의 `default` 항목은 IP 제한을 포함한 `cdk.json`의 모든 설정을 대체합니다. 다른 설정도 함께 옮기거나, 이 키만 `cdk.json`에 설정하세요.
+
+- **defaultModel**(선택): 사용자가 새 대화를 시작할 때 채팅 UI에서 미리 선택되는 모델입니다. 설정하지 않으면 `claude-v5.5-sonnet`이 기본값입니다.
+- **titleModel**(선택): 대화 제목을 자동으로 생성하는 데 쓰는 모델입니다. 설정하지 않으면 `defaultModel`을, 그것도 없으면 `claude-v5.5-haiku`를 사용합니다.
+
+**이 설정이 필요한 경우:**
+
+- AWS 계정에서 기본 모델(`claude-v5.5-sonnet` 또는 `claude-v5.5-haiku`)에 접근할 수 없을 때
+- 사용자에게 다른 모델을 기본값으로 제공하고 싶을 때
+- 제목 생성에 더 저렴한 모델(`claude-v5.5-haiku`나 `amazon-nova-lite` 등)을 써서 비용을 줄이고 싶을 때
+- 일관성을 위해 채팅과 제목 생성에 같은 모델을 쓰고 싶을 때
+
+> [!Note]
+> `titleModel`은 짧은 대화 제목을 생성하는 내부 용도로만 쓰입니다. 사용자의 채팅 경험에 영향을 주지 않고 비용을 줄일 수 있으므로 작고 저렴한 모델을 권장합니다.
 
 ### Lambda SnapStart
 

@@ -10,7 +10,7 @@ from typing import Any, AsyncGenerator
 import boto3
 from botocore.config import Config
 
-from app.repositories.models.conversation import type_model_name
+from app.model_registry import type_model_name
 from app.repositories.models.custom_bot import BotModel, GenerationParamsModel
 from app.repositories.models.custom_bot_guardrails import BedrockGuardrailsModel
 from app.strands_integration.utils import get_strands_tools

@@ -1,32 +1,44 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { renderToStaticMarkup } from 'react-dom/server';
-import useModel, { useModelState } from '../useModel';
+import { ModelConfig } from '../../@types/global-config';
+import { selectModelId, toModelItems, useModelState } from '../useModel';
 
-vi.mock('../useGlobalConfig', () => ({
-  default: () => ({ getGlobalConfig: () => ({ data: undefined }) }),
-}));
+const model = (
+  modelId: string,
+  overrides: Partial<ModelConfig> = {}
+): ModelConfig => ({
+  modelId,
+  label: modelId,
+  provider: 'Anthropic',
+  supportsImages: true,
+  supportsDocuments: true,
+  reasoning: 'toggle',
+  ...overrides,
+});
 
-type UseModelResult = ReturnType<typeof useModel>;
+const MODELS = [
+  model('claude-v5.5-opus'),
+  model('claude-v5.5-sonnet', { supportsImages: false }),
+  model('gpt-6.2-sol', { reasoning: 'always' }),
+];
+const DEFAULT = 'claude-v5.5-sonnet';
 
-/**
- * Render useModel once, without effects, and return what it returned. Server
- * rendering reads the initial store state, so tests read the store directly.
- */
-const renderUseModel = (): UseModelResult => {
-  let result: UseModelResult | undefined;
-  const Probe = () => {
-    result = useModel();
-    return null;
-  };
-  renderToStaticMarkup(<Probe />);
-  return result!;
-};
+const items = (activeModels?: Record<string, boolean>) =>
+  toModelItems(MODELS, activeModels, () => '');
 
-describe('useModel', () => {
+/** The model the page uses for the current store state. */
+const selected = (activeModels?: Record<string, boolean>) =>
+  selectModelId(items(activeModels), useModelState.getState(), DEFAULT);
+
+describe('model selection', () => {
   const storage = new Map<string, string>();
 
   beforeEach(() => {
     storage.clear();
+    useModelState.setState({
+      botId: null,
+      activeModels: undefined,
+      requested: null,
+    });
     vi.stubGlobal('localStorage', {
       getItem: (key: string) => storage.get(key) ?? null,
       setItem: (key: string, value: string) => storage.set(key, value),
@@ -37,19 +49,66 @@ describe('useModel', () => {
     vi.unstubAllGlobals();
   });
 
-  test('setModelId saves the model that new chats start with', () => {
-    renderUseModel().setModelId('claude-v5-sonnet');
+  test('starts with the configured default, then the last model used', () => {
+    expect(selected()).toBe(DEFAULT);
 
-    expect(storage.get('recentUseModelId')).toBe('claude-v5-sonnet');
-    expect(useModelState.getState().modelId).toBe('claude-v5-sonnet');
+    storage.set('recentUseModelId', 'claude-v5.5-opus');
+    expect(selected()).toBe('claude-v5.5-opus');
   });
 
-  test('setModelIdWithoutSaving shows a loaded conversation model only', () => {
-    storage.set('recentUseModelId', 'claude-v5-sonnet');
+  test('has no model until the models arrive', () => {
+    expect(
+      selectModelId([], useModelState.getState(), DEFAULT)
+    ).toBeUndefined();
+  });
 
-    renderUseModel().setModelIdWithoutSaving('amazon-nova-pro');
+  test('a shown conversation model holds until a new chat', () => {
+    storage.set('recentUseModelId', 'claude-v5.5-opus');
 
-    expect(useModelState.getState().modelId).toBe('amazon-nova-pro');
-    expect(storage.get('recentUseModelId')).toBe('claude-v5-sonnet');
+    useModelState.getState().request('gpt-6.2-sol');
+    expect(selected()).toBe('gpt-6.2-sol');
+
+    useModelState.getState().request(null);
+    expect(selected()).toBe('claude-v5.5-opus');
+  });
+
+  test('a bot uses its saved model, not the one shown before it', () => {
+    storage.set('recentUseModelId', 'claude-v5.5-opus');
+    storage.set('bot_model_bot1', 'gpt-6.2-sol');
+    useModelState.getState().request('claude-v5.5-sonnet');
+
+    useModelState.getState().setContext('bot1');
+
+    expect(selected()).toBe('gpt-6.2-sol');
+  });
+
+  test('a loaded bot conversation keeps its model once the page knows the bot', () => {
+    storage.set('bot_model_bot1', 'gpt-6.2-sol');
+    useModelState.getState().request('claude-v5.5-sonnet', 'bot1');
+
+    useModelState.getState().setContext('bot1');
+
+    expect(selected()).toBe('claude-v5.5-sonnet');
+  });
+
+  test('a model that the bot turned off is not used', () => {
+    storage.set('recentUseModelId', 'claude-v5.5-opus');
+
+    expect(selected({ claudeV55Opus: false })).toBe(DEFAULT);
+  });
+});
+
+describe('toModelItems', () => {
+  test('keeps the order and derives what the page offers', () => {
+    const result = items({ claudeV55Opus: false });
+
+    expect(result.map((m) => m.modelId)).toEqual([
+      'claude-v5.5-sonnet',
+      'gpt-6.2-sol',
+    ]);
+    expect(result[0].supportMediaType).toEqual([]);
+    expect(result[0].forceReasoningEnabled).toBe(false);
+    expect(result[1].supportReasoning).toBe(true);
+    expect(result[1].forceReasoningEnabled).toBe(true);
   });
 });

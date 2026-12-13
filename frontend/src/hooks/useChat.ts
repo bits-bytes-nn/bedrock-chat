@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import useConversationApi from './useConversationApi';
 import { produce } from 'immer';
 import {
@@ -93,6 +94,8 @@ const getTextContentBody = (content: Content[]): string => {
   return textContent?.body || '';
 };
 
+const REASONING_KEY = 'reasoningEnabled';
+
 const useChatState = create<{
   conversationId: string;
   setConversationId: (s: string) => void;
@@ -169,7 +172,7 @@ const useChatState = create<{
     ) => {
       set(() => ({
         chats: produce(get().chats, (draft) => {
-          // 追加対象が子ノードの場合は親ノードに参照情報を追加
+          // A child node is also referenced from its parent
           if (draft[id] && parentMessageId && parentMessageId !== 'system') {
             draft[id][parentMessageId] = {
               ...draft[id][parentMessageId],
@@ -219,14 +222,14 @@ const useChatState = create<{
           }
           const childrenIds = [...draft[id][messageId].children];
 
-          // childrenに設定されているノードも全て削除
+          // Remove its children too
           while (childrenIds.length > 0) {
             const targetId = childrenIds.pop()!;
             childrenIds.push(...draft[id][targetId].children);
             delete draft[id][targetId];
           }
 
-          // 削除対象のノードを他ノードの参照から削除
+          // Remove the references of other nodes to the removed node
           Object.keys(draft[id]).forEach((key) => {
             const idx = draft[id][key].children.findIndex(
               (c) => c === messageId
@@ -257,7 +260,7 @@ const useChatState = create<{
     getPostedModel: () => {
       return (
         get().chats[get().conversationId]?.system?.model ??
-        // 画面に即時反映するためNEW_MESSAGEを評価
+        // The new message, so that the page shows the model at once
         get().chats['']?.[NEW_MESSAGE_ID.ASSISTANT]?.model
       );
     },
@@ -272,8 +275,12 @@ const useChatState = create<{
         get().currentMessageId !== currentConversation.lastMessageId
       );
     },
-    reasoningEnabled: false,
-    setReasoningEnabled: (enabled) => set({ reasoningEnabled: enabled }),
+    // The user's choice, kept across reloads; models without reasoning ignore it.
+    reasoningEnabled: localStorage.getItem(REASONING_KEY) === 'true',
+    setReasoningEnabled: (enabled) => {
+      localStorage.setItem(REASONING_KEY, String(enabled));
+      set({ reasoningEnabled: enabled });
+    },
   };
 });
 
@@ -349,6 +356,7 @@ const useChat = () => {
     setReasoningEnabled,
   } = useChatState();
 
+  const navigate = useNavigate();
   const { post: postStreaming } = usePostMessageStreaming();
   const { modelId, setModelIdWithoutSaving, availableModels } = useModel();
 
@@ -394,7 +402,8 @@ const useChat = () => {
     if (conversation && shouldUpdateMessages(conversation)) {
       setMessages(conversationId, conversation.messageMap);
       setCurrentMessageId(conversation.lastMessageId);
-      setModelIdWithoutSaving(getPostedModel());
+      // For the conversation's bot, which the page may learn only later.
+      setModelIdWithoutSaving(getPostedModel(), conversation.botId ?? null);
       reloadRelatedDocuments();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -416,14 +425,7 @@ const useChat = () => {
     );
   }, [modelId, availableModels, getPostedModel]);
 
-  useEffect(() => {
-    // If the model does not support reasoning, disable reasoning
-    if (!supportReasoning) {
-      setReasoningEnabled(false);
-    }
-  }, [supportReasoning, setReasoningEnabled]);
-
-  // 画面に即時反映させるために、Stateを更新する処理
+  // Updates the state so that the page shows the change at once
   const pushNewMessage = (
     parentMessageId: string | null,
     messageContent: MessageContent
@@ -465,7 +467,7 @@ const useChat = () => {
     const isNewChat = conversationId ? false : true;
     const newConversationId = ulid();
 
-    // エラーリトライ時に同期が間に合わないため、Stateを直接参照
+    // Read the state directly: on a retry after an error it is not synchronized yet
     const tmpMessages = convertMessageMapToArray(
       useChatState.getState().chats[conversationId] ?? {},
       currentMessageId
@@ -476,6 +478,10 @@ const useChat = () => {
       : tmpMessages[tmpMessages.length - 1].id;
 
     const modelToPost = isNewChat ? modelId : getPostedModel();
+    if (!modelToPost) {
+      // The models arrive with the configuration; sending waits for them.
+      return;
+    }
     const imageContents: MessageContent['content'] = (
       base64EncodedImages ?? []
     ).map((encodedImage) => {
@@ -527,6 +533,7 @@ const useChat = () => {
       enableReasoning: params.enableReasoning,
     };
     const newChatCount = useChatState.getState().newChatCount;
+    const newChatPath = window.location.pathname;
     const createNewConversation = () => {
       // Copy State to prevent screen flicker
       copyMessages('', newConversationId);
@@ -538,20 +545,30 @@ const useChat = () => {
         .then(() => {
           // Open the new conversation only if the user is still on this new chat.
           const state = useChatState.getState();
-          if (
+          const stillHere =
             state.conversationId === '' &&
-            state.newChatCount === newChatCount
-          ) {
+            state.newChatCount === newChatCount &&
+            window.location.pathname === newChatPath;
+          if (stillHere) {
             setConversationId(newConversationId);
           }
+          return stillHere;
         })
-        .finally(() => {
+        .then((stillHere) =>
           syncConversations().then(() => {
             setIsGeneratedTitle(true);
-          });
-        });
+            // The address of the conversation, so that a reload or a bookmark
+            // opens it; after the list sync, which tells its bot. Not a new
+            // page: the chat goes on where it was.
+            if (stillHere && window.location.pathname === newChatPath) {
+              navigate(`/${newConversationId}`, {
+                replace: true,
+                state: { openedNewChat: newConversationId },
+              });
+            }
+          })
+        );
     };
-
     setPostingMessage(true);
 
     // Update State for immediate reflection on screen
@@ -681,8 +698,8 @@ const useChat = () => {
   };
 
   /**
-   * 再生成
-   * @param props content: 内容を上書きしたい場合に設定  messageId: 再生成対象のmessageId  botId: ボットの場合は設定する
+   * Regenerate an answer.
+   * @param props content: replaces the question; messageId: the message to regenerate; bot: the bot of the chat
    */
   const regenerate = (props?: {
     enableReasoning: boolean;
@@ -691,14 +708,14 @@ const useChat = () => {
     bot?: BotInputType;
   }) => {
     let index: number = -1;
-    // messageIdが指定されている場合は、指定されたメッセージをベースにする
+    // With a messageId, regenerate from that message
     if (props?.messageId) {
       index = messages.findIndex((m) => m.id === props.messageId);
     }
 
-    // 最新のメッセージがUSERの場合は、エラーとして処理する
+    // A last message from the user means that the answer failed
     const isRetryError = messages[messages.length - 1].role === 'user';
-    // messageIdが指定されていない場合は、最新のメッセージを再生成する
+    // Without a messageId, regenerate the last answer
     if (index === -1) {
       index = isRetryError ? messages.length - 1 : messages.length - 2;
     }
@@ -730,7 +747,7 @@ const useChat = () => {
 
     setPostingMessage(true);
 
-    // 画面に即時反映するために、Stateを更新する
+    // Update the state so that the page shows the change at once
     if (isRetryError) {
       // The failed message is sent again, so show its edited content.
       if (props?.content) {
@@ -803,6 +820,11 @@ const useChat = () => {
     postingMessage: postingMessage || loadingConversation,
     // Whether the message being posted belongs to the shown conversation.
     isStreamingHere: postingMessage && postingConversationId === conversationId,
+    /** The conversation whose answer is being written, when it is another one. */
+    answeringConversationId:
+      postingMessage && postingConversationId !== conversationId
+        ? postingConversationId
+        : null,
     isGeneratedTitle,
     setIsGeneratedTitle,
     newChat,
@@ -816,10 +838,10 @@ const useChat = () => {
       messages[messages.length - 1]?.id
     ),
     continueGenerate,
-    reasoningEnabled,
+    reasoningEnabled: supportReasoning && reasoningEnabled,
     setReasoningEnabled,
     supportReasoning,
-    // エラーのリトライ
+    // Retry after an error
     retryPostChat: (params: {
       enableReasoning: boolean;
       content?: string;
@@ -831,8 +853,8 @@ const useChat = () => {
       }
       const latestMessage = messages[length_ - 1];
       if (latestMessage.sibling.length === 1) {
-        // 通常のメッセージ送信時
-        // エラー発生時の最新のメッセージはユーザ入力;
+        // After sending a message
+        // the last message is the user's when the answer failed
         removeMessage(conversationId, latestMessage.id);
 
         const latestMessageBody = getTextContentBody(latestMessage.content);
@@ -864,7 +886,7 @@ const useChat = () => {
             : undefined,
         });
       } else {
-        // 再生成時
+        // After regenerating
         const latestMessageBody = getTextContentBody(latestMessage.content);
         regenerate({
           enableReasoning: params.enableReasoning,

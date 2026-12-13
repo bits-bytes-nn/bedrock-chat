@@ -22,7 +22,7 @@ const LazyOutputText: React.FC<Props> = (props) => {
     });
 
     return () => {
-      // 多重読み込み対策でクリアする
+      // Cleared so that the text is not loaded twice
       functions.forEach((f) => {
         clearTimeout(f);
       });

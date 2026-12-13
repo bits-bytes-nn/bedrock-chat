@@ -26,8 +26,8 @@ from app.routes.schemas.conversation import (
     ToolResultContentBody,
     ToolUseContent,
     ToolUseContentBody,
-    type_model_name,
 )
+from app.model_registry import type_model_name
 from app.utils import generate_presigned_url
 from mypy_boto3_bedrock_runtime.literals import DocumentFormatType, ImageFormatType
 from pydantic import (
@@ -208,9 +208,7 @@ class ToolUseContentModelBody(BaseModel):
 
 
 class ToolUseContentModel(BaseModel):
-    content_type: Literal["toolUse"] = Field(
-        ..., description="Content type. Note that image is only available for claude 3."
-    )
+    content_type: Literal["toolUse"] = Field(..., description="Content type.")
     body: ToolUseContentModelBody
 
     @classmethod
@@ -360,9 +358,7 @@ class ToolResultContentModelBody(BaseModel):
 
 
 class ToolResultContentModel(BaseModel):
-    content_type: Literal["toolResult"] = Field(
-        ..., description="Content type. Note that image is only available for claude 3."
-    )
+    content_type: Literal["toolResult"] = Field(..., description="Content type.")
     body: ToolResultContentModelBody
 
     @classmethod
