@@ -14,6 +14,7 @@ from app.bedrock import (
 )
 from app.metrics import current_run_id, emit_metric
 from app.model_registry import active_model_field_name, get_model_spec
+from app.repositories.user_settings import find_user_settings
 from app.strands_integration.reasoning_tags import has_answer_text
 from mypy_boto3_bedrock_runtime.type_defs import MessageTypeDef
 from app.prompt import (
@@ -188,6 +189,7 @@ def prepare_conversation(
             last_message_id="",
             bot_id=chat_input.bot_id,
             should_continue=False,
+            user_instructions=find_user_settings(user.id).custom_instructions,
         )
 
     # Append user chat input to the conversation
@@ -359,6 +361,11 @@ def chat(
             content.body
             for content in message_map["instruction"].content
             if isinstance(content, TextContentModel)
+        )
+    if conversation.user_instructions:
+        instructions.append(
+            "The user's own instructions for every chat:\n"
+            + conversation.user_instructions
         )
 
     related_documents: list[RelatedDocumentModel] = []

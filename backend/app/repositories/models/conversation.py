@@ -570,6 +570,9 @@ class ConversationModel(BaseModel):
     last_message_id: str
     bot_id: str | None
     should_continue: bool
+    # The user's custom instructions when the conversation started; a change of
+    # them applies to later conversations, which keeps the prompt cache.
+    user_instructions: str = ""
     # Incremented by every write, for optimistic locking.
     version: int = 0
     # The conversation as last read from or written to the store. Used to merge

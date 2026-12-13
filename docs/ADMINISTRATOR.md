@@ -208,7 +208,7 @@ The queue message records only the position in the DynamoDB stream, not the bot.
 
 ## Deleting a user's data
 
-Deleting a user in Cognito does not delete their conversations or bots. To delete them, run [delete_user_data.py](../backend/scripts/delete_user_data.py) from `backend` with the table names and the large message bucket from the `BedrockChatStack` outputs:
+Deleting a user in Cognito does not delete their conversations, settings (custom instructions) or bots. To delete them, run [delete_user_data.py](../backend/scripts/delete_user_data.py) from `backend` with the table names and the large message bucket from the `BedrockChatStack` outputs:
 
 ```sh
 PYTHONPATH=. CONVERSATION_TABLE_NAME=... BOT_TABLE_NAME=... LARGE_MESSAGE_BUCKET=... REGION=... \

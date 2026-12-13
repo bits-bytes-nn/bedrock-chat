@@ -18,6 +18,7 @@ from app.routes.conversation import router as conversation_router
 from app.routes.global_config import router as global_config_router
 from app.routes.published_api import router as published_api_router
 from app.routes.user import router as user_router
+from app.routes.user_settings import router as user_settings_router
 from app.user import User
 from app.utils import is_running_on_lambda
 from fastapi import FastAPI, HTTPException, Request
@@ -63,6 +64,8 @@ if not is_published_api:
     app.include_router(bot_router)
     app.include_router(api_publication_router)
     app.include_router(admin_router)
+    # Before user_router, whose /user/{user_id} would match /user/settings.
+    app.include_router(user_settings_router)
     app.include_router(user_router)
     app.include_router(bot_store_router)
     app.include_router(global_config_router)
