@@ -114,6 +114,7 @@ class TestChatFlow(unittest.TestCase):
         )
         bot.is_agent_enabled.return_value = True
         bot.has_knowledge.return_value = True
+        bot.checks_grounding.return_value = False
         request = chat_input("c3", None, "What is the project code name?")
         request.bot_id = "bot"
         with (
@@ -128,6 +129,49 @@ class TestChatFlow(unittest.TestCase):
             chat_usecase.chat(USER, request)
 
         self.assertIn(KNOWLEDGE_BASE_PROMPT, converse.call_args.kwargs["instructions"])
+
+    def test_a_grounding_check_retrieves_before_answering(self):
+        # Bedrock's contextual grounding check needs the passages next to the
+        # question; results of the knowledge tool would come too late.
+        bot = MagicMock(
+            id="bot",
+            instruction="",
+            display_retrieved_chunks=False,
+            generation_params=None,
+            bedrock_guardrails=None,
+        )
+        bot.is_agent_enabled.return_value = True
+        bot.has_knowledge.return_value = True
+        bot.checks_grounding.return_value = True
+        passage = {
+            "bot_id": "bot",
+            "content": "BLUEFIN-42",
+            "source_name": "doc.txt",
+            "source_link": "",
+            "rank": 0,
+            "metadata": {},
+            "page_number": None,
+        }
+        request = chat_input("c21", None, "What is the project code name?")
+        request.bot_id = "bot"
+        with (
+            patch.object(chat_usecase, "fetch_bot", return_value=(True, bot)),
+            patch.object(chat_usecase, "validate_model_is_available"),
+            patch.object(chat_usecase, "modify_bot_last_used_time"),
+            patch.object(chat_usecase, "modify_bot_stats"),
+            patch.object(
+                chat_usecase, "search_related_docs", return_value=[passage]
+            ) as search,
+            patch.object(
+                chat_usecase, "converse_with_strands", return_value=answer("BLUEFIN-42")
+            ) as converse,
+        ):
+            chat_usecase.chat(USER, request)
+
+        search.assert_called_once()
+        kwargs = converse.call_args.kwargs
+        self.assertEqual(kwargs["search_results"], [passage])
+        self.assertNotIn(KNOWLEDGE_BASE_PROMPT, kwargs["instructions"])
 
     def test_answers_cite_search_results_whose_terms_require_it(self):
         def instructions(engine: str | None) -> list[str]:

@@ -62,8 +62,9 @@ def get_strands_tools(
         factories[tool.name](bot) for tool in bot.agent.tools if tool.name in factories
     ]
 
-    # Add knowledge tool if bot has knowledge base
-    if bot.has_knowledge():
+    # Add knowledge tool if bot has knowledge base, unless the bot retrieves before
+    # answering for its grounding check.
+    if bot.has_knowledge() and not bot.checks_grounding():
         from app.strands_integration.tools.knowledge_search import (
             create_knowledge_search_tool,
         )

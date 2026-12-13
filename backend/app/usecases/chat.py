@@ -368,8 +368,14 @@ def chat(
                 get_prompt_to_cite_tool_results(model=chat_input.message.model)
             )
     else:
-        if bot.is_agent_enabled() and is_tooluse_supported(chat_input.message.model):
-            if bot.has_knowledge():
+        tool_use = is_tooluse_supported(chat_input.message.model)
+        # Retrieve before answering for models without tool use and for the
+        # grounding check, which compares the answer with the retrieved passages.
+        retrieve_first = bot.has_knowledge() and (
+            not tool_use or bot.checks_grounding()
+        )
+        if bot.is_agent_enabled() and tool_use:
+            if bot.has_knowledge() and not retrieve_first:
                 instructions.append(KNOWLEDGE_BASE_PROMPT)
             if display_citation:
                 instructions.append(
@@ -377,7 +383,7 @@ def chat(
                         model=chat_input.message.model,
                     )
                 )
-        elif bot.has_knowledge() and not is_tooluse_supported(chat_input.message.model):
+        if retrieve_first:
             # Fetch most related documents from vector store
             # NOTE: Currently embedding not support multi-modal. For now, use the last content.
             content = conversation.message_map[user_msg_id].content[-1]
