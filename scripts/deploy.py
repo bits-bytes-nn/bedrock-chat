@@ -3,7 +3,8 @@
 
 Checks before deploying:
   - the working tree is clean and HEAD is the remote branch (default origin/v3),
-  - every CI check of HEAD passed,
+  - every CI check of HEAD passed (or of the pull request merged as HEAD,
+    when HEAD has none),
   - the alarm topic has at least one confirmed subscriber.
 Then it shows `cdk diff`, deploys after a confirmation and writes the release
 record to SSM (/ops/bedrock-chat/<stage>/release), whose version history is the
@@ -22,6 +23,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from typing import NoReturn
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend" / "app"))
@@ -38,9 +40,25 @@ def run(*args: str, cwd: Path = ROOT, capture: bool = True) -> str:
     return result.stdout.strip() if capture else ""
 
 
-def fail(message: str) -> None:
+def fail(message: str) -> NoReturn:
     print(f"deploy: {message}", file=sys.stderr)
     sys.exit(1)
+
+
+def check_runs(sha: str) -> list[dict]:
+    """Every check run of a commit (the push workflows of a merge commit)."""
+    return json.loads(
+        run(
+            "gh", "api", f"repos/{{owner}}/{{repo}}/commits/{sha}/check-runs",
+            "--jq", "[.check_runs[] | {name, status, conclusion, html_url}]",
+        )
+    )
+
+
+def merged_pull_request(sha: str) -> dict | None:
+    """The pull request whose merge created this commit, if any."""
+    pulls = json.loads(run("gh", "api", f"repos/{{owner}}/{{repo}}/commits/{sha}/pulls"))
+    return next((p for p in pulls if p.get("merge_commit_sha") == sha), None)
 
 
 def main() -> None:
@@ -63,16 +81,17 @@ def main() -> None:
     if sha != run("git", "rev-parse", f"origin/{options.branch}"):
         fail(f"HEAD is not origin/{options.branch}")
 
-    # A merge commit on the branch runs the push workflows of the packages it
-    # changes (ci-ok runs on pull requests), so every check of HEAD must pass.
-    runs = json.loads(
-        run(
-            "gh", "api", f"repos/{{owner}}/{{repo}}/commits/{sha}/check-runs",
-            "--jq", "[.check_runs[] | {name, status, conclusion, html_url}]",
-        )
-    )
+    runs = check_runs(sha)
     if not runs:
-        fail(f"no CI checks for {sha[:12]}")
+        # A merge commit runs only the push workflows of the packages it
+        # changes, none for scripts/ or docs/. Branch protection requires ci-ok
+        # on the pull request before the merge, so its checks stand in.
+        pull = merged_pull_request(sha)
+        if pull is None:
+            fail(f"no CI checks for {sha[:12]} and no pull request merged as it")
+        runs = check_runs(pull["head"]["sha"])
+        if "ci-ok" not in {r["name"] for r in runs}:
+            fail(f"pull request #{pull['number']} has no ci-ok check")
     unfinished = [r["name"] for r in runs if r["status"] != "completed"]
     failed = [
         r["name"] for r in runs
