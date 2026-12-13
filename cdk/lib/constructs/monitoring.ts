@@ -302,9 +302,10 @@ export class Monitoring extends Construct {
         logGroupNames: [props.webSocketLogGroup.logGroupName],
         // The chat page's answers (REST answers log to the API handler), a
         // shorter form of the query in docs/ADMINISTRATOR.md, Answer metrics.
+        // `output` is a reserved word of Logs Insights, so it is quoted.
         queryLines: [
           'filter event = "answer_metrics"',
-          "stats count(*) as answers, pct(ttft_ms, 50) as ttft_p50, pct(ttft_ms, 95) as ttft_p95, pct(duration_ms, 95) as p95, sum(output) as output_tokens, sum(usd_micros) / 1000000 as usd by model",
+          "stats count(*) as answers, pct(ttft_ms, 50) as ttft_p50, pct(ttft_ms, 95) as ttft_p95, pct(duration_ms, 95) as p95, sum(`output`) as output_tokens, sum(usd_micros) / 1000000 as usd by model",
           "sort answers desc",
         ],
       })
