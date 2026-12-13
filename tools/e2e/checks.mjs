@@ -62,6 +62,22 @@ export const ux = async ({ endpoints, session }) => {
   if ((await page.evaluate(() => localStorage.getItem('reasoningEnabled'))) !== saved) {
     failures.push('reasoning toggle not kept after reload');
   }
+  // An attachment goes to S3 with a presigned URL, which the content security
+  // policy must allow.
+  const upload = page.waitForResponse((r) => r.request().method() === 'PUT', { timeout: 30_000 });
+  // Presentations go to S3 for conversion; other files are read in the browser.
+  await page
+    .locator('input[type="file"]')
+    .first()
+    .setInputFiles(new URL('./fixtures/slide.pptx', import.meta.url).pathname);
+  const converted = page.waitForResponse((r) => /\/attachments\/.+\/conversion/.test(r.url()), {
+    timeout: 120_000,
+  });
+  const uploaded = await upload.catch(() => undefined);
+  if (!uploaded?.ok()) failures.push(`attachment upload failed: ${uploaded?.status() ?? 'no request'}`);
+  // Sending waits for the conversion to text.
+  const conversion = await converted.catch(() => undefined);
+  if (!conversion?.ok()) failures.push(`attachment conversion failed: ${conversion?.status() ?? 'no response'}`);
   const input = page.locator('[contenteditable="true"], textarea').first();
   await input.click();
   await page.keyboard.type('Reply with the single word OK.');
