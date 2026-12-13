@@ -4,6 +4,7 @@ import * as cdk from "aws-cdk-lib";
 import { BedrockChatStack } from "../lib/bedrock-chat-stack";
 import { BedrockRegionResourcesStack } from "../lib/bedrock-region-resources";
 import { FrontendWafStack } from "../lib/frontend-waf-stack";
+import { restrictsAddresses } from "../lib/utils/ip-ranges";
 import { LogRetentionChecker } from "../rules/log-retention-checker";
 import {
   getBedrockChatParameters,
@@ -25,7 +26,14 @@ const params = getBedrockChatParameters(
 const sepHyphen = params.envPrefix ? "-" : "";
 
 let waf: FrontendWafStack | undefined;
-if (params.enableFrontendWaf) {
+// Lists that allow every address need no web ACL.
+if (
+  params.enableFrontendWaf &&
+  restrictsAddresses(
+    params.allowedIpV4AddressRanges,
+    params.allowedIpV6AddressRanges
+  )
+) {
   // WAF for frontend
   // A WAF for CloudFront must be created in us-east-1, so it has its own stack.
   // https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-wafv2-webacl.html

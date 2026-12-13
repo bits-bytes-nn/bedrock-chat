@@ -577,6 +577,10 @@ const translation: typeof en = {
       },
     },
     discover: {
+      disabled: {
+        title: 'ボットストアは無効です',
+        content: 'このデプロイでは共有ボットを検索できません。共有リンクから開くか、マイボットで探してください。',
+      },
       pageTitle: 'ボットを探す',
       description:
         '全員に共有されているボットとあなたがアクセス許可されているボットのみ、検索・表示されます。',

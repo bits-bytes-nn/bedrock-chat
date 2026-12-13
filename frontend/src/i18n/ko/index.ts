@@ -574,6 +574,10 @@ const translation: typeof en = {
       },
     },
     discover: {
+      disabled: {
+        title: '봇 스토어가 꺼져 있습니다',
+        content: '이 배포에서는 공유 봇을 검색할 수 없습니다. 공유받은 링크로 열거나 내 봇에서 찾으세요.',
+      },
       pageTitle: '봇 둘러보기',
       description:
         '공개되었거나 접근 권한이 있는 봇을 보고 검색할 수 있습니다.',

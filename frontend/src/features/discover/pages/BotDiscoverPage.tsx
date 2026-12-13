@@ -12,6 +12,7 @@ import {
 import InputText from '../../../components/InputText';
 import useBotStore from '../hooks/useBotStore';
 import { twMerge } from 'tailwind-merge';
+import useSearchEnabled from '../../../hooks/useSearchEnabled';
 import useBotSearch from '../hooks/useBotSearch';
 import BotSearchResults, { SkeletonBot } from '../components/BotSearchResults';
 import useLoginUser from '../../../hooks/useLoginUser';
@@ -25,6 +26,7 @@ const ITEMS_PER_PAGE = 6;
 const BotDiscoverPage: React.FC = () => {
   const { t } = useTranslation();
   const { isAdmin } = useLoginUser();
+  const searchEnabled = useSearchEnabled();
   const [inputValue, setInputValue] = useState('');
 
   const [trendingCurrentPage, setTrendingCurrentPage] = useState(1);
@@ -151,27 +153,38 @@ const BotDiscoverPage: React.FC = () => {
             {t('discover.pageTitle').toUpperCase()}
           </div>
 
-          <div className=" flex w-full flex-col items-center justify-center text-dark-gray dark:text-gray">
+          <div className="flex w-full flex-col items-center justify-center text-dark-gray dark:text-gray">
             <div>{t('discover.description')}</div>
           </div>
 
-          <div className="relative mt-6">
-            <InputText
-              icon={<PiMagnifyingGlass />}
-              placeholder={t('discover.search.placeholder')}
-              value={inputValue}
-              onChange={handleInputChange}
-            />
-            {inputValue && (
-              <button
-                type="button"
-                aria-label={t('button.clear')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-dark-gray dark:text-gray hover:text-dark-gray"
-                onClick={handleClearSearch}>
-                <PiX size={20} />
-              </button>
-            )}
-          </div>
+          {searchEnabled === false && (
+            <Alert
+              className="mt-6"
+              severity="info"
+              title={t('discover.disabled.title')}>
+              {t('discover.disabled.content')}
+            </Alert>
+          )}
+
+          {searchEnabled && (
+            <div className="relative mt-6">
+              <InputText
+                icon={<PiMagnifyingGlass />}
+                placeholder={t('discover.search.placeholder')}
+                value={inputValue}
+                onChange={handleInputChange}
+              />
+              {inputValue && (
+                <button
+                  type="button"
+                  aria-label={t('button.clear')}
+                  className="absolute top-1/2 right-3 -translate-y-1/2 text-dark-gray hover:text-dark-gray dark:text-gray"
+                  onClick={handleClearSearch}>
+                  <PiX size={20} />
+                </button>
+              )}
+            </div>
+          )}
 
           {/* Search Results */}
           <BotSearchResults
@@ -233,77 +246,84 @@ const BotDiscoverPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="mt-6">
-                <div className="flex items-center text-2xl font-bold">
-                  <PiRanking className="mr-2" />
-                  {t('discover.trending.label')}
-                </div>
-                <div className="mt-1 text-sm text-aws-font-color-light/70 dark:text-gray">
-                  {t('discover.trending.description')}
-                </div>
-
-                <div className="mt-3 grid min-h-96 grid-cols-1 gap-6 md:grid-cols-2">
-                  {isLoadingPopularBots && (
-                    <>
-                      <SkeletonBot />
-                      <SkeletonBot />
-                    </>
-                  )}
-                  {currentTrendingBots.map((bot, idx) => (
-                    <div className="flex w-full" key={bot.id}>
-                      <div className="mr-2 shrink-0 text-xl font-bold">
-                        {(trendingCurrentPage - 1) * ITEMS_PER_PAGE + idx + 1}.
-                      </div>
-                      <div className="w-full min-w-0 flex-1">
-                        <CardBotForDiscover bot={bot} />
-                      </div>
+              {searchEnabled && (
+                <>
+                  <div className="mt-6">
+                    <div className="flex items-center text-2xl font-bold">
+                      <PiRanking className="mr-2" />
+                      {t('discover.trending.label')}
                     </div>
-                  ))}
-                </div>
+                    <div className="mt-1 text-sm text-aws-font-color-light/70 dark:text-gray">
+                      {t('discover.trending.description')}
+                    </div>
 
-                {popularBots.length > 0 && (
-                  <Pagination
-                    currentPage={trendingCurrentPage}
-                    totalPages={trendingTotalPages}
-                    onPageChange={(page) =>
-                      handlePageChange(page, setTrendingCurrentPage)
-                    }
-                  />
-                )}
-              </div>
+                    <div className="mt-3 grid min-h-96 grid-cols-1 gap-6 md:grid-cols-2">
+                      {isLoadingPopularBots && (
+                        <>
+                          <SkeletonBot />
+                          <SkeletonBot />
+                        </>
+                      )}
+                      {currentTrendingBots.map((bot, idx) => (
+                        <div className="flex w-full" key={bot.id}>
+                          <div className="mr-2 shrink-0 text-xl font-bold">
+                            {(trendingCurrentPage - 1) * ITEMS_PER_PAGE +
+                              idx +
+                              1}
+                            .
+                          </div>
+                          <div className="w-full min-w-0 flex-1">
+                            <CardBotForDiscover bot={bot} />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
 
-              <div className="mt-6">
-                <div className="flex items-center text-2xl font-bold">
-                  <PiBinoculars className="mr-2" />
-                  {t('discover.discover.label')}
-                </div>
-                <div className="mt-1 text-sm text-aws-font-color-light/70 dark:text-gray">
-                  {t('discover.discover.description')}
-                </div>
+                    {popularBots.length > 0 && (
+                      <Pagination
+                        currentPage={trendingCurrentPage}
+                        totalPages={trendingTotalPages}
+                        onPageChange={(page) =>
+                          handlePageChange(page, setTrendingCurrentPage)
+                        }
+                      />
+                    )}
+                  </div>
 
-                <div className="mt-3 grid min-h-96 grid-cols-1 gap-6 md:grid-cols-2">
-                  {isLoadingPickupBots && (
-                    <>
-                      <SkeletonBot />
-                      <SkeletonBot />
-                    </>
-                  )}
-                  {currentDiscoverBots.map((bot) => (
-                    <CardBotForDiscover key={bot.id} bot={bot} />
-                  ))}
-                </div>
+                  <div className="mt-6">
+                    <div className="flex items-center text-2xl font-bold">
+                      <PiBinoculars className="mr-2" />
+                      {t('discover.discover.label')}
+                    </div>
+                    <div className="mt-1 text-sm text-aws-font-color-light/70 dark:text-gray">
+                      {t('discover.discover.description')}
+                    </div>
 
-                {/* Pagination of the discover bots */}
-                {pickupBots.length > 0 && (
-                  <Pagination
-                    currentPage={discoverCurrentPage}
-                    totalPages={discoverTotalPages}
-                    onPageChange={(page) =>
-                      handlePageChange(page, setDiscoverCurrentPage)
-                    }
-                  />
-                )}
-              </div>
+                    <div className="mt-3 grid min-h-96 grid-cols-1 gap-6 md:grid-cols-2">
+                      {isLoadingPickupBots && (
+                        <>
+                          <SkeletonBot />
+                          <SkeletonBot />
+                        </>
+                      )}
+                      {currentDiscoverBots.map((bot) => (
+                        <CardBotForDiscover key={bot.id} bot={bot} />
+                      ))}
+                    </div>
+
+                    {/* Pagination of the discover bots */}
+                    {pickupBots.length > 0 && (
+                      <Pagination
+                        currentPage={discoverCurrentPage}
+                        totalPages={discoverTotalPages}
+                        onPageChange={(page) =>
+                          handlePageChange(page, setDiscoverCurrentPage)
+                        }
+                      />
+                    )}
+                  </div>
+                </>
+              )}
             </>
           )}
         </div>

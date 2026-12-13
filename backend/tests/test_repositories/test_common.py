@@ -72,8 +72,9 @@ class TestAssumedRoleResourceCache(unittest.TestCase):
 
 
 class TestOpenSearchClient(unittest.TestCase):
-    def test_missing_endpoint_is_a_server_error(self):
-        # ValueError is returned to clients as a 400 with its text.
+    def test_missing_endpoint_means_search_is_off(self):
+        # Without the bot store there is no collection; the API answers 404.
         with patch.object(common, "OPENSEARCH_DOMAIN_ENDPOINT", ""):
-            with self.assertRaises(RuntimeError):
+            self.assertFalse(common.is_search_enabled())
+            with self.assertRaises(common.SearchDisabledError):
                 common.get_opensearch_client()

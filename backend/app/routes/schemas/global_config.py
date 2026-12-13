@@ -20,4 +20,6 @@ class GlobalConfigOutput(BaseSchema):
     # Every model of the registry, for conversations on models not offered here.
     model_labels: dict[str, str]
     default_model: str
+    # Whether bots and conversations can be searched (the bot store is on).
+    search_enabled: bool
     logo_path: str

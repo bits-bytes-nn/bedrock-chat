@@ -160,6 +160,23 @@ def test_global_config_describes_the_selectable_models(client_as):
             "reasoning": "none",
         },
     ]
-    assert set(body) == {"models", "modelLabels", "defaultModel", "logoPath"}
+    assert set(body) == {
+        "models",
+        "modelLabels",
+        "defaultModel",
+        "logoPath",
+        "searchEnabled",
+    }
     # Keys are model IDs, not camelCase aliases.
     assert body["modelLabels"]["claude-v5.5-opus"] == "Claude 5.5 (Opus)"
+
+
+def test_search_without_the_bot_store_is_not_found(client_as):
+    from app.repositories import common
+
+    with patch.object(common, "OPENSEARCH_DOMAIN_ENDPOINT", ""):
+        client = client_as(NO_GROUPS)
+        assert client.get("/config/global").json()["searchEnabled"] is False
+        response = client.get("/conversations/search", params={"query": "x"})
+
+    assert response.status_code == 404

@@ -1614,3 +1614,22 @@ describe("Api Publishment Stack", () => {
     }
   });
 });
+
+describe("IP allow lists", () => {
+  test("lists that allow every address get no Cognito web ACL", () => {
+    const template = newChatStack({
+      allowedIpV4AddressRanges: ["0.0.0.0/1", "128.0.0.0/1"],
+      allowedIpV6AddressRanges: ["::/1", "8000::/1"],
+    });
+    // Only the published API's web ACL is left.
+    template.resourceCountIs("AWS::WAFv2::WebACL", 1);
+  });
+
+  test("a restricting list gets the Cognito web ACL", () => {
+    const template = newChatStack({
+      allowedIpV4AddressRanges: ["192.168.0.0/16"],
+      allowedIpV6AddressRanges: [],
+    });
+    template.resourceCountIs("AWS::WAFv2::WebACL", 2);
+  });
+});

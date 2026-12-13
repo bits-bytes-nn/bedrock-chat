@@ -574,6 +574,10 @@ How would you categorize this email?`,
       },
     },
     discover: {
+      disabled: {
+        title: 'Bot store is turned off',
+        content: 'This deployment does not search shared bots. Open a shared bot from its link, or find it in My Bots.',
+      },
       pageTitle: 'Discover Bot',
       description:
         'View and search bots that are public or permitted for your access.',

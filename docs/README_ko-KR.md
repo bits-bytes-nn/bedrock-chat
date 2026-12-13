@@ -290,7 +290,7 @@ npm ci
 - 필요한 경우 [cdk.json](../cdk/cdk.json)의 다음 항목을 수정합니다.
 
   - `bedrockRegion`: Bedrock이 사용 가능한 리전. **참고: Bedrock은 현재 모든 리전을 지원하지 않습니다.**
-  - `allowedIpV4AddressRanges`, `allowedIpV6AddressRanges`: 허용된 IP 주소 범위.
+  - `allowedIpV4AddressRanges`, `allowedIpV6AddressRanges`: 허용된 IP 주소 범위. 두 목록이 모든 IPv4와 IPv6 주소를 허용하면(기본값) 프런트엔드와 Cognito에는 웹 ACL을 만들지 않습니다. 아무것도 막지 않으면서 매달 비용만 들기 때문입니다.
   - `enableLambdaSnapStart`: 기본값은 true입니다. [Python 함수에 대해 Lambda SnapStart를 지원하지 않는 리전](https://docs.aws.amazon.com/lambda/latest/dg/snapstart.html#snapstart-supported-regions)에 배포하는 경우 false로 설정하세요.
   - `globalAvailableModels`: 기본값은 모두입니다. 설정된 경우(모델 ID 목록), Bedrock Chat 애플리케이션의 모든 사용자의 채팅과 봇 생성 시 드롭다운 메뉴에 나타나는 모델을 전역적으로 제어할 수 있습니다.
   - `logoPath`: 애플리케이션 드로어 상단에 표시되는 이미지를 가리키는 `frontend/public` 아래의 상대 경로.
@@ -556,7 +556,7 @@ bedrockChatParams.set("default", {
 }
 ```
 
-- **enableBotStore**: 봇 스토어 기능의 활성화 여부를 제어합니다(기본값: `true`). 봇 스토어는 OpenSearch Ingestion 파이프라인 2개와 OpenSearch Serverless 컬렉션 1개를 상시 실행하므로 사용하지 않을 때도 기본 비용이 발생합니다.
+- **enableBotStore**: 봇 스토어 기능의 활성화 여부를 제어합니다(기본값: `true`). 봇 스토어는 OpenSearch Ingestion 파이프라인 2개와 OpenSearch Serverless 컬렉션 1개를 상시 실행하므로 사용하지 않을 때도 기본 비용이 발생합니다. 이 리소스는 대화도 색인하므로, `false`로 두면 Discover 화면의 봇 검색과 대화 기록 화면의 대화 검색이 숨겨집니다. 봇은 계속 링크로 공유할 수 있습니다. 다시 켜면 DynamoDB에서 색인을 다시 만듭니다.
 - **botStoreLanguage**: 봇 검색 및 발견을 위한 기본 언어를 설정합니다(기본값: `"en"`). 이는 봇이 인덱싱되고 검색되는 방식에 영향을 미치며, 지정된 언어에 맞게 텍스트 분석을 최적화합니다.
 - **enableBotStoreReplicas**: 봇 스토어가 사용하는 OpenSearch Serverless 컬렉션의 대기 복제본 활성화 여부를 제어합니다(기본값: `false`). `true`로 설정하면 가용성이 향상되지만 비용이 증가하며, `false`로 설정하면 비용이 감소하지만 가용성에 영향을 미칠 수 있습니다.
   > **중요**: 컬렉션이 이미 생성된 후에는 이 속성을 업데이트할 수 없습니다. 이 속성을 수정하려고 시도해도 컬렉션은 원래 값을 계속 사용합니다.
