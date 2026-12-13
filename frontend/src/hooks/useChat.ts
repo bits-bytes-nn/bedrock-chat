@@ -32,6 +32,10 @@ import {
 } from '../utils/ChatState';
 import useModel from './useModel';
 import {
+  ConnectionLostError,
+  waitForSavedAnswer,
+} from '../utils/AnswerRecovery';
+import {
   canContinueAnswer,
   getCurrentConversation,
   joinContinuationText,
@@ -392,7 +396,8 @@ const useChat = () => {
   const navigate = useNavigate();
   const posting = { postingMessage, postingConversationId, postingNewChatCount };
   const shown = { conversationId, newChatCount: shownNewChatCount };
-  const { post: postStreaming } = usePostMessageStreaming();
+  const { post: postStreaming, reportConnectionClosed } =
+    usePostMessageStreaming();
   const { modelId, setModelIdWithoutSaving, restoreSavedModel, availableModels } =
     useModel();
 
@@ -497,6 +502,31 @@ const useChat = () => {
         thinkingLog: messageContent.thinkingLog,
       }
     );
+  };
+
+  /**
+   * After the connection was lost while the server generated, wait for the
+   * answer that it saves: a last message other than `previousLastMessageId`.
+   *
+   * @returns Whether the saved answer came; if not, the error is shown.
+   */
+  const recoverAnswer = async (
+    id: string,
+    previousLastMessageId: string | undefined
+  ): Promise<boolean> => {
+    const saved = await waitForSavedAnswer(
+      () => conversationApi.fetchConversation(id),
+      (stored) =>
+        stored.lastMessageId !== previousLastMessageId &&
+        stored.messageMap[stored.lastMessageId]?.role === 'assistant'
+    );
+    if (saved === undefined) {
+      reportConnectionClosed(id);
+      return false;
+    }
+    // Into the cache, also when another conversation is shown by now.
+    await refetchConversation(id);
+    return true;
   };
 
   const postChat = (params: {
@@ -656,16 +686,29 @@ const useChat = () => {
       }
     });
 
+    const previousLastMessageId = isNewChat ? undefined : data?.lastMessageId;
+    const answered = () => {
+      if (isNewChat) {
+        createNewConversation();
+      } else {
+        mutate();
+      }
+    };
     postPromise
-      .then(() => {
-        if (isNewChat) {
-          createNewConversation();
-        } else {
-          mutate();
-        }
-      })
-      .catch((e) => {
+      .then(answered)
+      .catch(async (e) => {
         console.error(e);
+        // The streamed text stays while the saved answer is fetched.
+        if (
+          e instanceof ConnectionLostError &&
+          (await recoverAnswer(
+            isNewChat ? newConversationId : conversationId,
+            previousLastMessageId
+          ))
+        ) {
+          answered();
+          return;
+        }
         removeMessage(conversationId, NEW_MESSAGE_ID.ASSISTANT);
       })
       .finally(() => {
@@ -721,9 +764,15 @@ const useChat = () => {
     })
       .catch((e) => {
         console.error(e);
-        // The streaming hook rejects with the message to show.
+        // The streaming hook rejects with the message to show. A lost
+        // connection is followed by the refetch below, which shows the answer
+        // if the server has saved it by then.
         openSnackbar(
-          typeof e === 'string' ? e : i18next.t('error.answerResponse')
+          typeof e === 'string'
+            ? e
+            : e instanceof ConnectionLostError
+              ? i18next.t('error.predict.connectionClosed')
+              : i18next.t('error.answerResponse')
         );
       })
       // The continued conversation, even if another one is shown by now.
@@ -836,8 +885,14 @@ const useChat = () => {
       .then(() => {
         mutate();
       })
-      .catch((e) => {
+      .catch(async (e) => {
         console.error(e);
+        if (
+          e instanceof ConnectionLostError &&
+          (await recoverAnswer(conversationId, data?.lastMessageId))
+        ) {
+          return;
+        }
         // The user may have opened another conversation in the meantime.
         if (useChatState.getState().conversationId === conversationId) {
           setCurrentMessageId(NEW_MESSAGE_ID.USER);
