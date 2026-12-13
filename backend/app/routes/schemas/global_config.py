@@ -17,8 +17,11 @@ class ModelOutput(BaseSchema):
 
 class GlobalConfigOutput(BaseSchema):
     models: list[ModelOutput]
-    # Every model of the registry, for conversations on models not offered here.
+    # Every model of the registry, retired ones included, for conversations on
+    # models not offered here.
     model_labels: dict[str, str]
+    # Models that Bedrock no longer offers; old conversations name them.
+    retired_models: list[str]
     default_model: str
     # Whether bots and conversations can be searched (the bot store is on).
     search_enabled: bool

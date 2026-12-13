@@ -26,6 +26,7 @@ const translation: typeof en = {
       openAnsweringChat: '열기',
     },
     model: {
+      retired: '{{model}} (지원 종료)',
       'claude-v4.8-opus': {
         description:
           '복잡한 추론, 코딩, 장시간 실행되는 에이전트 작업에 적합한 Opus 모델입니다.',
