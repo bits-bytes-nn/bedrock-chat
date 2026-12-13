@@ -1,0 +1,49 @@
+// Rules of the eval set (fixtures/eval.json): checks that do not depend on
+// the wording of an answer.
+
+/** The main script of a text: ko, ja, en or other. */
+export const language = (text) => {
+  const hangul = (text.match(/[가-힣]/g) ?? []).length;
+  const kana = (text.match(/[぀-ヿ]/g) ?? []).length;
+  const latin = (text.match(/[A-Za-z]/g) ?? []).length;
+  if (hangul > 0 && hangul >= kana) return 'ko';
+  if (kana > 0) return 'ja';
+  return latin > 0 ? 'en' : 'other';
+};
+
+/**
+ * Score one answer.
+ *
+ * @returns The names of the rules it breaks; empty when it passes.
+ */
+export const score = (answer, expect) => {
+  // Curly and straight apostrophes are the same word.
+  const fold = (s) => {
+    const plain = s.replace(/[\u2018\u2019]/g, "'");
+    return expect.caseInsensitive ? plain.toLowerCase() : plain;
+  };
+  const text = fold(answer);
+  const broken = [];
+  for (const word of expect.includes ?? []) {
+    if (!text.includes(fold(word))) broken.push(`includes ${word}`);
+  }
+  if (expect.anyOf && !expect.anyOf.some((word) => text.includes(fold(word)))) {
+    broken.push('anyOf');
+  }
+  for (const pattern of expect.regex ?? []) {
+    if (!new RegExp(pattern).test(answer)) broken.push(`regex ${pattern}`);
+  }
+  for (const pattern of expect.notRegex ?? []) {
+    if (new RegExp(pattern).test(answer)) broken.push(`notRegex ${pattern}`);
+  }
+  if (expect.language && language(answer) !== expect.language) {
+    broken.push(`language ${expect.language}`);
+  }
+  if (expect.maxLines && answer.trim().split('\n').filter((l) => l.trim()).length > expect.maxLines) {
+    broken.push(`maxLines ${expect.maxLines}`);
+  }
+  if (expect.maxChars && answer.trim().length > expect.maxChars) {
+    broken.push(`maxChars ${expect.maxChars}`);
+  }
+  return broken;
+};

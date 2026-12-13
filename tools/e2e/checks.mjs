@@ -1,6 +1,8 @@
 // The checks. Each returns a list of failures; an empty list is a pass.
 import { ulid } from 'ulid';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { api, post, userMessage } from './lib/chat.mjs';
+import { score } from './lib/score.mjs';
 
 /**
  * Two turns with every model the app offers, through the WebSocket API: the
@@ -153,6 +155,53 @@ export const instructions = async ({ endpoints, session }) => {
     await call('DELETE', `/conversation/${laterId}`).catch(() => {});
   }
   if (consoleErrors.length) failures.push(`console errors: ${consoleErrors.slice(0, 3).join(' | ')}`);
+  return failures;
+};
+
+/**
+ * The eval set (fixtures/eval.json) as first turns of new chats, for the
+ * listed models (default Claude 5.5 Haiku): the cases each model passes, with
+ * the time to first text. EVAL_OUT names a JSON file for the full results.
+ * A failed request is a failure; a low score is a result, not a failure.
+ */
+export const evaluate = async ({ endpoints, session, models }) => {
+  const { cases } = JSON.parse(readFileSync(new URL('./fixtures/eval.json', import.meta.url)));
+  const call = api(endpoints.apiUrl, session.token);
+  const offered = (await call('GET', '/config/global')).models.map((m) => m.modelId);
+  const targets = (models.length ? models : ['claude-v5.5-haiku']).filter((m) => offered.includes(m));
+  const failures = [];
+  const results = [];
+  for (const model of targets) {
+    let passed = 0;
+    const ttfts = [];
+    for (const item of cases) {
+      const id = ulid();
+      try {
+        const answer = await post(endpoints.wsUrl, session.token, {
+          conversationId: id,
+          message: userMessage(model, item.prompt, null),
+          enableReasoning: false,
+        });
+        if (answer.error) {
+          failures.push(`${model} ${item.id}: ${answer.error}`);
+          continue;
+        }
+        const broken = score(answer.text, item.expect);
+        if (broken.length === 0) passed += 1;
+        if (answer.ttftMs !== null) ttfts.push(answer.ttftMs);
+        results.push({ model, case: item.id, broken, answer: answer.text, ttftMs: answer.ttftMs, totalMs: answer.totalMs });
+      } finally {
+        await call('DELETE', `/conversation/${id}`).catch(() => {});
+      }
+    }
+    ttfts.sort((a, b) => a - b);
+    const median = ttfts.length ? ttfts[Math.floor(ttfts.length / 2)] : null;
+    console.log(`${model.padEnd(20)} ${passed}/${cases.length}  ttft p50 ${median} ms`);
+    for (const r of results.filter((r) => r.model === model && r.broken.length)) {
+      console.log(`  ${r.case}: ${r.broken.join('; ')}`);
+    }
+  }
+  if (process.env.EVAL_OUT) writeFileSync(process.env.EVAL_OUT, JSON.stringify(results, null, 2));
   return failures;
 };
 

@@ -1,4 +1,4 @@
-// node run.mjs <smoke|ux|instructions|search-off|screens> --profile <p> --region <r> [model ...]
+// node run.mjs <smoke|ux|instructions|eval|search-off|screens> --profile <p> --region <r> [model ...]
 import { parseArgs } from 'node:util';
 import { awsCli, stackEndpoints } from './lib/aws.mjs';
 import { withTemporaryUser } from './lib/user.mjs';
@@ -14,11 +14,12 @@ const check = {
   smoke: checks.smoke,
   ux: checks.ux,
   instructions: checks.instructions,
+  eval: checks.evaluate,
   'search-off': checks.searchOff,
   screens: checks.screens,
 }[name];
 if (!check || !values.profile || !values.region) {
-  console.error('usage: node run.mjs <smoke|ux|instructions|search-off|screens> --profile <p> --region <r> [model ...]');
+  console.error('usage: node run.mjs <smoke|ux|instructions|eval|search-off|screens> --profile <p> --region <r> [model ...]');
   process.exit(2);
 }
 const cli = { profile: values.profile, region: values.region };
