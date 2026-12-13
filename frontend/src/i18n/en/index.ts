@@ -615,6 +615,15 @@ How would you categorize this email?`,
       label: {
         noConversations: 'No Chat History',
       },
+      filterByTitle: 'Filter by title...',
+      noTitleMatch: 'No chat titles match.',
+      export: {
+        button: 'Export as Markdown',
+        user: 'User',
+        assistant: 'Assistant',
+        attachment: 'Attachment: {{fileName}}',
+        image: 'Image',
+      },
       searchConversation: {
         placeholder: 'Search conversations...',
         searching: 'Searching...',

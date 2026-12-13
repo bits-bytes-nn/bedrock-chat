@@ -618,6 +618,15 @@ const translation: typeof en = {
       label: {
         noConversations: 'チャット履歴がありません',
       },
+      filterByTitle: 'タイトルで絞り込む...',
+      noTitleMatch: 'タイトルが一致するチャットはありません。',
+      export: {
+        button: 'Markdown でエクスポート',
+        user: 'ユーザー',
+        assistant: 'アシスタント',
+        attachment: '添付ファイル: {{fileName}}',
+        image: '画像',
+      },
       searchConversation: {
         placeholder: '会話を検索...',
         searching: '検索中...',
