@@ -283,6 +283,8 @@ export class Frontend extends Construct {
       `wss://*.execute-api.${region}.amazonaws.com`,
       `https://cognito-idp.${region}.amazonaws.com`,
       `https://s3.${uploadRegion}.amazonaws.com`,
+      // Path-style URLs of us-east-1 use the global endpoint.
+      ...(uploadRegion === "us-east-1" ? ["https://s3.amazonaws.com"] : []),
       ...(idp.isExist() ? [`https://${cognitoDomain}`] : []),
     ];
     for (const policy of this.headersPolicies) {

@@ -126,7 +126,7 @@ ORDER BY
 scripts/deploy.py --profile <프로필> --region <리전>   # 기본 --branch v3
 ```
 
-작업 트리에 변경이 있거나, HEAD가 `origin/<브랜치>`가 아니거나, HEAD의 CI 검사가 하나라도 통과하지 않았거나, 알람 주제에 확인된 구독자가 없으면 배포하지 않습니다. 이어서 `cdk diff`를 보여 주고 배포 전에 묻습니다(`--yes`는 묻지 않음). 배포가 끝나면 배포 기록(커밋, CI 실행, 배포자, 스택)을 SSM 파라미터 `/ops/bedrock-chat/<stage>/release`에 쓰며, 이 파라미터의 버전 이력이 곧 배포 이력입니다. 되돌릴 때는 이전 커밋을 같은 방법으로 배포합니다.
+작업 트리에 변경이 있거나, HEAD가 `origin/<브랜치>`가 아니거나, HEAD 또는 HEAD로 병합된 풀 리퀘스트의 CI 검사가 하나라도 통과하지 않았거나(ci-ok가 반드시 있어야 합니다. 병합 커밋에서는 바뀐 패키지의 push 워크플로만 실행됩니다), 알람 주제에 확인된 구독자가 없으면 배포하지 않습니다. `--env-name <이름>`은 다른 CDK 환경을 배포하고 기록합니다(stage `<이름>`, `prod`는 기본 환경용으로 예약됨). 이어서 `cdk diff`를 보여 주고 배포 전에 묻습니다(`--yes`는 묻지 않음). 배포가 끝나면 배포 기록(커밋, CI 실행, 배포자, 스택)을 SSM 파라미터 `/ops/bedrock-chat/<stage>/release`에 쓰며, 이 파라미터의 버전 이력이 곧 배포 이력입니다. 되돌릴 때는 이전 커밋을 같은 방법으로 배포합니다.
 
 배포별 값(`bedrockRegion`, `enableBotStore`, `dailyChatCostAlarmUsd`, `alarmEmail` 등)은 Git이 무시하는 `cdk/cdk.context.json`에 둡니다. 이 파일에 `cdk context --clear`를 실행하지 마세요. 배포 뒤에는 [tools/e2e](../tools/e2e/README.md)의 종단 간 점검을 실행합니다.
 
@@ -162,7 +162,7 @@ filter event = "answer_metrics"
   by model
 ```
 
-유료 호출(답변, 제목, 페이지 요약, 인터넷 검색)마다 사용량 이벤트(`{"event":"usage",...}`, 운영자의 OPS-1 형식으로 `component`, `model`, 토큰, `usd_micros`, `price_version` 포함)와 `Project`, `Stage`, `Component`별 `Ops/CostUSD` 지표도 남습니다. 한 답변의 호출들은 같은 `run_id`를 씁니다. 가격을 모르는 검색(Tavily는 계정 요금제의 크레딧으로 과금)은 `usd_micros`를 0이 아니라 null로 남깁니다. 구성 요소별 비용은 다음과 같이 봅니다.
+유료 호출(답변, 제목, 페이지 요약, 인터넷 검색)마다 사용량 이벤트(`{"event":"usage",...}`, 운영자의 OPS-1 형식으로 `component`, `model`, 토큰, `usd_micros`, `price_version` 포함)와 `Project`, `Stage`, `Component`별 `Ops/CostUSD` 지표도 남습니다. 한 답변의 호출들은 같은 `run_id`를 씁니다(제목은 별도 요청이라 `run_id`가 비어 있습니다). Bedrock Agent 호출과 지식 베이스 검색은 집계하지 않습니다. 가격을 모르는 검색(Tavily는 계정 요금제의 크레딧으로 과금)은 `usd_micros`를 0이 아니라 null로 남깁니다. 구성 요소별 비용은 다음과 같이 봅니다.
 
 ```
 filter event = "usage"

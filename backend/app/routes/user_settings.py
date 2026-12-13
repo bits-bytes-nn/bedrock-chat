@@ -22,8 +22,6 @@ def get_user_settings(request: Request):
 def put_user_settings(request: Request, settings: UserSettings):
     """Save the settings of the signed-in user."""
     current_user: User = request.state.current_user
-    store_user_settings(
-        current_user.id,
-        UserSettingsModel(custom_instructions=settings.custom_instructions.strip()),
-    )
-    return settings
+    stored = UserSettingsModel(custom_instructions=settings.custom_instructions.strip())
+    store_user_settings(current_user.id, stored)
+    return UserSettings(custom_instructions=stored.custom_instructions)

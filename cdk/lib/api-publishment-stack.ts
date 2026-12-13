@@ -21,6 +21,7 @@ import {
 } from "./utils/bedrock-policies";
 import { lambdaLogGroup } from "./utils/lambda-log-group";
 import { webSearchEnvironment } from "./utils/default-chat-search";
+import { opsAlarmName } from "./utils/ops-tags";
 
 interface ApiPublishmentStackProps extends StackProps {
   readonly bedrockRegion: string;
@@ -44,6 +45,8 @@ interface ApiPublishmentStackProps extends StackProps {
   readonly tableAccessRolePath: string;
   /** The chat stack's alarm topic, notified when answers fail. */
   readonly alarmTopicArn: string;
+  /** The CDK environment, for the OPS-1 alarm names. */
+  readonly envName: string;
 }
 
 // The consumer runs for up to 15 minutes per message. SQS needs a visibility timeout of
@@ -84,7 +87,10 @@ export class ApiPublishmentStack extends Stack {
     const alarmAction = new SnsAction(
       sns.Topic.fromTopicArn(this, "AlarmTopic", props.alarmTopicArn)
     );
-    new cloudwatch.Alarm(this, "ChatQueueDlqMessages", {
+    const alarmName = (condition: string) =>
+      opsAlarmName(props.envName, condition, `api-${publishedApiId}`);
+    const dlqAlarm = new cloudwatch.Alarm(this, "ChatQueueDlqMessages", {
+      alarmName: alarmName("ChatQueueDlqMessages"),
       metric: chatQueueDLQ.metricApproximateNumberOfMessagesVisible({
         period: cdk.Duration.minutes(5),
       }),
@@ -94,7 +100,9 @@ export class ApiPublishmentStack extends Stack {
         cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
       treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
       alarmDescription: `Published API ${id} could not answer messages.`,
-    }).addAlarmAction(alarmAction);
+    });
+    dlqAlarm.addAlarmAction(alarmAction);
+    dlqAlarm.addOkAction(alarmAction);
 
     // Both handlers read bots and conversations through the table access role. Loading
     // a bot with the internet search tool reads its search API key.
@@ -240,7 +248,8 @@ export class ApiPublishmentStack extends Stack {
       ],
     ];
     for (const [alarmId, metric, description] of alarms) {
-      new cloudwatch.Alarm(this, alarmId, {
+      const alarm = new cloudwatch.Alarm(this, alarmId, {
+        alarmName: alarmName(alarmId),
         metric,
         threshold: 1,
         evaluationPeriods: 1,
@@ -248,7 +257,9 @@ export class ApiPublishmentStack extends Stack {
           cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
         treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
         alarmDescription: description,
-      }).addAlarmAction(alarmAction);
+      });
+      alarm.addAlarmAction(alarmAction);
+      alarm.addOkAction(alarmAction);
     }
 
     sqsConsumeHandler.addEventSource(

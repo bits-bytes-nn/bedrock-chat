@@ -59,6 +59,7 @@ new ApiPublishmentStack(app, `${apiPublishmentStackPrefix}${params.publishedApiI
   metricsNamespace: metricsNamespace(params.envPrefix),
   tableAccessRolePath: tableAccessRolePath(params.envPrefix),
   alarmTopicArn,
+  envName: params.envName,
   enableBedrockGlobalInference: params.enableBedrockGlobalInference,
   enableBedrockCrossRegionInference: params.enableBedrockCrossRegionInference,
   conversationTableName: conversationTableName,

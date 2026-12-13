@@ -129,22 +129,26 @@ def generation_params_to_converse_configuration(
             else DEFAULT_GENERATION_CONFIG["reasoning_params"]["budget_tokens"]  # type: ignore[index]
         )
         if max_tokens <= budget_tokens:
-            logger.warning(
-                "max_tokens (%d) must be greater than budget_tokens (%d). Using %d.",
-                max_tokens,
-                budget_tokens,
-                budget_tokens + 1024,
-            )
             max_tokens = budget_tokens + 1024
-        additional_fields["thinking"] = {
-            "type": "enabled",
-            "budget_tokens": budget_tokens,
-        }
-
     # A bot's setting is for every model it offers; over a model's limit,
     # Converse would reject the request.
     if spec.max_output_tokens is not None and max_tokens > spec.max_output_tokens:
         max_tokens = spec.max_output_tokens
+    if thinking and spec.reasoning == "budget":
+        # The thinking budget must stay below the output limit, also after the cap.
+        if budget_tokens >= max_tokens:
+            adjusted = max(max_tokens - 1024, 1024)
+            logger.warning(
+                "budget_tokens (%d) must be less than max_tokens (%d). Using %d.",
+                budget_tokens,
+                max_tokens,
+                adjusted,
+            )
+            budget_tokens = adjusted
+        additional_fields["thinking"] = {
+            "type": "enabled",
+            "budget_tokens": budget_tokens,
+        }
     inference_config["maxTokens"] = max_tokens
 
     if spec.supports_temperature:

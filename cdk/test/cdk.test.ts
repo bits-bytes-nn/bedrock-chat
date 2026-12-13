@@ -20,6 +20,7 @@ import {
 } from "../lib/utils/parameter-models";
 import { BedrockCustomBotStack } from "../lib/bedrock-custom-bot-stack";
 import { BedrockRegionResourcesStack } from "../lib/bedrock-region-resources";
+import { applyOpsTags, opsAlarmName } from "../lib/utils/ops-tags";
 import { ApiPublishmentStack } from "../lib/api-publishment-stack";
 import { BedrockSharedKnowledgeBasesStack } from "../lib/bedrock-shared-knowledge-bases-stack";
 import { Match } from "aws-cdk-lib/assertions";
@@ -608,6 +609,8 @@ describe("Bedrock Chat Stack Test", () => {
       expect(csp).toContain("script-src 'self'");
       expect(csp).toMatch(/connect-src 'self' .*execute-api/);
       expect(csp).toContain("https://s3.us-east-1.amazonaws.com");
+      // boto3 signs path-style us-east-1 uploads for the global endpoint.
+      expect(csp).toContain("https://s3.amazonaws.com");
       expect(csp).not.toContain("unsafe-eval");
     }
     template.hasResourceProperties("AWS::CloudFront::Distribution", {
@@ -1486,6 +1489,7 @@ describe("Api Publishment Stack", () => {
   test("queues deny requests without TLS", () => {
     const app = new cdk.App(testAppProps);
     const stack = new ApiPublishmentStack(app, "ApiPublishmentStackTest", {
+      envName: "default",
       env: { region: "us-east-1" },
       bedrockRegion: "us-east-1",
       webSearchRegion: "ap-northeast-1",
@@ -1502,7 +1506,26 @@ describe("Api Publishment Stack", () => {
       alarmTopicArn: "arn:aws:sns:us-east-1:123456789012:alarms",
       tableAccessRolePath: "/bedrock-chat/default/",
     });
+    applyOpsTags(app, "default");
     const template = Template.fromStack(stack);
+
+    // OPS-1: the published API's alarms are named by project, stage and API,
+    // report recoveries, and its functions record usage under the stage.
+    const alarms = Object.values(
+      template.findResources("AWS::CloudWatch::Alarm")
+    ) as any[];
+    expect(alarms.length).toBeGreaterThan(0);
+    for (const alarm of alarms) {
+      expect(alarm.Properties.AlarmName).toMatch(
+        /^bedrock-chat-prod-api-test-[a-z-]+$/
+      );
+      expect(alarm.Properties.OKActions).toHaveLength(1);
+    }
+    template.hasResourceProperties("AWS::Lambda::Function", {
+      Environment: {
+        Variables: Match.objectLike({ OPS_PROJECT: "bedrock-chat", OPS_STAGE: "prod" }),
+      },
+    });
 
     // The consumer answers with the bot, which may search with AgentCore.
     const searchingConsumer = Object.values(
@@ -1669,5 +1692,15 @@ describe("Bot store off", () => {
     });
     const statements = JSON.stringify(template.findResources("AWS::IAM::Policy"));
     expect(statements).not.toContain("aoss:");
+  });
+});
+
+describe("OPS-1 names", () => {
+  test("the stage of the default environment is prod, and prod is reserved", () => {
+    expect(opsAlarmName("default", "ChatErrors")).toBe("bedrock-chat-prod-chat-errors");
+    expect(opsAlarmName("dev", "ChatErrors", "api-01ABC")).toBe(
+      "bedrock-chat-dev-api-01abc-chat-errors"
+    );
+    expect(() => opsAlarmName("prod", "ChatErrors")).toThrow(/reserved/);
   });
 });
