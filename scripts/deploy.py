@@ -145,9 +145,12 @@ def main() -> None:
             status = run("aws", "cloudformation", "describe-stacks", "--stack-name", name,
                          "--query", "Stacks[0].StackStatus", "--output", "text",
                          "--profile", options.profile, "--region", region)
-        except subprocess.CalledProcessError:
-            # Not deployed (an optional stack); the record lists what is.
-            return False
+        except subprocess.CalledProcessError as error:
+            # Not deployed (CDK skips a stack without resources); any other
+            # failure (an expired session, throttling) stops the record.
+            if "does not exist" in (error.stderr or ""):
+                return False
+            fail(f"cannot read the status of {name} in {region}: {error.stderr}")
         return status in ("CREATE_COMPLETE", "UPDATE_COMPLETE")
 
     stacks = [name for name, region in app_stacks if deployed(name, region)]

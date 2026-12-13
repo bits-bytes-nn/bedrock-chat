@@ -30,7 +30,10 @@ const ButtonDownload: React.FC<Props> = (props) => {
   };
 
   const downloadText = useCallback(
-    (text: string) => saveTextFile(text, getDefaultFileName(), 'text/plain'),
+    (text: string) =>
+      saveTextFile(text, getDefaultFileName(), 'text/plain').catch((error) =>
+        console.error('Failed to download file:', error)
+      ),
     []
   );
 

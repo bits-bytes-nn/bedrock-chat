@@ -293,11 +293,16 @@ const ConversationHistoryPage: React.FC = () => {
         />
 
         {/* Regular conversation list (hidden during search) */}
-        {!searchEnabled && inputValue && shownConversations?.length === 0 && (
-          <div className="p-2 text-sm text-dark-gray dark:text-light-gray">
-            {t('conversationHistory.noTitleMatch')}
-          </div>
-        )}
+        {!searchEnabled &&
+          inputValue &&
+          (conversations?.length ?? 0) > 0 &&
+          shownConversations?.length === 0 && (
+            <div
+              role="status"
+              className="p-2 text-sm text-dark-gray dark:text-light-gray">
+              {t('conversationHistory.noTitleMatch')}
+            </div>
+          )}
         {!hasSearched &&
           shownConversations?.map((conversation) => (
             <div

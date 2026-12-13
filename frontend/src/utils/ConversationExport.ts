@@ -44,11 +44,12 @@ export const conversationToMarkdown = (
 
 /** A file name from the title, safe on every system. */
 export const exportFileName = (title: string): string => {
-  const name = title
+  const cleaned = title
     .replace(/[\\/:*?"<>|\p{Cc}]+/gu, ' ')
     .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 80);
+    .trim();
+  // By characters, so that an emoji is not cut in half; no trailing dot or space.
+  const name = Array.from(cleaned).slice(0, 80).join('').replace(/[\s.]+$/, '');
   return `${name || 'conversation'}.md`;
 };
 
