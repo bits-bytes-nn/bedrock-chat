@@ -368,7 +368,7 @@ const Drawer: React.FC<Props> = (props) => {
                 pinnedBots?.filter((bot) => bot.available).length ? (
                   <ExpandableDrawerGroup
                     label={t('app.pinnedBots')}
-                    className="border-t bg-aws-squid-ink-light pt-1 dark:bg-aws-squid-ink-dark">
+                    className="border-t border-white/10 bg-aws-squid-ink-light pt-1 dark:bg-aws-squid-ink-dark">
                     {pinnedBots
                       .filter((bot) => bot.available)
                       .map((bot) => (
@@ -387,7 +387,7 @@ const Drawer: React.FC<Props> = (props) => {
               {drawerOptions.show.starredBots && (
                 <ExpandableDrawerGroup
                   label={t('app.starredBots')}
-                  className="border-t bg-aws-squid-ink-light pt-1 dark:bg-aws-squid-ink-dark">
+                  className="border-t border-white/10 bg-aws-squid-ink-light pt-1 dark:bg-aws-squid-ink-dark">
                   {starredBots === undefined && (
                     <div className="flex flex-col gap-2 p-2">
                       <Skeleton className="h-10 w-full bg-aws-sea-blue-light/50 dark:bg-aws-sea-blue-dark/50" />
@@ -436,7 +436,7 @@ const Drawer: React.FC<Props> = (props) => {
               {drawerOptions.show.recentlyUsedBots && (
                 <ExpandableDrawerGroup
                   label={t('app.recentlyUsedBots')}
-                  className="border-t bg-aws-squid-ink-light pt-1 dark:bg-aws-squid-ink-dark ">
+                  className="border-t border-white/10 bg-aws-squid-ink-light pt-1 dark:bg-aws-squid-ink-dark ">
                   {recentlyUsedUnstarredBots === undefined && (
                     <div className="flex flex-col gap-2 p-2">
                       <Skeleton className="h-10 w-full bg-aws-sea-blue-light/50 dark:bg-aws-sea-blue-dark/50" />
@@ -484,7 +484,7 @@ const Drawer: React.FC<Props> = (props) => {
                 <ExpandableDrawerGroup
                   label={t('app.conversationHistory')}
                   className={twMerge(
-                    'border-t bg-aws-squid-ink-light pt-1 dark:bg-aws-squid-ink-dark',
+                    'border-t border-white/10 bg-aws-squid-ink-light pt-1 dark:bg-aws-squid-ink-dark',
                     props.isAdmin ? 'mb-20' : 'mb-10'
                   )}>
                   {conversations === undefined && (
@@ -556,7 +556,7 @@ const Drawer: React.FC<Props> = (props) => {
             className={twMerge(
               opened ? 'w-64' : 'w-0',
               props.isAdmin ? 'h-20' : 'h-10',
-              'fixed -bottom-2 z-50 mb-2 flex flex-col items-start border-t bg-aws-squid-ink-light transition-width dark:bg-aws-ui-color-dark lg:w-64'
+              'fixed -bottom-2 z-50 mb-2 flex flex-col items-start border-t border-white/10 bg-aws-squid-ink-light transition-width dark:bg-aws-ui-color-dark lg:w-64'
             )}>
             {props.isAdmin && !isAdminPanel && (
               <DrawerItem

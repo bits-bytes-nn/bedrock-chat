@@ -543,6 +543,12 @@ const ChatPage: React.FC = () => {
                       className="mr-1 text-aws-aqua"
                     />
                     {pageTitle}
+                    {/* The model of the conversation, next to its title. */}
+                    {getPostedModel() && (
+                      <span className="ml-3 truncate text-xs font-normal text-dark-gray dark:text-light-gray">
+                        {t('app.currentModel', { model: postedModelLabel })}
+                      </span>
+                    )}
                   </>
                 )}
               </div>
@@ -602,11 +608,6 @@ const ChatPage: React.FC = () => {
               </div>
             )}
           </div>
-          {getPostedModel() && (
-            <div className="absolute right-2 top-10 text-xs text-dark-gray dark:text-light-gray">
-              {t('app.currentModel', { model: postedModelLabel })}
-            </div>
-          )}
         </div>
         <section className="relative size-full flex-1 overflow-auto pb-9">
           <div className="h-full">

@@ -23,6 +23,11 @@
 
 @theme {
   --font-*: initial;
+  /* Korean first: Apple SD Gothic Neo and Malgun Gothic ship with the systems,
+     so nothing is downloaded (the content security policy allows no font CDN). */
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo',
+    'Noto Sans KR', 'Malgun Gothic', 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, 'D2Coding', monospace;
 
   /* v3 replaced the red, gray and yellow palettes with single colors, so drop the defaults. */
   --color-red-*: initial;
@@ -48,10 +53,10 @@
   --color-aws-squid-ink-dark: #171717;
 
   --color-aws-sea-blue-light: #005276;
-  --color-aws-sea-blue-dark: #757575;
+  --color-aws-sea-blue-dark: #1f6fb2;
 
   --color-aws-sea-blue-hover-light: #003550;
-  --color-aws-sea-blue-hover-dark: #5b5b5b;
+  --color-aws-sea-blue-hover-dark: #185a91;
 
   --color-aws-aqua: #007faa;
   --color-aws-lab: #38ef7d;
@@ -77,7 +82,7 @@
   --color-light-red: #fee2e2;
   --color-yellow: #f59e0b;
   --color-light-yellow: #fef9c3;
-  --color-dark-gray: #6b7280;
+  --color-dark-gray: #4b5563;
   --color-gray: #9ca3af;
   --color-light-gray: #e5e7eb;
 }
@@ -93,10 +98,15 @@
     cursor: pointer;
   }
 
-  /* v4 makes placeholders 50% of the text color; v3 used #9ca3af. */
+  /* Placeholders at 4.5:1 on white. */
   input::placeholder,
   textarea::placeholder {
-    color: var(--color-gray);
+    color: #6b7280;
+  }
+
+  /* The font of the app, also over Amplify UI's default. */
+  html {
+    font-family: var(--font-sans);
   }
 }
 
@@ -112,21 +122,75 @@
   scrollbar-width: thin;
 }
 
+/* Answers: one place for how their parts look. */
+.prose {
+  /* Korean breaks between words, long tokens anywhere. */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  --tw-prose-td-borders: #d4d8dc;
+  --tw-prose-th-borders: #9ca3af;
+}
+.dark .prose {
+  --tw-prose-td-borders: #3a3a3a;
+  --tw-prose-th-borders: #6b7280;
+}
+.prose :is(h2, h3) {
+  margin-top: 1.75em;
+}
+.prose h3 {
+  font-size: 1.125rem;
+}
+
+/* Tables: a header row, faint stripes, and columns that scroll on phones
+   instead of being crushed. */
+.prose thead {
+  background: rgb(0 0 0 / 0.04);
+}
+.dark .prose thead {
+  background: rgb(255 255 255 / 0.06);
+}
+.prose th {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.prose tbody tr:nth-child(even) {
+  background: rgb(0 0 0 / 0.025);
+}
+.dark .prose tbody tr:nth-child(even) {
+  background: rgb(255 255 255 / 0.03);
+}
+.prose td {
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 640px) {
+  .prose :is(td, th) {
+    min-width: 6.5rem;
+  }
+}
+
+/* Inline code reads as code without the backticks. */
+.prose :not(pre) > code {
+  background: rgb(0 0 0 / 0.06);
+  padding: 0.1em 0.35em;
+  border-radius: 0.25rem;
+  font-weight: 500;
+}
+.dark .prose :not(pre) > code {
+  background: rgb(255 255 255 / 0.1);
+}
+
 /* Wide display math scrolls instead of overflowing the message. */
 .prose .katex-display {
   overflow-x: auto;
   overflow-y: hidden;
 }
 
-/* Forcing line breaks in code blocks */
-.prose pre {
-  white-space: pre-wrap !important;
-  word-break: break-word !important;
-  overflow-wrap: break-word !important;
-  max-width: 100% !important;
+/* Code blocks: one frame (the highlighter's), wrapped lines. */
+.prose pre:has(.code-block-wrap) {
+  padding: 0;
+  background: transparent;
 }
-
-/* Additional styling for code blocks */
+.prose pre,
 .code-block-wrap {
   white-space: pre-wrap !important;
   word-break: break-word !important;

@@ -264,7 +264,10 @@ const ChatMessageMarkdown: React.FC<Props> = ({
             whiteSpace: 'pre-wrap',
             wordBreak: 'break-word',
             overflowWrap: 'break-word',
-            maxWidth: '100%'
+            maxWidth: '100%',
+            margin: 0,
+            fontSize: '0.875rem',
+            lineHeight: 1.6,
           }}
           className="code-block-wrap"
         />
@@ -393,8 +396,8 @@ const CopyToClipboard = ({
 }) => {
   // A header row, so that the buttons do not cover the first line of code.
   return (
-    <div className="max-w-full overflow-hidden rounded-sm">
-      <div className="flex items-center justify-between bg-[#2d2d2d] px-3 py-0.5 text-xs text-[#d4d4d4]">
+    <div className="my-4 max-w-full overflow-hidden rounded-lg">
+      <div className="flex items-center justify-between border-b border-white/10 bg-[#1e1e1e] px-3 py-0.5 text-xs text-[#d4d4d4]">
         <span>{language ?? ''}</span>
         <div className="flex gap-0">
           <ButtonDownload text={codeText} />
