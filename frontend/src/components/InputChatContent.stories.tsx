@@ -61,18 +61,6 @@ export const IdealDisabled = () => {
   );
 };
 
-export const WithRegenerate = () => {
-  const [reasoningEnabled, setReasoningEnabled] = useState(false);
-  return (
-    <InputChatContent
-      {...defaultProps}
-      canContinue={false}
-      reasoningEnabled={reasoningEnabled}
-      onChangeReasoning={() => setReasoningEnabled(!reasoningEnabled)}
-    />
-  );
-};
-
 export const WithContinue = () => {
   const [reasoningEnabled, setReasoningEnabled] = useState(false);
   return (

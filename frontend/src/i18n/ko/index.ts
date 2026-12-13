@@ -26,6 +26,8 @@ const translation: typeof en = {
       openAnsweringChat: '열기',
     },
     model: {
+      retiredConversation:
+        '이 대화의 모델은 Amazon Bedrock에서 지원이 종료되었습니다. 이어서 하려면 새 채팅을 시작하세요.',
       retired: '{{model}} (지원 종료)',
       'claude-v4.8-opus': {
         description:

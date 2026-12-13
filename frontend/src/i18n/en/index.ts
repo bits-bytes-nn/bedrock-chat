@@ -24,6 +24,8 @@ const translation = {
       openAnsweringChat: 'Open it',
     },
     model: {
+      retiredConversation:
+        "This conversation's model has been retired from Amazon Bedrock. Start a new chat to continue.",
       retired: '{{model}} (retired)',
       'claude-v4.8-opus': {
         description:

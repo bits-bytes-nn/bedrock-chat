@@ -33,7 +33,7 @@ LLM의 출력이 항상 사용자의 기대에 부합하지는 않습니다. 때
 
 ## 대시보드
 
-CloudWatch 대시보드 `bedrock-chat-<stage>`(스택 출력 `DashboardName`)는 알람, 구성 요소별 일일 비용(`Ops/CostUSD`, 일일 비용 알람 기준선 포함), 채팅 핸들러의 호출·오류·스로틀·p95 실행 시간, `answer_metrics` 기준 모델별 답변(건수, 첫 텍스트까지 시간, p95 실행 시간, 출력 토큰, USD), HTTP API 요청·오류, 지식 동기화를 보여 줍니다. 오류 알람은 해당 기간에 실패가 한 번만 있어도 울립니다.
+CloudWatch 대시보드 `bedrock-chat-<stage>-<region>`(스택 출력 `DashboardName`)는 알람, 구성 요소별 일일 비용(`Ops/CostUSD`, 일일 비용 알람 기준선 포함), 채팅 핸들러의 호출·오류·스로틀·p95 실행 시간, `answer_metrics` 기준 모델별 답변(건수, 첫 텍스트까지 시간, p95 실행 시간, 출력 토큰, USD), HTTP API 요청·오류, 지식 동기화를 보여 줍니다. 오류 알람은 해당 기간에 실패가 한 번만 있어도 울립니다.
 
 앱의 관리자 페이지는 현재 공개 봇 사용량의 기본 개요를 제공합니다. 지정한 기간의 데이터를 봇별로 집계하고 사용 요금순으로 정렬합니다.
 
@@ -228,6 +228,6 @@ PYTHONPATH=. CONVERSATION_TABLE_NAME=... BOT_TABLE_NAME=... LARGE_MESSAGE_BUCKET
 대화는 대화 테이블의 항목(`<user-id>`, `<user-id>#CONV#<conversation-id>`)이며, 큰 대화는 메시지를 큰 메시지 버킷의 `<user-id>/<conversation-id>/` 아래에 둡니다(항목의 `LargeMessagePath`). 둘 다 삭제되거나 덮어써진 뒤 일정 기간 복구할 수 있습니다.
 
 - 테이블은 특정 시점 복구(PITR, 35일)를 씁니다. 변경 전 시각으로 새 테이블에 복원하고(`aws dynamodb restore-table-to-point-in-time --source-table-name <table> --target-table-name <table>-restore --restore-date-time <time>`), 그 테이블에서 항목을 읽어 운영 테이블에 다시 쓴 뒤 복원한 테이블을 삭제합니다.
-- 큰 메시지 버킷은 이전 버전을 30일 동안 보관합니다. `aws s3api list-object-versions --bucket <bucket> --prefix <user-id>/<conversation-id>/`로 버전을 보고, 삭제를 되돌릴 때는 삭제 마커를 지우고(`aws s3api delete-object --bucket <bucket> --key <key> --version-id <삭제 마커 버전 ID>`), 이전 내용으로 돌릴 때는 그 버전을 현재 버전 위에 복사합니다(`aws s3api copy-object --bucket <bucket> --key <key> --copy-source <bucket>/<key>?versionId=<버전 ID>`).
+- 큰 메시지 버킷은 삭제된 객체를 30일 동안 보관합니다. 큰 대화는 저장할 때마다 새 키(`<user-id>/<conversation-id>/message_map-<id>.json`)에 쓰고 이전 키를 삭제하므로 키를 덮어쓰는 일은 없습니다. 복원한 항목의 `LargeMessagePath`를 확인하고, `aws s3api list-object-versions --bucket <bucket> --prefix <LargeMessagePath>`로 그 키의 삭제 마커를 찾아 지웁니다(`aws s3api delete-object --bucket <bucket> --key <LargeMessagePath> --version-id <삭제 마커 버전 ID>`). 큰 대화를 저장할 때마다 이런 사본이 30일 동안 남으므로, 버킷에는 대략 최근 한 달 동안 저장한 크기만큼이 쌓입니다.
 
 항목과 큰 메시지는 같은 시점의 것으로 복구해야 항목의 `LargeMessagePath`가 그 항목의 메시지를 가리킵니다.

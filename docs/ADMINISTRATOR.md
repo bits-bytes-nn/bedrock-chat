@@ -33,7 +33,7 @@ Data analysts can access to conversation logs using [Amazon Athena](https://aws.
 
 ## Dashboard
 
-The CloudWatch dashboard `bedrock-chat-<stage>` (stack output `DashboardName`) shows the alarms, the cost per day by component (`Ops/CostUSD`, with the daily cost alarm's line), the chat handler's invocations, errors, throttles and p95 duration, the answers by model from `answer_metrics` (count, time to first text, p95 duration, output tokens, USD), the HTTP API's requests and errors, and knowledge syncs. The error alarms fire on one failure in their period.
+The CloudWatch dashboard `bedrock-chat-<stage>-<region>` (stack output `DashboardName`) shows the alarms, the cost per day by component (`Ops/CostUSD`, with the daily cost alarm's line), the chat handler's invocations, errors, throttles and p95 duration, the answers by model from `answer_metrics` (count, time to first text, p95 duration, output tokens, USD), the HTTP API's requests and errors, and knowledge syncs. The error alarms fire on one failure in their period.
 
 The admin page of the app also provides a basic overview of public bot usage, aggregating data for each bot over specified time periods and sorting the results by usage fees.
 
@@ -228,6 +228,6 @@ Deleted items stay in the tables' point-in-time recovery backups for up to 35 da
 A conversation is an item of the conversation table (`<user-id>` and `<user-id>#CONV#<conversation-id>`); a large one keeps its messages in the large message bucket under `<user-id>/<conversation-id>/` (the item's `LargeMessagePath`). Both can be restored for a while after they were deleted or overwritten:
 
 - The tables have point-in-time recovery (35 days). Restore the table to a new table at a time before the change (`aws dynamodb restore-table-to-point-in-time --source-table-name <table> --target-table-name <table>-restore --restore-date-time <time>`), read the item from it, put it back into the live table, and delete the restored table.
-- The large message bucket keeps earlier versions for 30 days. List them with `aws s3api list-object-versions --bucket <bucket> --prefix <user-id>/<conversation-id>/`; to undo a deletion, delete its delete marker (`aws s3api delete-object --bucket <bucket> --key <key> --version-id <delete-marker-version-id>`); to go back to an earlier content, copy that version over the current one (`aws s3api copy-object --bucket <bucket> --key <key> --copy-source <bucket>/<key>?versionId=<version-id>`).
+- The large message bucket keeps deleted objects for 30 days. Every save of a large conversation writes a new key (`<user-id>/<conversation-id>/message_map-<id>.json`) and deletes the previous one, so a key is never overwritten: take the `LargeMessagePath` of the restored item, find that key's delete marker with `aws s3api list-object-versions --bucket <bucket> --prefix <LargeMessagePath>`, and delete the marker (`aws s3api delete-object --bucket <bucket> --key <LargeMessagePath> --version-id <delete-marker-version-id>`). Each save of a large conversation keeps such a copy for 30 days, so the bucket holds about the size of the last month's saves.
 
 Restore the item and its large messages from the same point in time, so that the item's `LargeMessagePath` names messages that belong to it.

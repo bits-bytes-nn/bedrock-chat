@@ -27,6 +27,8 @@ const translation: typeof en = {
       backChat: 'チャットに戻る',
     },
     model: {
+      retiredConversation:
+        'この会話のモデルは Amazon Bedrock での提供が終了しました。続けるには新しいチャットを開始してください。',
       retired: '{{model}}（提供終了）',
       'claude-v4.8-opus': {
         description:

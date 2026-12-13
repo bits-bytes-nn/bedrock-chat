@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { ModelConfig } from '../../@types/global-config';
 import {
+  isRetiredModel,
+  modelLabel,
   readSavedModels,
   selectModelId,
   toModelItems,
@@ -127,5 +129,25 @@ describe('toModelItems', () => {
     expect(result[0].forceReasoningEnabled).toBe(false);
     expect(result[1].supportReasoning).toBe(true);
     expect(result[1].forceReasoningEnabled).toBe(true);
+  });
+});
+
+describe('model labels', () => {
+  const config = {
+    modelLabels: { 'claude-v5.5-opus': 'Claude 5.5 (Opus)', 'claude-v3.5-sonnet': 'Claude 3.5 (Sonnet)' },
+    retiredModels: ['claude-v3.5-sonnet'],
+  };
+  const retired = (label: string) => `${label} (retired)`;
+
+  test('names offered and retired models, marking retired ones', () => {
+    expect(modelLabel(config, 'claude-v5.5-opus', retired)).toBe('Claude 5.5 (Opus)');
+    expect(modelLabel(config, 'claude-v3.5-sonnet', retired)).toBe('Claude 3.5 (Sonnet) (retired)');
+    expect(isRetiredModel(config, 'claude-v3.5-sonnet')).toBe(true);
+  });
+
+  test('falls back to the ID, also for a backend without retiredModels', () => {
+    expect(modelLabel({ modelLabels: {} }, 'unknown-model', retired)).toBe('unknown-model');
+    expect(isRetiredModel({ modelLabels: {} }, 'claude-v3.5-sonnet')).toBe(false);
+    expect(modelLabel(undefined, undefined, retired)).toBe('');
   });
 });

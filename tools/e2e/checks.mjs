@@ -12,7 +12,9 @@ export const smoke = async ({ endpoints, session, models }) => {
   const call = api(endpoints.apiUrl, session.token);
   const offered = (await call('GET', '/config/global')).models.map((m) => m.modelId);
   const targets = models.length ? models.filter((m) => offered.includes(m)) : offered;
-  const failures = [];
+  const failures = models
+    .filter((m) => !offered.includes(m))
+    .map((m) => `${m}: not offered by this deployment`);
   await Promise.all(
     targets.map(async (model, i) => {
       await new Promise((r) => setTimeout(r, i * 400));
@@ -168,8 +170,11 @@ export const evaluate = async ({ endpoints, session, models }) => {
   const { cases } = JSON.parse(readFileSync(new URL('./fixtures/eval.json', import.meta.url)));
   const call = api(endpoints.apiUrl, session.token);
   const offered = (await call('GET', '/config/global')).models.map((m) => m.modelId);
-  const targets = (models.length ? models : ['claude-v5.5-haiku']).filter((m) => offered.includes(m));
-  const failures = [];
+  const requested = models.length ? models : ['claude-v5.5-haiku'];
+  const targets = requested.filter((m) => offered.includes(m));
+  const failures = requested
+    .filter((m) => !offered.includes(m))
+    .map((m) => `${m}: not offered by this deployment`);
   const results = [];
   for (const model of targets) {
     let passed = 0;
@@ -229,7 +234,12 @@ export const history = async ({ endpoints, session }) => {
     });
     await page.goto(`${endpoints.appUrl}/conversations`);
     const filter = page.getByPlaceholder('Filter by title...');
-    if (await filter.count()) {
+    const { searchEnabled } = await call('GET', '/config/global');
+    if (searchEnabled) {
+      console.log('history: the bot store search is on, so the title filter is not checked');
+    } else if (!(await filter.count())) {
+      failures.push('no title filter');
+    } else {
       await filter.fill(title.toUpperCase());
       await page.getByRole('button', { name: title, exact: true }).waitFor({ timeout: 30_000 }).catch(() => failures.push('the filter does not find the chat'));
       await filter.fill('no chat has this title');

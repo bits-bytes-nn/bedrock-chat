@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { create } from 'zustand';
 import { ActiveModels } from '../@types/bot';
 import { Model } from '../@types/conversation';
-import { ModelConfig, ModelItem } from '../@types/global-config';
+import { GlobalConfig, ModelConfig, ModelItem } from '../@types/global-config';
 import { isModelActive, resolveModelId } from '../utils/ModelSelection';
 import useGlobalConfig from './useGlobalConfig';
 
@@ -102,13 +102,35 @@ export const selectModelId = (
   );
 
 /** The name of a model, or its ID for a model that is not offered any more. */
+type ModelNames = Pick<GlobalConfig, 'modelLabels'> &
+  Partial<Pick<GlobalConfig, 'retiredModels'>>;
+
+/** Whether Bedrock no longer offers the model; old conversations may name it. */
+export const isRetiredModel = (
+  config: ModelNames | undefined,
+  modelId: Model | undefined
+): boolean =>
+  modelId !== undefined && (config?.retiredModels ?? []).includes(modelId);
+
+/** The name of a model for the page, marked when it is retired. */
+export const modelLabel = (
+  config: ModelNames | undefined,
+  modelId: Model | undefined,
+  retired: (label: string) => string
+): string => {
+  const label = (modelId && config?.modelLabels[modelId]) || modelId || '';
+  return isRetiredModel(config, modelId) ? retired(label) : label;
+};
+
+export const useIsRetiredModel = (modelId: Model | undefined): boolean => {
+  const { data: globalConfig } = useGlobalConfig().getGlobalConfig();
+  return isRetiredModel(globalConfig, modelId);
+};
+
 export const useModelLabel = (modelId: Model | undefined): string => {
   const { t } = useTranslation();
   const { data: globalConfig } = useGlobalConfig().getGlobalConfig();
-  const label = (modelId && globalConfig?.modelLabels[modelId]) || modelId || '';
-  return modelId && globalConfig?.retiredModels?.includes(modelId)
-    ? t('model.retired', { model: label })
-    : label;
+  return modelLabel(globalConfig, modelId, (model) => t('model.retired', { model }));
 };
 
 const useModel = () => {
