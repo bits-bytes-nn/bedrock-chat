@@ -11,7 +11,6 @@ import Textarea from './Textarea';
 import { AttachmentType } from '../hooks/useChat';
 import Button from './Button';
 import {
-  PiArrowsCounterClockwise,
   PiX,
   PiArrowFatLineRight,
   PiStopFill,
@@ -55,12 +54,10 @@ import {
 
 type Props = BaseProps & {
   disabledSend?: boolean;
-  disabledRegenerate?: boolean;
   disabledContinue?: boolean;
   disabled?: boolean;
   placeholder?: string;
   dndMode?: boolean;
-  canRegenerate: boolean;
   canContinue: boolean;
   isLoading: boolean;
   isNewChat?: boolean;
@@ -70,7 +67,6 @@ type Props = BaseProps & {
     base64EncodedImages?: string[],
     attachments?: AttachmentType[]
   ) => void;
-  onRegenerate: (enableReasoning: boolean) => void;
   continueGenerate: () => void;
   /** Ends the answer being written; shown instead of Send while it is set. */
   onStop?: () => void;
@@ -621,7 +617,7 @@ const InputChatContent = forwardRef<HTMLElement, Props>(
           onDrop={onDrop}
           className={twMerge(
             props.className,
-            'relative mb-7 flex w-11/12 flex-col gap-1 rounded-xl border border-black/15 bg-white shadow-sm focus-within:ring-2 focus-within:ring-aws-sea-blue-light/50 dark:bg-aws-ui-color-dark dark:shadow-black/35 dark:focus-within:ring-aws-font-color-dark/40 md:w-10/12 lg:w-4/6 xl:w-3/6'
+            'relative mb-7 flex w-11/12 flex-col gap-1 rounded-xl border border-black/15 bg-white shadow-sm focus-within:ring-2 focus-within:ring-aws-sea-blue-light/50 dark:bg-aws-ui-color-dark dark:shadow-black/35 dark:focus-within:ring-aws-font-color-dark/40 md:w-10/12 lg:w-4/6'
           )}>
           <div className="flex w-full">
             <Textarea
@@ -752,28 +748,14 @@ const InputChatContent = forwardRef<HTMLElement, Props>(
               ))}
             </div>
           )}
-          {props.canRegenerate && (
+          {props.canContinue && !props.disabledContinue && !props.disabled && (
             <div className="absolute -top-14 right-0 flex space-x-2">
-              {props.canContinue &&
-                !props.disabledContinue &&
-                !props.disabled && (
-                  <Button
-                    className="bg-aws-paper-light p-2 text-sm dark:bg-aws-paper-dark"
-                    outlined
-                    onClick={props.continueGenerate}>
-                    <PiArrowFatLineRight className="mr-2" />
-                    {t('button.continue')}
-                  </Button>
-                )}
               <Button
                 className="bg-aws-paper-light p-2 text-sm dark:bg-aws-paper-dark"
                 outlined
-                disabled={props.disabledRegenerate || props.disabled}
-                onClick={() => {
-                  props.onRegenerate(reasoningEnabled);
-                }}>
-                <PiArrowsCounterClockwise className="mr-2" />
-                {t('button.regenerate')}
+                onClick={props.continueGenerate}>
+                <PiArrowFatLineRight className="mr-2" />
+                {t('button.continue')}
               </Button>
             </div>
           )}

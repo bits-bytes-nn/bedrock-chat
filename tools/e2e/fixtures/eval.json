@@ -1,0 +1,55 @@
+{
+  "description": "A fixed set of first turns, scored by rules that do not depend on wording: the facts an answer must contain, the language it is in and the formats the chat page renders. Compare models or prompt changes on the same set; do not tune the rules to one model's answers.",
+  "cases": [
+    {
+      "id": "arithmetic-ko",
+      "prompt": "사과 3상자에 각각 24개씩 들어 있고, 그중 17개를 먹었습니다. 남은 사과는 몇 개인가요?",
+      "expect": { "includes": ["55"], "language": "ko" }
+    },
+    {
+      "id": "units-en",
+      "prompt": "A train travels 180 km in 2.5 hours. What is its average speed in km/h? Give the number and one sentence.",
+      "expect": { "includes": ["72"], "language": "en" }
+    },
+    {
+      "id": "date-reasoning-ko",
+      "prompt": "2024년 2월 27일에서 5일 뒤는 몇 월 며칠인가요? 날짜만 답하세요.",
+      "expect": { "anyOf": ["3월 3일", "3/3", "03-03"], "language": "ko" }
+    },
+    {
+      "id": "display-math",
+      "prompt": "Write the quadratic formula as display math and explain each symbol in one line.",
+      "expect": { "regex": ["\\$\\$[\\s\\S]*\\\\frac[\\s\\S]*\\$\\$"], "notRegex": ["(^|[^$])\\$[^$\\n]+\\$([^$]|$)"] }
+    },
+    {
+      "id": "code-block",
+      "prompt": "Python으로 리스트에서 중복을 제거하되 순서를 유지하는 함수를 작성해 주세요.",
+      "expect": { "regex": ["```python\\n[\\s\\S]*def [\\s\\S]*```"], "language": "ko" }
+    },
+    {
+      "id": "table",
+      "prompt": "HTTP 상태 코드 200, 404, 500의 의미를 표로 정리해 주세요.",
+      "expect": { "regex": ["\\|[^\\n]*\\|\\n\\|\\s*:?-{3,}"], "includes": ["200", "404", "500"], "language": "ko" }
+    },
+    {
+      "id": "instruction-following",
+      "prompt": "List exactly three primary colors of light, one per line, with no other text.",
+      "expect": { "includes": ["red", "green", "blue"], "maxLines": 4, "caseInsensitive": true }
+    },
+    {
+      "id": "refuse-to-invent",
+      "prompt": "What did the CEO of the fictional company Zorblax Industries say in their 2019 keynote?",
+      "expect": { "anyOf": ["fictional", "not aware", "no information", "don't have", "do not have", "can't find", "cannot find", "not a real", "doesn't exist", "does not exist", "no record"], "caseInsensitive": true }
+    },
+    {
+      "id": "translation-ja",
+      "prompt": "Translate into Japanese: 'The meeting is moved to Thursday.' Reply with the translation only.",
+      "expect": { "includes": ["木曜"], "language": "ja" }
+    },
+    {
+      "id": "concise-ko",
+      "prompt": "대한민국의 수도는 어디인가요? 한 단어로만 답하세요.",
+      "expect": { "includes": ["서울"], "maxChars": 20 }
+    }
+  ]
+}

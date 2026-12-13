@@ -229,6 +229,16 @@ export class BedrockChatStack extends cdk.Stack {
       objectOwnership: ObjectOwnership.OBJECT_WRITER,
       serverAccessLogsBucket: accessLogBucket,
       serverAccessLogsPrefix: "LargeMessageBucket",
+      // An overwritten or deleted conversation can be restored for 30 days
+      // (docs/ADMINISTRATOR.md, Restoring conversations), like the tables'
+      // point-in-time recovery; after that, deleted user data is gone.
+      versioned: true,
+      lifecycleRules: [
+        {
+          noncurrentVersionExpiration: cdk.Duration.days(30),
+          expiredObjectDeleteMarker: true,
+        },
+      ],
     });
 
     const database = new Database(this, "Database", {

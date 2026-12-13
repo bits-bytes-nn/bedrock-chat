@@ -49,7 +49,7 @@ const SwitchBedrockModel: React.FC<Props> = (props) => {
           leave="transition ease-in duration-150"
           leaveFrom="opacity-100 translate-y-0"
           leaveTo="opacity-0 translate-y-1">
-          <Listbox.Options className="absolute top-14 left-0 z-10 mt-0.5 max-h-96 w-[min(24rem,calc(100vw-2rem))] overflow-y-auto rounded-sm border border-aws-font-color-light/50 bg-white text-sm shadow-lg focus:outline-hidden dark:border-aws-font-color-dark/50 dark:bg-aws-ui-color-dark">
+          <Listbox.Options className="absolute top-14 left-1/2 z-10 -translate-x-1/2 mt-0.5 max-h-96 w-[min(24rem,calc(100vw-2rem))] overflow-y-auto rounded-sm border border-aws-font-color-light/50 bg-white text-sm shadow-lg focus:outline-hidden dark:border-aws-font-color-dark/50 dark:bg-aws-ui-color-dark">
             {groupedModels.map(([provider, models]) => (
               <div key={provider} role="group" aria-label={provider}>
                 <div className="sticky top-0 bg-white px-3 pt-2 pb-1 text-xs font-semibold tracking-wide text-dark-gray uppercase dark:bg-aws-ui-color-dark dark:text-aws-font-color-dark">

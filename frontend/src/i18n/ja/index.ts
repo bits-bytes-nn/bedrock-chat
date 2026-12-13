@@ -27,6 +27,7 @@ const translation: typeof en = {
       backChat: 'チャットに戻る',
     },
     model: {
+      retired: '{{model}}（提供終了）',
       'claude-v4.8-opus': {
         description:
           '複雑な推論、コーディング、長時間のエージェントタスク向けのOpusモデル。',

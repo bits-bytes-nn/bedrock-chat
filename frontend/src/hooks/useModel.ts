@@ -103,8 +103,12 @@ export const selectModelId = (
 
 /** The name of a model, or its ID for a model that is not offered any more. */
 export const useModelLabel = (modelId: Model | undefined): string => {
+  const { t } = useTranslation();
   const { data: globalConfig } = useGlobalConfig().getGlobalConfig();
-  return (modelId && globalConfig?.modelLabels[modelId]) || modelId || '';
+  const label = (modelId && globalConfig?.modelLabels[modelId]) || modelId || '';
+  return modelId && globalConfig?.retiredModels?.includes(modelId)
+    ? t('model.retired', { model: label })
+    : label;
 };
 
 const useModel = () => {

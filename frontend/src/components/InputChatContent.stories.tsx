@@ -20,7 +20,6 @@ const defaultProps = {
   isLoading: false,
   isNewChat: false,
   onSend: () => {},
-  onRegenerate: () => {},
   continueGenerate: () => {},
 };
 
@@ -29,7 +28,6 @@ export const Ideal = () => {
   return (
     <InputChatContent
       {...defaultProps}
-      canRegenerate={false}
       canContinue={false}
       reasoningEnabled={reasoningEnabled}
       onChangeReasoning={() => setReasoningEnabled(!reasoningEnabled)}
@@ -42,7 +40,6 @@ export const IdealLoading = () => {
   return (
     <InputChatContent
       {...defaultProps}
-      canRegenerate={false}
       canContinue={false}
       reasoningEnabled={reasoningEnabled}
       onChangeReasoning={() => setReasoningEnabled(!reasoningEnabled)}
@@ -56,7 +53,6 @@ export const IdealDisabled = () => {
   return (
     <InputChatContent
       {...defaultProps}
-      canRegenerate={false}
       canContinue={false}
       reasoningEnabled={reasoningEnabled}
       onChangeReasoning={() => setReasoningEnabled(!reasoningEnabled)}
@@ -70,7 +66,6 @@ export const WithRegenerate = () => {
   return (
     <InputChatContent
       {...defaultProps}
-      canRegenerate={true}
       canContinue={false}
       reasoningEnabled={reasoningEnabled}
       onChangeReasoning={() => setReasoningEnabled(!reasoningEnabled)}
@@ -83,7 +78,6 @@ export const WithContinue = () => {
   return (
     <InputChatContent
       {...defaultProps}
-      canRegenerate={true}
       canContinue={true}
       reasoningEnabled={reasoningEnabled}
       onChangeReasoning={() => setReasoningEnabled(!reasoningEnabled)}

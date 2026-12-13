@@ -163,12 +163,16 @@ def test_global_config_describes_the_selectable_models(client_as):
     assert set(body) == {
         "models",
         "modelLabels",
+        "retiredModels",
         "defaultModel",
         "logoPath",
         "searchEnabled",
     }
     # Keys are model IDs, not camelCase aliases.
     assert body["modelLabels"]["claude-v5.5-opus"] == "Claude 5.5 (Opus)"
+    # Old conversations on retired models show a name too.
+    assert body["modelLabels"]["claude-v3.5-sonnet"] == "Claude 3.5 (Sonnet)"
+    assert "claude-v3.5-sonnet" in body["retiredModels"]
 
 
 def test_search_without_the_bot_store_is_not_found(client_as):

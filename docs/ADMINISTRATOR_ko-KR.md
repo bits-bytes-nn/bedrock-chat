@@ -221,4 +221,13 @@ PYTHONPATH=. CONVERSATION_TABLE_NAME=... BOT_TABLE_NAME=... LARGE_MESSAGE_BUCKET
 
 이 스크립트는 봇 항목을 직접 삭제하므로, API를 통해 삭제할 때처럼 게시 진행 여부를 확인하지 않습니다. 이 사용자의 봇이 게시 중이 아닐 때 실행하고, 실행한 뒤 CloudFormation에 이 사용자 봇의 `ApiPublishmentStack*` 스택이 남아 있지 않은지 확인하세요.
 
-삭제한 항목은 테이블의 특정 시점 복구(PITR) 백업에 최대 35일 동안 남고, 사용량 분석 내보내기는 `usageAnalysisRetentionDays`가 지나면 만료됩니다. API 게시를 취소해도 클라이언트의 대화는 남으며, 봇을 삭제할 때 함께 삭제됩니다.
+삭제한 항목은 테이블의 특정 시점 복구(PITR) 백업에 최대 35일, 큰 메시지의 이전 버전은 30일 동안 남고, 사용량 분석 내보내기는 `usageAnalysisRetentionDays`가 지나면 만료됩니다. API 게시를 취소해도 클라이언트의 대화는 남으며, 봇을 삭제할 때 함께 삭제됩니다.
+
+## 대화 복구
+
+대화는 대화 테이블의 항목(`<user-id>`, `<user-id>#CONV#<conversation-id>`)이며, 큰 대화는 메시지를 큰 메시지 버킷의 `<user-id>/<conversation-id>/` 아래에 둡니다(항목의 `LargeMessagePath`). 둘 다 삭제되거나 덮어써진 뒤 일정 기간 복구할 수 있습니다.
+
+- 테이블은 특정 시점 복구(PITR, 35일)를 씁니다. 변경 전 시각으로 새 테이블에 복원하고(`aws dynamodb restore-table-to-point-in-time --source-table-name <table> --target-table-name <table>-restore --restore-date-time <time>`), 그 테이블에서 항목을 읽어 운영 테이블에 다시 쓴 뒤 복원한 테이블을 삭제합니다.
+- 큰 메시지 버킷은 이전 버전을 30일 동안 보관합니다. `aws s3api list-object-versions --bucket <bucket> --prefix <user-id>/<conversation-id>/`로 버전을 보고, 삭제를 되돌릴 때는 삭제 마커를 지우고(`aws s3api delete-object --bucket <bucket> --key <key> --version-id <삭제 마커 버전 ID>`), 이전 내용으로 돌릴 때는 그 버전을 현재 버전 위에 복사합니다(`aws s3api copy-object --bucket <bucket> --key <key> --copy-source <bucket>/<key>?versionId=<버전 ID>`).
+
+항목과 큰 메시지는 같은 시점의 것으로 복구해야 항목의 `LargeMessagePath`가 그 항목의 메시지를 가리킵니다.

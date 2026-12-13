@@ -407,29 +407,29 @@ MODELS = {
     for name, spec in MODELS.items()
 }
 
-# Models that Bedrock no longer offers. Their names stay valid so that existing
-# conversations and bots can be read, but they cannot be used for new messages.
-RETIRED_MODELS: frozenset[str] = frozenset(
-    {
-        "claude-v3-haiku",
-        "claude-v3-opus",
-        "claude-v3.5-haiku",
-        "claude-v3.5-sonnet",
-        "claude-v3.5-sonnet-v2",
-        "claude-v3.7-sonnet",
-        "claude-v4-opus",
-        "claude-v4-sonnet",
-        "claude-v4.1-opus",
-        "deepseek-r1",
-        "llama3-3-70b-instruct",
-        "mistral-7b-instruct",
-        "mixtral-8x7b-instruct",
-        "llama3-2-1b-instruct",
-        "llama3-2-3b-instruct",
-        "llama3-2-11b-instruct",
-        "llama3-2-90b-instruct",
-    }
-)
+# Models that Bedrock no longer offers, with their names for the chat page.
+# Their IDs stay valid so that existing conversations and bots can be read,
+# but they cannot be used for new messages.
+RETIRED_MODEL_LABELS: dict[str, str] = {
+    "claude-v3-haiku": "Claude 3 (Haiku)",
+    "claude-v3-opus": "Claude 3 (Opus)",
+    "claude-v3.5-haiku": "Claude 3.5 (Haiku)",
+    "claude-v3.5-sonnet": "Claude 3.5 (Sonnet)",
+    "claude-v3.5-sonnet-v2": "Claude 3.5 v2 (Sonnet)",
+    "claude-v3.7-sonnet": "Claude 3.7 (Sonnet)",
+    "claude-v4-opus": "Claude 4 (Opus)",
+    "claude-v4-sonnet": "Claude 4 (Sonnet)",
+    "claude-v4.1-opus": "Claude 4.1 (Opus)",
+    "deepseek-r1": "DeepSeek R1",
+    "llama3-3-70b-instruct": "Llama 3.3 70B Instruct",
+    "mistral-7b-instruct": "Mistral 7B Instruct",
+    "mixtral-8x7b-instruct": "Mixtral 8x7B Instruct",
+    "llama3-2-1b-instruct": "Llama 3.2 1B Instruct",
+    "llama3-2-3b-instruct": "Llama 3.2 3B Instruct",
+    "llama3-2-11b-instruct": "Llama 3.2 11B Instruct",
+    "llama3-2-90b-instruct": "Llama 3.2 90B Instruct",
+}
+RETIRED_MODELS: frozenset[str] = frozenset(RETIRED_MODEL_LABELS)
 
 
 MODEL_NAMES: tuple[str, ...] = (*MODELS, *sorted(RETIRED_MODELS))
