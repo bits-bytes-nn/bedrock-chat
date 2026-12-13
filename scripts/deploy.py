@@ -83,11 +83,17 @@ def main() -> None:
         fail(f"CI of {sha[:12]}: unfinished {unfinished}, failed {failed}")
     passed = runs
 
-    topic = run(
-        "aws", "cloudformation", "list-stack-resources", "--stack-name", CHAT_STACK,
-        "--query", "StackResourceSummaries[?ResourceType=='AWS::SNS::Topic'].PhysicalResourceId | [0]",
-        "--output", "text", *aws,
+    # JSON output: the CLI applies a text query to each page of the listing.
+    topics = json.loads(
+        run(
+            "aws", "cloudformation", "list-stack-resources", "--stack-name", CHAT_STACK,
+            "--query", "StackResourceSummaries[?ResourceType=='AWS::SNS::Topic'].PhysicalResourceId",
+            "--output", "json", *aws,
+        )
     )
+    if len(topics) != 1:
+        fail(f"expected one alarm topic in {CHAT_STACK}, found {len(topics)}")
+    topic = topics[0]
     confirmed = run(
         "aws", "sns", "get-topic-attributes", "--topic-arn", topic,
         "--query", "Attributes.SubscriptionsConfirmed", "--output", "text", *aws,
