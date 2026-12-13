@@ -86,3 +86,10 @@ def test_has_answer_text():
     assert not has_answer_text("<thinking>cut off", "thinking")
     assert has_answer_text("<thinking>x</thinking> 51", "thinking")
     assert has_answer_text("51", None)
+
+
+@pytest.mark.parametrize(
+    "text", ["<thi <thinking>x</thinking> y", "<\n<thinking>x</thinking>"]
+)
+def test_text_that_only_looks_like_a_tag_start_is_answer_text(text: str):
+    assert stream([text]) == [(False, text)]

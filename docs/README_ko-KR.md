@@ -309,7 +309,7 @@ npx cdk deploy --require-approval never --all
 ```
 
 > [!NOTE]
-> 배포 환경별 값은 Git이 무시하는 `cdk/cdk.context.json`에 두거나 `-c`로 넘기세요. `cdk.json`은 배포마다 다른 값인 `bedrockRegion`, `enableBotStore`, `dailyChatCostAlarmUsd`, `alarmEmail`을 일부러 정의하지 않으므로(기본값은 각각 `us-east-1`, `true`, `100`, 없음), 예를 들어 `cdk/cdk.context.json`에 `{"bedrockRegion": "ap-northeast-2", "enableBotStore": false}`를 두면 이후 모든 배포에 적용됩니다. 명령행 컨텍스트는 두 파일보다 우선하고, `cdk.context.json`의 값은 `cdk.json`에 같은 키가 있으면 적용되지 않습니다. 숫자와 `true`/`false` 값은 `-c`로 넘길 수 있지만, 목록과 객체(예: `allowedIpV4AddressRanges`)는 `cdk.json`이나 `--cdk-json-override`로 지정해야 합니다. 파라미터를 `parameter.ts`에서 가져오는 경우(`default` 항목이 있거나 `-c envName=...`을 지정한 경우)에는 `cdk.json`, `cdk.context.json`, `-c` 값이 모두 무시됩니다. `alarmEmail`을 어디에 둘지는 [알람과 API 요청 제한](#알람과-api-요청-제한)을 참고하세요.
+> 배포 환경별 값은 Git이 무시하는 `cdk/cdk.context.json`에 두거나 `-c`로 넘기세요. `cdk.json`은 배포마다 다른 값인 `bedrockRegion`, `enableBotStore`, `dailyChatCostAlarmUsd`, `alarmEmail`을 일부러 정의하지 않으므로(기본값은 각각 `us-east-1`, `true`, `100`, 없음), 예를 들어 `cdk/cdk.context.json`에 `{"bedrockRegion": "ap-northeast-2", "enableBotStore": false}`를 두면 이후 모든 배포에 적용됩니다. CDK는 이 파일에 조회 결과도 캐시하므로 `cdk context --clear`나 `--reset`을 실행하지 마세요. 다음 배포에서 값이 기본값으로 돌아갑니다. 명령행 컨텍스트는 두 파일보다 우선하고, `cdk.context.json`의 값은 `cdk.json`에 같은 키가 있으면 적용되지 않습니다. 숫자와 `true`/`false` 값은 `-c`로 넘길 수 있지만, 목록과 객체(예: `allowedIpV4AddressRanges`)는 `cdk.json`이나 `--cdk-json-override`로 지정해야 합니다. 파라미터를 `parameter.ts`에서 가져오는 경우(`default` 항목이 있거나 `-c envName=...`을 지정한 경우)에는 `cdk.json`, `cdk.context.json`, `-c` 값이 모두 무시됩니다. `alarmEmail`을 어디에 둘지는 [알람과 API 요청 제한](#알람과-api-요청-제한)을 참고하세요.
 
 - 다음과 같은 출력이 표시됩니다. 웹 앱의 URL은 `BedrockChatStack.FrontendURL`에 출력되므로 브라우저에서 접속하시기 바랍니다.
 

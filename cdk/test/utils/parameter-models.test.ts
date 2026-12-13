@@ -999,3 +999,13 @@ describe("defaultChatSearchEngine", () => {
     ).toThrow(ZodError);
   });
 });
+
+describe("IP ranges", () => {
+  test("are trimmed and lose blank entries", () => {
+    const result = resolveBedrockChatParameters(
+      createTestApp({ allowedIpV4AddressRanges: [" 10.0.0.0/8 ", ""] })
+    );
+
+    expect(result.allowedIpV4AddressRanges).toEqual(["10.0.0.0/8"]);
+  });
+});

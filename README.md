@@ -350,7 +350,7 @@ The traditional way to configure parameters is by editing the `cdk.json` file. T
 }
 ```
 
-To keep deployment-specific values out of Git, put keys that `cdk.json` does not define in `cdk/cdk.context.json`, which Git ignores, or pass them with `-c` when you deploy. `cdk.json` leaves out the values that differ by deployment, so that they can live there: `bedrockRegion`, `enableBotStore`, `dailyChatCostAlarmUsd` and `alarmEmail` (their defaults are `us-east-1`, `true`, `100` and none). For example, `{"bedrockRegion": "ap-northeast-2", "enableBotStore": false}` in `cdk/cdk.context.json` applies to every later deploy. Command-line context overrides both files; `cdk.context.json` applies only to keys that are not in `cdk.json`. None of these context values apply when the parameters come from `parameter.ts` (see below):
+To keep deployment-specific values out of Git, put keys that `cdk.json` does not define in `cdk/cdk.context.json`, which Git ignores, or pass them with `-c` when you deploy. `cdk.json` leaves out the values that differ by deployment, so that they can live there: `bedrockRegion`, `enableBotStore`, `dailyChatCostAlarmUsd` and `alarmEmail` (their defaults are `us-east-1`, `true`, `100` and none). For example, `{"bedrockRegion": "ap-northeast-2", "enableBotStore": false}` in `cdk/cdk.context.json` applies to every later deploy. The CDK also caches lookups in that file, so do not run `cdk context --clear` or `--reset` on it: the values go back to the defaults on the next deploy. Command-line context overrides both files; `cdk.context.json` applies only to keys that are not in `cdk.json`. None of these context values apply when the parameters come from `parameter.ts` (see below):
 
 ```sh
 npx cdk deploy --all -c bedrockRegion=ap-northeast-2

@@ -35,8 +35,11 @@ class ReasoningTagSplitter:
             index = self._pending.find(marker)
             if not self._inside:
                 # Answer text before an opening tag means no tag can follow.
-                before = (self._pending if index < 0 else self._pending[:index]).strip()
-                if before and not marker.startswith(before):
+                # Leading whitespace may come before a tag; anything else ends it.
+                before = (
+                    self._pending if index < 0 else self._pending[:index]
+                ).lstrip()
+                if before and not (index < 0 and marker.startswith(before)):
                     self._answered = True
                     break
             if index < 0:

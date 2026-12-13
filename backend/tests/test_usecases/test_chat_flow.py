@@ -304,6 +304,68 @@ class TestChatFlow(unittest.TestCase):
             [TextContentModel(content_type="text", body="The first half")],
         )
 
+    def test_nova_continuation_cut_off_while_reasoning_adds_no_tags(self):
+        # Nova keeps a reasoning-only answer as its tagged text.
+        answer_id = self.cut_off("c20", model="amazon-nova-pro")
+        with patch.object(
+            chat_usecase,
+            "converse_with_strands",
+            return_value=answer(
+                "<thinking>more", "max_tokens", model="amazon-nova-pro"
+            ),
+        ):
+            chat_usecase.chat(USER, self.continue_request("c20", answer_id))
+        stored = find_conversation_by_id(USER.id, "c20")
+        self.assertEqual(
+            stored.message_map[answer_id].content,
+            [TextContentModel(content_type="text", body="The first half")],
+        )
+
+    def test_reasoning_goes_back_only_to_the_model_that_wrote_it(self):
+        from app.repositories.models.conversation import ReasoningContentModel
+
+        def with_reasoning(model: str) -> MessageModel:
+            return MessageModel(
+                role="assistant",
+                content=[
+                    ReasoningContentModel(
+                        content_type="reasoning",
+                        text="why",
+                        signature="sig",
+                        redacted_content=b"",
+                    ),
+                    TextContentModel(content_type="text", body="answer"),
+                ],
+                model=model,
+                children=[],
+                parent="u",
+                create_time=0,
+                feedback=None,
+                used_chunks=None,
+                thinking_log=None,
+            )
+
+        user = MessageModel(
+            role="user",
+            content=[TextContentModel(content_type="text", body="q")],
+            model=MODEL,
+            children=["a"],
+            parent=None,
+            create_time=0,
+            feedback=None,
+            used_chunks=None,
+            thinking_log=None,
+        )
+        for model, kinds in [
+            ("grok-4.7", ["reasoning", "text"]),
+            ("gpt-6.2-sol", ["text"]),
+        ]:
+            messages = chat_usecase.trace_to_root(
+                "a", {"u": user, "a": with_reasoning("grok-4.7")}, for_model=model
+            )
+            with self.subTest(model=model):
+                self.assertEqual([c.content_type for c in messages[-1].content], kinds)
+
     def test_continued_agent_answer_keeps_its_tool_steps(self):
         def step(body: str) -> SimpleMessageModel:
             return SimpleMessageModel(

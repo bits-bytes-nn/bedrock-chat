@@ -32,6 +32,7 @@ from app.repositories.custom_bot import alias_exists, store_alias
 from app.repositories.models.conversation import (
     ConversationModel,
     MessageModel,
+    ReasoningContentModel,
     RelatedDocumentModel,
     SimpleMessageModel,
     TextContentModel,
@@ -247,10 +248,27 @@ def prepare_conversation(
     return (message_id, conversation, bot)
 
 
+def _without_reasoning(message: SimpleMessageModel) -> SimpleMessageModel:
+    return SimpleMessageModel(
+        role=message.role,
+        content=[
+            c for c in message.content if not isinstance(c, ReasoningContentModel)
+        ],
+    )
+
+
 def trace_to_root(
-    node_id: str | None, message_map: dict[str, MessageModel]
+    node_id: str | None,
+    message_map: dict[str, MessageModel],
+    for_model: str | None = None,
 ) -> list[SimpleMessageModel]:
-    """Trace message map from leaf node to root node."""
+    """Trace message map from leaf node to root node.
+
+    Args:
+        for_model: The model that the messages are sent to. Reasoning goes back
+            only to the model that wrote it: Bedrock rejects the signed reasoning
+            of another model and Claude rejects unsigned reasoning.
+    """
     result: list[SimpleMessageModel] = []
     if not node_id or node_id == "system":
         node_id = "instruction" if "instruction" in message_map else "system"
@@ -262,10 +280,12 @@ def trace_to_root(
             raise ValueError(f"Message tree has a cycle at {node_id}.")
         visited.add(node_id)
 
-        result.append(SimpleMessageModel.from_message_model(message=current_node))
+        foreign = for_model is not None and current_node.model != for_model
+        keep = _without_reasoning if foreign else (lambda m: m)
+        result.append(keep(SimpleMessageModel.from_message_model(message=current_node)))
         if current_node.thinking_log:
             result.extend(
-                log
+                keep(log)
                 for log in reversed(current_node.thinking_log)
                 if any(
                     isinstance(content, ToolUseContentModel)
@@ -415,6 +435,7 @@ def chat(
     messages = trace_to_root(
         node_id=node_id,
         message_map=message_map,
+        for_model=chat_input.message.model,
     )
 
     if chat_input.continue_generate:
@@ -550,6 +571,8 @@ def post_process_result(
     # Set message parent and generate assistant message ID
     message.parent = user_msg_id
 
+    # Text that a model wrote between its reasoning tags is no answer.
+    reasoning_tag = get_model_spec(message.model).reasoning_tag
     if chat_input.continue_generate:
         # The continued answer replaces the cut-off one under the same id, and
         # keeps its tool steps and feedback.
@@ -559,7 +582,8 @@ def post_process_result(
         message.content = (
             join_continuation(drop_partial_word(cut_off.content), message.content)
             if any(
-                isinstance(c, TextContentModel) and c.body.strip()
+                isinstance(c, TextContentModel)
+                and has_answer_text(c.body, reasoning_tag)
                 for c in message.content
             )
             else cut_off.content
@@ -595,7 +619,6 @@ def post_process_result(
 
     # An answer cut off before any text, e.g. while reasoning, has nothing to
     # continue from.
-    reasoning_tag = get_model_spec(message.model).reasoning_tag
     conversation.should_continue = stop_reason == "max_tokens" and any(
         isinstance(c, TextContentModel) and has_answer_text(c.body, reasoning_tag)
         for c in message.content

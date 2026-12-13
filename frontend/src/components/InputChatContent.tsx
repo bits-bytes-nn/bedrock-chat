@@ -46,6 +46,7 @@ import {
 } from '../utils/ConversionUtils';
 import useAttachmentApi from '../hooks/useAttachmentApi';
 import { useNewChatCount, usePageCount } from '../hooks/useChat';
+import { useParams } from 'react-router-dom';
 import {
   RESIZED_JPEG_QUALITY,
   getPastedImages,
@@ -252,6 +253,8 @@ const InputChatContent = forwardRef<HTMLElement, Props>(
     // new chat getting its address is not leaving.
     const pageCount = usePageCount();
     const newChatCount = useNewChatCount();
+    // Back and Forward between the new chats of two bots open no conversation.
+    const { botId: pageBotId } = useParams();
     useEffect(() => {
       return () => {
         setConvertingFiles((files) => {
@@ -261,7 +264,13 @@ const InputChatContent = forwardRef<HTMLElement, Props>(
         clearBase64EncodedImages();
         clearAttachedFiles();
       };
-    }, [pageCount, newChatCount, clearBase64EncodedImages, clearAttachedFiles]);
+    }, [
+      pageCount,
+      newChatCount,
+      pageBotId,
+      clearBase64EncodedImages,
+      clearAttachedFiles,
+    ]);
 
     const disabledSend = useMemo(() => {
       return (
