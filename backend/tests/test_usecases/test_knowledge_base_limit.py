@@ -223,3 +223,26 @@ class TestModifyChecksTheParsingModelAgainstTheBot(unittest.TestCase):
         validate.assert_called_once_with(
             modify_input.bedrock_knowledge_base, "anthropic.claude-haiku-4-5"
         )
+
+
+class TestParsingModelLists(unittest.TestCase):
+    def test_backend_cdk_and_frontend_offer_the_same_parsing_models(self):
+        import re
+        from pathlib import Path
+        from typing import get_args
+
+        from app.routes.schemas.bot_kb import type_kb_parsing_model
+
+        root = Path(__file__).resolve().parents[3]
+        cdk = (root / "cdk/lib/utils/bedrock-knowledge-base-args.ts").read_text()
+        switch = cdk[cdk.index("export const getParsingModel") :]
+        switch = switch[: switch.index("default:")]
+        frontend = (
+            root / "frontend/src/features/knowledgeBase/types/index.d.ts"
+        ).read_text()
+        union = frontend[frontend.index("export type ParsingModel") :]
+        union = union[: union.index(";")]
+
+        backend = set(get_args(type_kb_parsing_model))
+        self.assertEqual(set(re.findall(r'case "([^"]+)":', switch)), backend)
+        self.assertEqual(set(re.findall(r"'([^']+)'", union)), backend)

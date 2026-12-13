@@ -219,7 +219,10 @@ def _uses_dedicated_knowledge_base(
 # Parsing models that a knowledge base invokes through a global cross-Region
 # inference profile, as in getParsingModel of
 # cdk/lib/utils/bedrock-knowledge-base-args.ts.
-_GLOBAL_PROFILE_PARSING_MODELS = {"anthropic.claude-haiku-4-5"}
+_GLOBAL_PROFILE_PARSING_MODELS = {
+    "anthropic.claude-haiku-5-5",
+    "anthropic.claude-haiku-4-5",
+}
 
 
 def _validate_parsing_model(

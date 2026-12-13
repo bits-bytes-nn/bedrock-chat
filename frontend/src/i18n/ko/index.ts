@@ -883,6 +883,10 @@ const translation: typeof en = {
           label: '사용 안 함',
           hint: '고급 파싱을 적용하지 않습니다.',
         },
+        claude_haiku_5_5: {
+          label: 'Claude Haiku 5.5',
+          hint: 'Claude Haiku 5.5로 PDF와 이미지의 그림, 차트, 표까지 파싱합니다. Haiku 4.5보다 새 모델이고 가격은 10분의 1입니다.',
+        },
         claude_haiku_4_5: {
           label: 'Claude Haiku 4.5',
           hint: 'Claude Haiku 4.5로 PDF와 이미지의 그림, 차트, 표까지 파싱합니다.',

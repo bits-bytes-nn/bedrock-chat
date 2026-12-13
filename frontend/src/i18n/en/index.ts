@@ -883,6 +883,10 @@ How would you categorize this email?`,
           label: 'Disabled',
           hint: 'No advanced parsing will be applied.',
         },
+        claude_haiku_5_5: {
+          label: 'Claude Haiku 5.5',
+          hint: 'Use Claude Haiku 5.5 to parse figures, charts and tables in PDF files and images. Newer than Haiku 4.5 and a tenth of its price.',
+        },
         claude_haiku_4_5: {
           label: 'Claude Haiku 4.5',
           hint: 'Use Claude Haiku 4.5 to parse figures, charts and tables in PDF files and images.',
