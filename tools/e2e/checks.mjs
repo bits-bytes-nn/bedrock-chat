@@ -205,6 +205,63 @@ export const evaluate = async ({ endpoints, session, models }) => {
   return failures;
 };
 
+/**
+ * The history page: the title filter finds a chat, and its Markdown export
+ * holds the question and the answer.
+ */
+export const history = async ({ endpoints, session }) => {
+  const { page, token, consoleErrors } = session;
+  const call = api(endpoints.apiUrl, token);
+  const failures = [];
+  const id = ulid();
+  const title = `e2e export ${id.slice(-6)}`;
+  try {
+    const answer = await post(endpoints.wsUrl, token, {
+      conversationId: id,
+      message: userMessage('claude-v5.5-haiku', 'What is 6 times 7? Answer with the number only.', null),
+      enableReasoning: false,
+    });
+    if (answer.error) return [`answer: ${answer.error}`];
+    await call('PATCH', `/conversation/${id}/title`, { newTitle: title });
+    // The save dialog cannot be driven headless; the page falls back to a download.
+    await page.addInitScript(() => {
+      delete window.showSaveFilePicker;
+    });
+    await page.goto(`${endpoints.appUrl}/conversations`);
+    const filter = page.getByPlaceholder('Filter by title...');
+    if (await filter.count()) {
+      await filter.fill(title.toUpperCase());
+      await page.getByRole('button', { name: title, exact: true }).waitFor({ timeout: 30_000 }).catch(() => failures.push('the filter does not find the chat'));
+      await filter.fill('no chat has this title');
+      if (await page.getByRole('button', { name: title, exact: true }).count()) failures.push('the filter shows a chat that does not match');
+      await filter.fill(title);
+    }
+    const download = page.waitForEvent('download', { timeout: 30_000 }).catch(() => undefined);
+    try {
+      // The history row (the drawer lists the chat too).
+      const row = page.locator('.group', { has: page.getByRole('button', { name: title, exact: true }) });
+      await row.hover({ timeout: 30_000 });
+      await row.getByRole('button', { name: 'Export as Markdown' }).click({ timeout: 10_000 });
+    } catch (error) {
+      failures.push(`export button: ${error.message.split('\n')[0]}`);
+    }
+    const file = await download;
+    if (!file) {
+      failures.push('no Markdown download');
+    } else {
+      const text = readFileSync(await file.path(), 'utf8');
+      if (!text.startsWith(`# ${title}`) || !text.includes('6 times 7') || !text.includes('42')) {
+        failures.push(`unexpected export: ${JSON.stringify(text.slice(0, 120))}`);
+      }
+      if (file.suggestedFilename() !== `${title}.md`) failures.push(`file name ${file.suggestedFilename()}`);
+    }
+  } finally {
+    await call('DELETE', `/conversation/${id}`).catch(() => {});
+  }
+  if (consoleErrors.length) failures.push(`console errors: ${consoleErrors.slice(0, 3).join(' | ')}`);
+  return failures;
+};
+
 /** With the bot store off, no search entry points and no failing requests. */
 export const searchOff = async ({ endpoints, session }) => {
   const { page, consoleErrors, failedRequests } = session;
