@@ -477,6 +477,20 @@ class BotModel(BaseModel):
             None,
         )
 
+    def checks_grounding(self) -> bool:
+        """Whether its guardrail checks answers against its knowledge base.
+
+        The check needs the retrieved passages next to the question, so such a
+        bot retrieves before it answers instead of offering the knowledge tool.
+        """
+        guardrail = self.bedrock_guardrails
+        return (
+            self.has_knowledge()
+            and guardrail is not None
+            and guardrail.is_guardrail_enabled
+            and (guardrail.grounding_threshold > 0 or guardrail.relevance_threshold > 0)
+        )
+
     def is_agent_enabled(self) -> bool:
         # Always consider agents active, even if they have a knowledge base
         return len(self.agent.tools) > 0 or self.has_knowledge()
