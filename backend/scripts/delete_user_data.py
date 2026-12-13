@@ -1,7 +1,7 @@
 """Delete the data of a user, for example after removing them from Cognito.
 
-Deletes the user's conversations (with large messages and related documents) and
-every bot-table item of the user. Deleting a bot item triggers the removal stream,
+Deletes the user's conversations (with large messages and related documents), their
+settings and every bot-table item of the user. Deleting a bot item triggers the removal stream,
 which deletes the bot's knowledge base stack, documents, secrets, published API and
 its conversations. Other users who use this user's shared bots lose access to them.
 
@@ -25,6 +25,7 @@ from app.repositories.conversation import (
     delete_conversation_by_user_id,
     find_conversation_by_user_id,
 )
+from app.repositories.user_settings import delete_user_settings
 from boto3.dynamodb.conditions import Key
 
 logger = logging.getLogger("delete_user_data")
@@ -67,6 +68,7 @@ def main() -> None:
         return
 
     delete_conversation_by_user_id(args.user_id)
+    delete_user_settings(args.user_id)
     with get_bot_table_client().batch_writer() as writer:
         for key in bot_keys:
             writer.delete_item(Key=key)

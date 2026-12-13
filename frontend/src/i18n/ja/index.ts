@@ -670,7 +670,17 @@ const translation: typeof en = {
         },
       ],
     },
+    customInstructions: {
+      title: 'カスタム指示',
+      description: '新しいチャットごとにアシスタントが知っておくべきことと回答の仕方を書きます。変更はその後に始めるチャットから適用されます。',
+      label: '指示',
+      placeholder: '例: AI/ML コンサルタントです。日本語で簡潔に、事実には出典を付けて答えてください。',
+      count: '{{count, number}} / {{max, number}} 文字',
+      saved: '保存しました。新しいチャットからこの指示を使います。',
+    },
     button: {
+      save: '保存',
+      customInstructions: 'カスタム指示',
       copy: 'コピー',
       edit: '編集',
       feedback: 'フィードバック',
@@ -1019,6 +1029,7 @@ const translation: typeof en = {
       clearConversations: '会話をすべて削除できませんでした。',
       loadFailed:
         'データを読み込めませんでした。ページを再読み込みしてもう一度お試しください。',
+      saveFailed: '保存できませんでした。もう一度お試しください。',
       searchFailed: '検索できませんでした。もう一度お試しください。',
       feedbackFailed: 'フィードバックを送信できませんでした。もう一度お試しください。',
       updateTitle: '会話の名前を変更できませんでした。もう一度お試しください。',

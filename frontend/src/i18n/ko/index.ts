@@ -667,7 +667,17 @@ const translation: typeof en = {
         },
       ],
     },
+    customInstructions: {
+      title: '맞춤 지시문',
+      description: '모든 새 대화에서 어시스턴트가 알아야 할 나에 대한 정보와 답변 방식을 적습니다. 바꾼 내용은 그 뒤에 시작하는 대화부터 적용됩니다.',
+      label: '지시문',
+      placeholder: '예: 저는 AI/ML 컨설턴트입니다. 한국어로 간결하게 답하고, 사실에는 출처를 붙여 주세요.',
+      count: '{{count, number}} / {{max, number}}자',
+      saved: '저장했습니다. 새 대화부터 이 지시문을 씁니다.',
+    },
     button: {
+      save: '저장',
+      customInstructions: '맞춤 지시문',
       copy: '복사',
       edit: '편집',
       feedback: '피드백',
@@ -1014,6 +1024,7 @@ const translation: typeof en = {
       clearConversations: '대화를 모두 삭제하지 못했습니다.',
       loadFailed:
         '데이터를 불러오지 못했습니다. 페이지를 새로 고친 뒤 다시 시도하세요.',
+      saveFailed: '저장하지 못했습니다. 다시 시도하세요.',
       searchFailed: '검색하지 못했습니다. 다시 시도하세요.',
       feedbackFailed: '피드백을 보내지 못했습니다. 다시 시도하세요.',
       updateTitle: '대화 이름을 바꾸지 못했습니다. 다시 시도하세요.',

@@ -61,6 +61,7 @@ type Props = BaseProps & {
   onClearConversations: () => void;
   onSelectLanguage: () => void;
   onClickDrawerOptions: () => void;
+  onClickCustomInstructions: () => void;
 };
 
 type ItemProps = BaseProps & {
@@ -584,6 +585,7 @@ const Drawer: React.FC<Props> = (props) => {
               onSelectLanguage={props.onSelectLanguage}
               onClearConversations={props.onClearConversations}
               onClickDrawerOptions={props.onClickDrawerOptions}
+              onClickCustomInstructions={props.onClickCustomInstructions}
             />
           </div>
         </nav>

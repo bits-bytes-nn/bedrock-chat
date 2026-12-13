@@ -352,6 +352,16 @@ class TestChatInputValidation(unittest.TestCase):
 
 
 class TestPrepareConversation(unittest.TestCase):
+    def setUp(self):
+        # A new conversation takes the user's custom instructions; none here.
+        from app.repositories.user_settings import UserSettingsModel
+
+        patcher = patch.object(
+            chat_usecase, "find_user_settings", return_value=UserSettingsModel()
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def chat_input(self, bot_id=None, message_id=None, body="hi"):
         from app.routes.schemas.conversation import ChatInput
 

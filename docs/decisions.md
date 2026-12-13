@@ -13,7 +13,10 @@ Do not propose these again without new evidence or the operator asking.
   daily chat cost alarm (10 USD in this deployment) watches the spending. This
   is an exception to OPS-1, which asks for a budget per product project.
 - No MFA, and refresh tokens keep Cognito's default of 30 days.
-- No custom instructions and no memory across conversations for now.
+- Custom instructions, as recommended: the user's own instructions for every
+  new chat, taken into a conversation when it starts. No memory across
+  conversations for now (wrong facts, injected "remember this" text, and a
+  review UI, for little gain over the instructions).
 
 ## 2026-12-13: OPS-1 adoption and its exceptions
 

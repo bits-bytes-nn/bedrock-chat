@@ -72,6 +72,7 @@ export const Admin: Story = () => {
       onClearConversations={() => {}}
       onSelectLanguage={() => {}}
       onClickDrawerOptions={() => {}}
+      onClickCustomInstructions={() => {}}
     />
   );
 };
@@ -89,6 +90,7 @@ export const NonAdmin: Story = () => {
       onClearConversations={() => {}}
       onSelectLanguage={() => {}}
       onClickDrawerOptions={() => {}}
+      onClickCustomInstructions={() => {}}
     />
   );
 };

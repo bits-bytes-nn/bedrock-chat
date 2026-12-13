@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Button from './Button';
 import {
   PiList,
+  PiNotePencil,
   PiSidebar,
   PiSignOut,
   PiTranslate,
@@ -19,6 +20,7 @@ type Props = BaseProps & {
   onSignOut: () => void;
   onSelectLanguage: () => void;
   onClickDrawerOptions: () => void;
+  onClickCustomInstructions: () => void;
   onClearConversations: () => void;
 };
 
@@ -111,6 +113,17 @@ const MenuSettings: React.FC<Props> = (props) => {
             }}>
             <PiSidebar className="mr-2" />
             {t('button.drawerOption')}
+          </button>
+
+          <button
+            type="button"
+            className="flex w-full cursor-pointer items-center p-2 text-left hover:bg-aws-sea-blue-hover-light dark:hover:bg-aws-paper-dark"
+            onClick={() => {
+              setIsOpen(false);
+              props.onClickCustomInstructions();
+            }}>
+            <PiNotePencil className="mr-2" />
+            {t('button.customInstructions')}
           </button>
 
           <button

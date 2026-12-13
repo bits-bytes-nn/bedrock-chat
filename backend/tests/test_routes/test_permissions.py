@@ -180,3 +180,29 @@ def test_search_without_the_bot_store_is_not_found(client_as):
         response = client.get("/conversations/search", params={"query": "x"})
 
     assert response.status_code == 404
+
+
+def test_user_settings_belong_to_the_signed_in_user(client_as):
+    from app.routes import user_settings as route
+
+    stored = {}
+    with (
+        patch.object(
+            route, "store_user_settings", side_effect=lambda u, s: stored.update({u: s})
+        ),
+        patch.object(
+            route,
+            "find_user_settings",
+            side_effect=lambda u: stored.get(u, route.UserSettingsModel()),
+        ),
+    ):
+        client = client_as(NO_GROUPS)
+        # Not routed to /user/{user_id}.
+        assert client.get("/user/settings").json() == {"customInstructions": ""}
+        saved = client.put(
+            "/user/settings", json={"customInstructions": "  Be brief.  "}
+        )
+        assert saved.status_code == 200
+        assert stored[NO_GROUPS.id].custom_instructions == "Be brief."
+        too_long = client.put("/user/settings", json={"customInstructions": "x" * 3001})
+    assert too_long.status_code == 422

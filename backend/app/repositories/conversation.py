@@ -83,6 +83,8 @@ def _put_conversation(user_id: str, conversation: ConversationModel, threshold: 
 
     if conversation.bot_id:
         item_params["BotId"] = conversation.bot_id
+    if conversation.user_instructions:
+        item_params["UserInstructions"] = conversation.user_instructions
 
     message_map = {
         k: v.model_dump(by_alias=True) for k, v in conversation.message_map.items()
@@ -290,6 +292,7 @@ def find_conversation_by_id(user_id: str, conversation_id: str) -> ConversationM
         last_message_id=item["LastMessageId"],
         bot_id=item["BotId"] if "BotId" in item else None,
         should_continue=item.get("ShouldContinue", False),
+        user_instructions=item.get("UserInstructions", ""),
         version=int(item.get("Version", 0)),
     )
     conv.mark_stored()

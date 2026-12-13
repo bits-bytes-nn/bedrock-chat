@@ -208,7 +208,7 @@ DLQ 메시지에는 DynamoDB 스트림의 위치만 있고 봇 정보는 없습�
 
 ## 사용자 데이터 삭제
 
-Cognito에서 사용자를 삭제해도 그 사용자의 대화와 봇은 삭제되지 않습니다. 이를 삭제하려면 `backend`에서 [delete_user_data.py](../backend/scripts/delete_user_data.py)를 실행하세요. 테이블 이름과 대용량 메시지 버킷은 `BedrockChatStack` 출력에서 확인합니다.
+Cognito에서 사용자를 삭제해도 그 사용자의 대화, 설정(맞춤 지시문), 봇은 삭제되지 않습니다. 이를 삭제하려면 `backend`에서 [delete_user_data.py](../backend/scripts/delete_user_data.py)를 실행하세요. 테이블 이름과 대용량 메시지 버킷은 `BedrockChatStack` 출력에서 확인합니다.
 
 ```sh
 PYTHONPATH=. CONVERSATION_TABLE_NAME=... BOT_TABLE_NAME=... LARGE_MESSAGE_BUCKET=... REGION=... \

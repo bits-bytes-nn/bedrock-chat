@@ -116,6 +116,46 @@ class TestChatFlow(unittest.TestCase):
         self.assertRegex(first, r"Today's date is \d{4}-\d{2}-\d{2}")
         self.assertIn("$$", first)
 
+    def test_custom_instructions_hold_for_the_conversation(self):
+        # Taken when the conversation starts, so a later change does not alter
+        # the prompt of a conversation (and its cache).
+        from app.repositories.user_settings import UserSettingsModel
+
+        with (
+            patch.object(
+                chat_usecase,
+                "find_user_settings",
+                return_value=UserSettingsModel(custom_instructions="Be brief."),
+            ),
+            patch.object(
+                chat_usecase, "converse_with_strands", return_value=answer("Hi")
+            ) as converse,
+        ):
+            chat_usecase.chat(USER, chat_input("c23", None, "Hello"))
+        self.assertIn(
+            "The user's own instructions for every chat:\nBe brief.",
+            converse.call_args.kwargs["instructions"],
+        )
+
+        stored = find_conversation_by_id(USER.id, "c23")
+        with (
+            patch.object(
+                chat_usecase,
+                "find_user_settings",
+                return_value=UserSettingsModel(custom_instructions="Be long."),
+            ),
+            patch.object(
+                chat_usecase, "converse_with_strands", return_value=answer("Again")
+            ) as converse,
+        ):
+            chat_usecase.chat(USER, chat_input("c23", stored.last_message_id, "More"))
+        self.assertTrue(
+            any("Be brief." in i for i in converse.call_args.kwargs["instructions"])
+        )
+        self.assertFalse(
+            any("Be long." in i for i in converse.call_args.kwargs["instructions"])
+        )
+
     def test_tells_the_model_to_search_the_knowledge_base(self):
         bot = MagicMock(
             id="bot",

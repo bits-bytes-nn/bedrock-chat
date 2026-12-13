@@ -26,6 +26,7 @@ import DialogConfirmClearConversations from '../components/DialogConfirmClearCon
 import DialogSelectLanguage from '../components/DialogSelectLanguage';
 import useLocalStorage from '../hooks/useLocalStorage';
 import DialogDrawerOptions from '../components/DialogDrawerOptions';
+import DialogCustomInstructions from '../components/DialogCustomInstructions';
 import useSnackbar from '../hooks/useSnackbar';
 
 type Props = BaseProps & {
@@ -114,6 +115,8 @@ const AppContent: React.FC<Props> = (props) => {
 
   const [isOpenSelectLanguage, setIsOpenSelectLanguage] = useState(false);
   const [isOpenDrawerOptions, setIsOpenDrawerOptions] = useState(false);
+  const [isOpenCustomInstructions, setIsOpenCustomInstructions] =
+    useState(false);
   const { drawerOptions, setDrawerOptions } = useDrawer();
 
   return (
@@ -148,6 +151,7 @@ const AppContent: React.FC<Props> = (props) => {
         onClickDrawerOptions={() => {
           setIsOpenDrawerOptions(true);
         }}
+        onClickCustomInstructions={() => setIsOpenCustomInstructions(true)}
       />
       <DialogConfirmDeleteChat
         isOpen={isOpenDeleteChat}
@@ -174,6 +178,10 @@ const AppContent: React.FC<Props> = (props) => {
         onClose={() => {
           setIsOpenSelectLanguage(false);
         }}
+      />
+      <DialogCustomInstructions
+        isOpen={isOpenCustomInstructions}
+        onClose={() => setIsOpenCustomInstructions(false)}
       />
       <DialogDrawerOptions
         isOpen={isOpenDrawerOptions}
