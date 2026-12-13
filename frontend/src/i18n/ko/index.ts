@@ -950,7 +950,7 @@ const translation: typeof en = {
         api_unpublishing:
           '이전 API를 삭제하는 중입니다. 삭제가 끝난 뒤 다시 게시하세요.',
       },
-      answerResponse: '응답 중 오류가 발생했습니다.',
+      answerResponse: '답변을 끝내지 못했습니다. 다시 보내기를 눌러 다시 시도하세요.',
       notFoundConversation: '지정한 채팅이 없어 새 채팅 화면을 표시했습니다.',
       notFoundPage: '찾으시는 페이지를 찾을 수 없습니다.',
       cannotAccessBot: '이 봇에 접근할 수 없어 새 채팅으로 이동했습니다.',
@@ -959,11 +959,11 @@ const translation: typeof en = {
         restore: '첫 페이지로 이동',
       },
       predict: {
-        general: '답변을 생성하는 중 오류가 발생했습니다.',
+        general: '답변을 만들지 못했습니다. 다시 보내기를 눌러 다시 시도하세요.',
         throttled: '모델에 요청이 너무 많습니다. 잠시 후 다시 시도하세요.',
         model_unavailable:
           '선택한 모델을 사용할 수 없습니다. 다른 모델을 선택하세요.',
-        model_error: '모델이 요청을 처리하지 못했습니다.',
+        model_error: '모델이 요청을 처리하지 못했습니다. 다시 보내거나, 새 대화에서 다른 모델을 고르세요.',
         bot_not_found: '봇을 찾을 수 없습니다. 삭제되었을 수 있습니다.',
         invalid_request: '요청이 올바르지 않습니다.',
         generation_failed: '답변을 생성하지 못했습니다. 다시 시도하세요.',
@@ -1093,6 +1093,7 @@ const translation: typeof en = {
       },
       card: {
         label: '추론 과정',
+        length: '{{count, number}}자',
       },
     },
   },

@@ -1,3 +1,10 @@
+import rehypeDisplayMath from '../utils/rehypeDisplayMath';
+import {
+  citedSourceIds,
+  endsInsideLiteral,
+  isCitedSource,
+  replaceCitations,
+} from '../utils/CitationUtils';
 import React, { ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { BaseProps } from '../@types/common';
 import Markdown, { MarkdownHooks, Options as MarkdownOptions } from 'react-markdown';
@@ -103,32 +110,36 @@ const ChatMessageMarkdown: React.FC<Props> = ({
   messageId,
 }) => {
   const { t } = useTranslation();
-  const sourceIds = useMemo(() => (
-    [...new Set(Array.from(
-      children.matchAll(/\[\^(?<sourceId>[\w!?/+\-_~=;.,*&@#$%]+?)\]/g),
-      match => match.groups!.sourceId,
-    ))]
-  ), [children]);
+  // While the related documents load, every [^id] outside code counts.
+  const isSource = useMemo(
+    () => isCitedSource(relatedDocuments, messageId),
+    [relatedDocuments, messageId]
+  );
+  const normalized = useMemo(() => normalizeMathDelimiters(children), [children]);
+  const sourceIds = useMemo(
+    () => citedSourceIds(normalized, isSource),
+    [normalized, isSource]
+  );
 
   const chatWaitingSymbol = useMemo(() => t('app.chatWaitingSymbol'), [t]);
   const text = useMemo(() => {
-    const textRemovedIncompleteCitation = normalizeMathDelimiters(children).replace(
-      /\[\^[^\]]*?$/,
-      '[^'
-    );
-    let textReplacedSourceId = textRemovedIncompleteCitation.replace(
-      /\[\^(?<sourceId>[\w!?/+\-_~=;.,*&@#$%]+?)\]/g,
-      (_, sourceId) => {
-        const index = sourceIds.indexOf(sourceId);
-        if (index === -1) {
-          return '';
-        }
-        return `[^${index + 1}]`
-      },
+    // A citation still being streamed shows as its start only.
+    const textRemovedIncompleteCitation = isStreaming
+      ? normalized.replace(/\[\^[^\]\s]*?$/, '[^')
+      : normalized;
+    let textReplacedSourceId = replaceCitations(
+      textRemovedIncompleteCitation,
+      isSource,
+      (sourceId) => `[^${sourceIds.indexOf(sourceId) + 1}]`
     );
 
-    // Inside unclosed math, the cursor would be rendered as part of the formula.
-    if (isStreaming && !endsInsideMath(textReplacedSourceId)) {
+    // At the end of code or math, the cursor would be rendered as part of it.
+    if (
+      isStreaming &&
+      !endsInsideLiteral(textReplacedSourceId) &&
+      // Inline $$ still open: not math for the parser until it closes.
+      !endsInsideMath(textReplacedSourceId)
+    ) {
       textReplacedSourceId += chatWaitingSymbol;
     }
 
@@ -138,7 +149,7 @@ const ChatMessageMarkdown: React.FC<Props> = ({
     }
 
     return textReplacedSourceId;
-  }, [children, isStreaming, sourceIds, chatWaitingSymbol]);
+  }, [normalized, isStreaming, isSource, sourceIds, chatWaitingSymbol]);
 
   type RemarkPlugins = Exclude<MarkdownOptions['remarkPlugins'], null | undefined>
   const remarkPlugins = useMemo((): RemarkPlugins => [
@@ -150,6 +161,7 @@ const ChatMessageMarkdown: React.FC<Props> = ({
 
   type RehypePlugins = Exclude<MarkdownOptions['rehypePlugins'], null | undefined>
   const rehypePlugins = useMemo((): RehypePlugins => [
+    rehypeDisplayMath,
     rehypeKatex,
     [
       rehypeExternalLinks, {
@@ -160,7 +172,7 @@ const ChatMessageMarkdown: React.FC<Props> = ({
   ], []);
 
   // Mermaid is large, so load it only for messages that contain a diagram.
-  const hasMermaid = children.includes('```mermaid');
+  const hasMermaid = /^(```|~~~)mermaid/m.test(children);
   const [rehypeMermaid, setRehypeMermaid] = useState<
     typeof import('rehype-mermaid').default | null
   >(null);
@@ -233,16 +245,19 @@ const ChatMessageMarkdown: React.FC<Props> = ({
   type Components = Exclude<MarkdownOptions['components'], null | undefined>
   type CodeComponent = Exclude<Components['code'], keyof JSX.IntrinsicElements | undefined>;
   const Code = useCallback<CodeComponent>(function ({ node: _node, className, children, ref: _ref, ...props }) {
-    const match = /language-(\w+)/.exec(className || '');
-    const codeText = onlyText(children).replace(/\n$/, '');
+    const language = /language-(\S+)/.exec(className || '')?.[1];
+    const rawText = onlyText(children);
+    // A fenced block ends with a newline in the tree; inline code never does.
+    const isBlock = language !== undefined || rawText.endsWith('\n');
+    const codeText = rawText.replace(/\n$/, '');
 
-    return match ? (
-      <CopyToClipboard codeText={codeText}>
+    return isBlock ? (
+      <CopyToClipboard codeText={codeText} language={language}>
         <SyntaxHighlighter
           {...props}
           children={codeText}
           style={vscDarkPlus}
-          language={match[1]}
+          language={language ?? 'text'}
           PreTag="div"
           wrapLongLines={true}
           customStyle={{
@@ -370,17 +385,23 @@ const ChatMessageMarkdown: React.FC<Props> = ({
 const CopyToClipboard = ({
   children,
   codeText,
+  language,
 }: {
   children: React.ReactNode;
   codeText: string;
+  language?: string;
 }) => {
+  // A header row, so that the buttons do not cover the first line of code.
   return (
-    <div className="relative max-w-full overflow-hidden">
-      {children}
-      <div className="absolute right-2 top-2 flex gap-0">
-        <ButtonDownload text={codeText} />
-        <ButtonCopy text={codeText} />
+    <div className="max-w-full overflow-hidden rounded-sm">
+      <div className="flex items-center justify-between bg-[#2d2d2d] px-3 py-0.5 text-xs text-[#d4d4d4]">
+        <span>{language ?? ''}</span>
+        <div className="flex gap-0">
+          <ButtonDownload text={codeText} />
+          <ButtonCopy text={codeText} />
+        </div>
       </div>
+      {children}
     </div>
   );
 };

@@ -25,3 +25,22 @@ describe('ChatMessageMarkdown images', () => {
     expect(html).toContain('dot');
   });
 });
+
+describe('ChatMessageMarkdown citations', () => {
+  it('keeps character classes in code and numbers real citations', () => {
+    const html = render(
+      'Strip it [^t@0].\n\n```python\nre.sub(r"[^a-z0-9]", "", s)\n```'
+    );
+    expect(html).toContain('[^a-z0-9]');
+    expect(html).toContain('[1]');
+  });
+});
+
+describe('ChatMessageMarkdown math', () => {
+  it('shows a stand-alone bracket formula as display math only', () => {
+    expect(render('Energy:\n\n\\[ E = mc^2 \\]\n\nDone.')).toContain(
+      'katex-display'
+    );
+    expect(render('1. Step \\[ a^2 \\] here')).not.toContain('katex-display');
+  });
+});

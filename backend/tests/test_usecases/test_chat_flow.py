@@ -104,6 +104,17 @@ class TestChatFlow(unittest.TestCase):
         stored = find_conversation_by_id(USER.id, "c2")
         self.assertEqual(len(stored.message_map["system"].children), 2)
 
+    def test_every_chat_gets_the_date_and_the_rendering_rules(self):
+        request = chat_input("c22", None, "What day is it?")
+        with patch.object(
+            chat_usecase, "converse_with_strands", return_value=answer("Sunday")
+        ) as converse:
+            chat_usecase.chat(USER, request)
+
+        first = converse.call_args.kwargs["instructions"][0]
+        self.assertRegex(first, r"Today's date is \d{4}-\d{2}-\d{2}")
+        self.assertIn("$$", first)
+
     def test_tells_the_model_to_search_the_knowledge_base(self):
         bot = MagicMock(
             id="bot",

@@ -952,7 +952,7 @@ const translation: typeof en = {
         api_unpublishing:
           '以前の API を削除しています。削除が完了してから再度公開してください。',
       },
-      answerResponse: '回答中にエラーが発生しました。',
+      answerResponse: '回答を完了できませんでした。再送信を押してもう一度お試しください。',
       notFoundConversation:
         '指定のチャットは存在しないため、新規チャット画面を表示しました。',
       notFoundPage: 'お探しのページが見つかりませんでした。',
@@ -961,12 +961,12 @@ const translation: typeof en = {
         restore: 'TOPページに戻る',
       },
       predict: {
-        general: '推論中にエラーが発生しました。',
+        general: '回答を生成できませんでした。再送信を押してもう一度お試しください。',
         throttled:
           'モデルへのリクエストが多すぎます。しばらくしてからもう一度お試しください。',
         model_unavailable:
           '選択したモデルは利用できません。別のモデルを選択してください。',
-        model_error: 'モデルがリクエストを処理できませんでした。',
+        model_error: 'モデルがリクエストを処理できませんでした。再送信するか、新しいチャットで別のモデルを選んでください。',
         bot_not_found: 'ボットが見つかりません。削除された可能性があります。',
         invalid_request: 'リクエストが正しくありません。',
         generation_failed:
@@ -1101,6 +1101,7 @@ const translation: typeof en = {
       },
       card: {
         label: '思考過程',
+        length: '{{count, number}} 文字',
       },
     },
   },

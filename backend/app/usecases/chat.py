@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 import logging
 from typing import Callable, Literal
 
@@ -17,6 +18,7 @@ from app.strands_integration.reasoning_tags import has_answer_text
 from mypy_boto3_bedrock_runtime.type_defs import MessageTypeDef
 from app.prompt import (
     CONTINUE_PROMPT,
+    get_base_instructions,
     KNOWLEDGE_BASE_PROMPT,
     build_rag_prompt,
     get_prompt_to_cite_tool_results,
@@ -349,15 +351,13 @@ def chat(
     )
 
     message_map = conversation.message_map
-    instructions: list[str] = (
-        [
+    instructions: list[str] = [get_base_instructions(datetime.now(timezone.utc).date())]
+    if "instruction" in message_map:
+        instructions.extend(
             content.body
             for content in message_map["instruction"].content
             if isinstance(content, TextContentModel)
-        ]
-        if "instruction" in message_map
-        else []
-    )
+        )
 
     related_documents: list[RelatedDocumentModel] = []
     search_results: list[SearchResult] = []
