@@ -19,10 +19,6 @@ export const BotStoreLanguageSchema = z.enum([
   "ms",
 ]);
 
-/**
- * A boolean from cdk.json or parameter.ts, or "true" or "false" from a `-c` option,
- * which the CDK CLI passes as a string. Anything else is rejected.
- */
 const ALL_IPV6 = [
   "0000:0000:0000:0000:0000:0000:0000:0000/1",
   "8000:0000:0000:0000:0000:0000:0000:0000/1",
@@ -38,6 +34,10 @@ const ipRanges = (defaults: string[]) =>
       ranges.map((range) => range.trim()).filter((range) => range !== "")
     );
 
+/**
+ * A boolean from cdk.json or parameter.ts, or "true" or "false" from a `-c` option,
+ * which the CDK CLI passes as a string. Anything else is rejected.
+ */
 const contextBoolean = z.union([
   z.boolean(),
   z.enum(["true", "false"]).transform((value) => value === "true"),

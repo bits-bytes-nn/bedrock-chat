@@ -37,6 +37,7 @@ from app.strands_integration.converters.content_converter import (
 
 logger = logging.getLogger(__name__)
 
+NO_ANSWER_TEXT: ContentBlock = {"text": "(The answer ended before any text.)"}
 IMAGE_NOT_READABLE: ContentBlock = {
     "text": "[An image is attached, but this model cannot read images. "
     "Another model can.]"
@@ -100,11 +101,13 @@ def simple_message_models_to_strands_messages(
     def process_content(
         c: ContentModel, role: str, is_last_user: bool
     ) -> list[ContentBlock]:
-        # Drop unsigned reasoning blocks for models that reject them, such as GPT-OSS
+        # Drop unsigned reasoning blocks for models that reject them. A redacted
+        # block is signed by its encrypted content.
         if (
             not is_unsigned_reasoning_content_supported(model)
             and c.content_type == "reasoning"
             and not getattr(c, "signature", None)
+            and not getattr(c, "redacted_content", None)
         ):
             return []
 
@@ -136,7 +139,10 @@ def simple_message_models_to_strands_messages(
                 block
                 for c in message.content
                 for block in process_content(c, message.role, i == last_user)
-            ],
+            ]
+            # An answer cut off while reasoning has nothing left once its
+            # reasoning is dropped, and Bedrock rejects an empty message.
+            or ([NO_ANSWER_TEXT] if message.role == "assistant" else []),
         }
         for i, message in enumerate(simple_messages)
         if _is_conversation_role(message.role)

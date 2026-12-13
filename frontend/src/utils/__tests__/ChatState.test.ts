@@ -3,6 +3,7 @@ import {
   answeringElsewhere,
   isAnsweringHere,
   isStillOnNewChat,
+  leavesPage,
 } from '../ChatState';
 
 const posting = (id: string, newChatCount = 1) => ({
@@ -61,5 +62,26 @@ describe('isStillOnNewChat', () => {
     expect(
       isStillOnNewChat({ conversationId: 'A', newChatCount: 1 }, newChat)
     ).toBe(false);
+  });
+});
+
+describe('leavesPage', () => {
+  it('stays when a new bot chat gets its address', () => {
+    // The ID is set before the page moves from /bot/A to /<id>.
+    expect(
+      leavesPage({ conversationId: 'N', pageBotId: 'A' }, 'N', undefined)
+    ).toBe(false);
+  });
+
+  it('leaves for another conversation or another bot new chat', () => {
+    expect(
+      leavesPage({ conversationId: 'N', pageBotId: null }, 'A', undefined)
+    ).toBe(true);
+    expect(leavesPage({ conversationId: '', pageBotId: 'A' }, '', 'B')).toBe(
+      true
+    );
+    expect(leavesPage({ conversationId: '', pageBotId: 'A' }, '', 'A')).toBe(
+      false
+    );
   });
 });

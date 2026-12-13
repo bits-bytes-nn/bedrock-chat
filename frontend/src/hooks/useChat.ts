@@ -28,6 +28,7 @@ import {
   answeringElsewhere,
   isAnsweringHere,
   isStillOnNewChat,
+  leavesPage,
 } from '../utils/ChatState';
 import useModel from './useModel';
 import {
@@ -114,7 +115,9 @@ const useChatState = create<{
   // Incremented when the page opens another conversation, which ends the
   // attachments of the one it leaves. A new chat getting its ID is not that.
   pageCount: number;
-  openConversation: (id: string) => void;
+  /** The bot of the new chat page, which tells two new chats apart. */
+  pageBotId: string | null;
+  openConversation: (id: string, botId?: string | null) => void;
   // Incremented by every new chat, so that a finished new conversation does not
   // reopen after the user has started another one.
   newChatCount: number;
@@ -162,12 +165,16 @@ const useChatState = create<{
       }));
     },
     pageCount: 0,
-    openConversation: (id) => {
-      set((state) =>
-        state.conversationId === id
-          ? {}
-          : { conversationId: id, pageCount: state.pageCount + 1 }
-      );
+    pageBotId: null,
+    openConversation: (id, botId = null) => {
+      set((state) => {
+        const leaves = leavesPage(state, id, botId);
+        return {
+          conversationId: id,
+          pageBotId: botId ?? null,
+          pageCount: leaves ? state.pageCount + 1 : state.pageCount,
+        };
+      });
     },
     newChatCount: 0,
     chats: {},

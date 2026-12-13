@@ -40,3 +40,16 @@ export const isStillOnNewChat = (
   shown.newChatCount === newChat.newChatCount &&
   (shown.conversationId === '' ||
     shown.conversationId === newChat.conversationId);
+
+/**
+ * Whether opening a page leaves the shown one: another conversation, or the new
+ * chat of another bot (by Back and Forward). A new chat that gets its address
+ * keeps its ID, so it stays.
+ */
+export const leavesPage = (
+  shown: { conversationId: string; pageBotId: string | null },
+  conversationId: string,
+  botId: string | null | undefined
+): boolean =>
+  shown.conversationId !== conversationId ||
+  (conversationId === '' && (botId ?? null) !== shown.pageBotId);

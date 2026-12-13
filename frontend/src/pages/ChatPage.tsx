@@ -279,9 +279,9 @@ const ChatPage: React.FC = () => {
   }, [botId, isAvailabilityBot, isLoadingBot]);
 
   useEffect(() => {
-    openConversation(paramConversationId ?? '');
+    openConversation(paramConversationId ?? '', paramBotId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paramConversationId]);
+  }, [paramConversationId, paramBotId]);
 
   const inputBotParams = useMemo(() => {
     return botId

@@ -198,3 +198,49 @@ def test_images_reach_models_without_image_input_as_a_note():
     assert micro[0]["content"][0] == message_converter.IMAGE_NOT_READABLE
     opus = simple_message_models_to_strands_messages([message], "claude-v5.5-opus")
     assert "image" in opus[0]["content"][0]
+
+
+def test_an_answer_of_dropped_reasoning_keeps_a_text_block():
+    from app.repositories.models.conversation import ReasoningContentModel
+
+    cut_off = SimpleMessageModel(
+        role="assistant",
+        content=[
+            # Cut off before the signature arrived.
+            ReasoningContentModel(
+                content_type="reasoning", text="hm", signature="", redacted_content=b""
+            )
+        ],
+    )
+    question = SimpleMessageModel(
+        role="user", content=[TextContentModel(content_type="text", body="next")]
+    )
+
+    messages = simple_message_models_to_strands_messages(
+        [question, cut_off, question], "claude-v5.5-opus"
+    )
+
+    assert messages[1]["content"] == [message_converter.NO_ANSWER_TEXT]
+
+
+def test_claude_gets_its_redacted_reasoning_back():
+    from app.repositories.models.conversation import ReasoningContentModel
+
+    answer = SimpleMessageModel(
+        role="assistant",
+        content=[
+            ReasoningContentModel(
+                content_type="reasoning",
+                text="",
+                signature="",
+                redacted_content=b"encrypted",
+            ),
+            TextContentModel(content_type="text", body="a"),
+        ],
+    )
+
+    messages = simple_message_models_to_strands_messages(
+        [answer], "claude-v5.5-opus", prompt_caching_enabled=False
+    )
+
+    assert "reasoningContent" in messages[0]["content"][0]
