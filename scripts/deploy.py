@@ -90,6 +90,8 @@ def main() -> None:
     ci_ok = next((r for r in runs if r["name"] == "ci-ok"), None)
     if ci_ok is None:
         fail(f"no ci-ok check for {sha[:12]} or a pull request merged as it")
+    if ci_ok["conclusion"] != "success":
+        fail(f"ci-ok of {sha[:12]} is {ci_ok['conclusion'] or ci_ok['status']}")
     unfinished = [r["name"] for r in runs if r["status"] != "completed"]
     failed = [
         r["name"] for r in runs
@@ -138,14 +140,17 @@ def main() -> None:
     run(*env_args, "npx", "cdk", "deploy", "--all", "--require-approval", "never",
         *context, cwd=cdk, capture=False)
 
-    stacks = [
-        name
-        for name, region in app_stacks
-        if run("aws", "cloudformation", "describe-stacks", "--stack-name", name,
-               "--query", "Stacks[0].StackStatus", "--output", "text",
-               "--profile", options.profile, "--region", region)
-        in ("CREATE_COMPLETE", "UPDATE_COMPLETE")
-    ]
+    def deployed(name: str, region: str) -> bool:
+        try:
+            status = run("aws", "cloudformation", "describe-stacks", "--stack-name", name,
+                         "--query", "Stacks[0].StackStatus", "--output", "text",
+                         "--profile", options.profile, "--region", region)
+        except subprocess.CalledProcessError:
+            # Not deployed (an optional stack); the record lists what is.
+            return False
+        return status in ("CREATE_COMPLETE", "UPDATE_COMPLETE")
+
+    stacks = [name for name, region in app_stacks if deployed(name, region)]
     record = ops_helper.release_record(
         project=PROJECT,
         stage=stage,

@@ -35,6 +35,12 @@ describe('ChatMessageMarkdown citations', () => {
     expect(html).toContain('[1]');
   });
 
+  it('shows an answer that starts indented', () => {
+    const html = render('    x = 1\n\nFact [^t@0].');
+    expect(html).toContain('x = 1');
+    expect(html).not.toContain('end-of-footnotes');
+  });
+
   it('keeps the footnote definitions out of a code block still open', () => {
     const html = render('Fact [^t@0].\n\n```py\nx = 1\n');
     expect(html).not.toContain('dummy');

@@ -535,7 +535,12 @@ const ChatPage: React.FC = () => {
             {/* min-w-0 down to the label, so that a long title and the model
                 label shrink instead of covering the buttons on a phone. */}
             <div className="min-w-0 p-2">
-              <div className="mr-10 flex min-w-0 items-center whitespace-nowrap font-bold">
+              {/* Room for the bot's buttons, which sit over the header's right end. */}
+              <div
+                className={twMerge(
+                  'flex min-w-0 items-center whitespace-nowrap font-bold',
+                  isAvailabilityBot ? 'mr-36' : 'mr-10'
+                )}>
                 {isLoadingBot ? (
                   <Skeleton className="h-5 w-32" />
                 ) : (

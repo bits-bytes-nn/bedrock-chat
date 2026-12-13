@@ -6,13 +6,10 @@ import * as lambda from "aws-cdk-lib/aws-lambda";
 export const OPS_PROJECT = "bedrock-chat";
 
 /** The OPS-1 stage of an environment: the default one is the live deployment. */
-export const opsStage = (envName: string): string => {
-  if (envName === "prod") {
-    // It would share the default environment's stage, alarm names and costs.
-    throw new Error('envName "prod" is reserved for the default environment');
-  }
-  return envName === "default" ? "prod" : envName;
-};
+export const opsStage = (envName: string): string =>
+  // An environment named "prod" (as in the README's examples) shares the
+  // stage: deploy it and the default one to different accounts or Regions.
+  envName === "default" ? "prod" : envName;
 
 /** ChatErrors to chat-errors. */
 const kebabCase = (name: string): string =>

@@ -169,7 +169,7 @@ class TestGenerationParamsToConverseConfiguration(unittest.TestCase):
         max_tokens = config["inferenceConfig"]["maxTokens"]
         budget = config["additionalModelRequestFields"]["thinking"]["budget_tokens"]
         self.assertEqual(max_tokens, limit)
-        self.assertLess(budget, max_tokens)
+        self.assertLessEqual(budget, max_tokens - 1024)
 
     def test_output_limits_name_registry_models(self):
         from app import model_registry

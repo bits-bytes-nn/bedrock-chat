@@ -17,14 +17,22 @@ window.addEventListener(
 );
 
 // The same for a chunk loaded later by import(); once per page, so that a
-// chunk that keeps failing does not reload forever.
+// chunk that keeps failing does not reload forever. Storage may be blocked.
+const RELOADED_FOR_CHUNK = 'reloadedForChunk';
+const session = (action) => {
+  try {
+    return action(window.sessionStorage);
+  } catch {
+    return null;
+  }
+};
 window.addEventListener('vite:preloadError', (event) => {
-  if (!sessionStorage.getItem('reloadedForChunk')) {
+  if (!session((s) => s.getItem(RELOADED_FOR_CHUNK))) {
     event.preventDefault();
-    sessionStorage.setItem('reloadedForChunk', '1');
+    session((s) => s.setItem(RELOADED_FOR_CHUNK, '1'));
     window.location.reload();
   }
 });
 window.addEventListener('load', () => {
-  setTimeout(() => sessionStorage.removeItem('reloadedForChunk'), 10000);
+  setTimeout(() => session((s) => s.removeItem(RELOADED_FOR_CHUNK)), 10000);
 });

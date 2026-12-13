@@ -1696,11 +1696,10 @@ describe("Bot store off", () => {
 });
 
 describe("OPS-1 names", () => {
-  test("the stage of the default environment is prod, and prod is reserved", () => {
+  test("the stage of the default environment is prod", () => {
     expect(opsAlarmName("default", "ChatErrors")).toBe("bedrock-chat-prod-chat-errors");
     expect(opsAlarmName("dev", "ChatErrors", "api-01ABC")).toBe(
       "bedrock-chat-dev-api-01abc-chat-errors"
     );
-    expect(() => opsAlarmName("prod", "ChatErrors")).toThrow(/reserved/);
   });
 });

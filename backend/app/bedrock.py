@@ -135,8 +135,10 @@ def generation_params_to_converse_configuration(
     if spec.max_output_tokens is not None and max_tokens > spec.max_output_tokens:
         max_tokens = spec.max_output_tokens
     if thinking and spec.reasoning == "budget":
-        # The thinking budget must stay below the output limit, also after the cap.
-        if budget_tokens >= max_tokens:
+        # The thinking budget must leave room for the answer (1,024 tokens, as
+        # when max_tokens is raised above it), also after the model's cap;
+        # Converse takes budgets of at least 1,024.
+        if budget_tokens > max_tokens - 1024:
             adjusted = max(max_tokens - 1024, 1024)
             logger.warning(
                 "budget_tokens (%d) must be less than max_tokens (%d). Using %d.",

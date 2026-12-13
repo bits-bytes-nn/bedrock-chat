@@ -86,16 +86,19 @@ const usePostMessageStreaming = create<{
   errorConversationId: string | null;
   /** Ends the answer being generated, keeping what was written; null without one. */
   stop: (() => void) | null;
-  /** Shows that the answer of a conversation could not be followed to its end. */
-  reportConnectionClosed: (conversationId: string | undefined) => void;
+  /**
+   * Shows that the answer of a conversation could not be followed to its end,
+   * with the connection-closed text or another one.
+   */
+  reportConnectionClosed: (conversationId: string | undefined, detail?: string) => void;
 }>((set) => {
   return {
     errorDetail: null,
     errorConversationId: null,
     stop: null,
-    reportConnectionClosed: (conversationId) =>
+    reportConnectionClosed: (conversationId, detail) =>
       set({
-        errorDetail: i18next.t('error.predict.connectionClosed'),
+        errorDetail: detail ?? i18next.t('error.predict.connectionClosed'),
         errorConversationId: conversationId ?? null,
       }),
     post: async ({ input, handleStreamingEvent }) => {
