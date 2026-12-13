@@ -8,9 +8,10 @@ export const language = (text) => {
   const latin = (text.match(/[A-Za-z]/g) ?? []).length;
   if (hangul > 0 && hangul >= kana) return 'ko';
   if (kana > 0) return 'ja';
-  // Kanji alone (no kana, no hangul) is read as Japanese, the set's only
-  // language written with them.
-  if (/[\u4e00-\u9fff]/.test(text)) return 'ja';
+  // More kanji than Latin letters (no kana, no hangul) is read as Japanese,
+  // the set's only language written with them.
+  const kanji = (text.match(/[\u4e00-\u9fff]/g) ?? []).length;
+  if (kanji > latin) return 'ja';
   return latin > 0 ? 'en' : 'other';
 };
 
@@ -33,11 +34,13 @@ export const score = (answer, expect) => {
   if (expect.anyOf && !expect.anyOf.some((word) => text.includes(fold(word)))) {
     broken.push('anyOf');
   }
+  // Rules see straight apostrophes, as the word rules do.
+  const plain = answer.replace(/[\u2018\u2019]/g, "'");
   for (const pattern of expect.regex ?? []) {
-    if (!new RegExp(pattern, expect.regexFlags).test(answer)) broken.push(`regex ${pattern}`);
+    if (!new RegExp(pattern, expect.regexFlags).test(plain)) broken.push(`regex ${pattern}`);
   }
   for (const pattern of expect.notRegex ?? []) {
-    if (new RegExp(pattern, expect.regexFlags).test(answer)) broken.push(`notRegex ${pattern}`);
+    if (new RegExp(pattern, expect.regexFlags).test(plain)) broken.push(`notRegex ${pattern}`);
   }
   if (expect.language && language(answer) !== expect.language) {
     broken.push(`language ${expect.language}`);

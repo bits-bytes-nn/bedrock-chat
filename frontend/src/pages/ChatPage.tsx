@@ -378,8 +378,11 @@ const ChatPage: React.FC = () => {
   const onRegenerateLast = useCallback(() => {
     const { inputBotParams, regenerate, reasoningEnabled } = editHandlers.current;
     regenerate({ bot: inputBotParams, enableReasoning: reasoningEnabled });
-    // The button goes with the answer it replaces; keep the keyboard in the chat.
-    focusInputRef.current?.focus();
+    // The button goes with the answer it replaces; keep the keyboard in the
+    // chat. Not on touch screens, where focus opens the on-screen keyboard.
+    if (window.matchMedia?.('(hover: hover)').matches) {
+      focusInputRef.current?.focus();
+    }
   }, []);
 
   const onContinueGenerate = useCallback(() => {
@@ -682,7 +685,7 @@ const ChatPage: React.FC = () => {
                         isStreaming={isStreamingHere && isLast}
                         disabled={postingMessage}
                         // Editing an earlier message would branch off the unsaved failed one.
-                        disabledEdit={hasError && !isLast}
+                        disabledEdit={(hasError && !isLast) || onRetiredModel}
                         // Switching branches would leave the unsaved failed message.
                         disabledBranch={hasError}
                         streamingReasoning={isLast ? streamingState.context.reasoning : ''}
@@ -734,7 +737,7 @@ const ChatPage: React.FC = () => {
                     className="mt-2 shadow-sm "
                     icon={<PiArrowsCounterClockwise />}
                     outlined
-                    disabled={postingMessage}
+                    disabled={postingMessage || onRetiredModel}
                     onClick={() => {
                       retryPostChat({
                         enableReasoning: reasoningEnabled,
@@ -789,7 +792,7 @@ const ChatPage: React.FC = () => {
             appears; recovery runs while this chat's answer is being posted. */}
         <div
           role="status"
-          className="w-11/12 text-center text-sm text-dark-gray empty:hidden md:w-10/12 lg:w-4/6 dark:text-light-gray">
+          className="mb-1 w-11/12 text-center text-sm text-dark-gray empty:hidden md:w-10/12 lg:w-4/6 dark:text-light-gray">
           {recoveringConversationId !== null && isStreamingHere
             ? t('error.predict.waitingForSavedAnswer')
             : null}
