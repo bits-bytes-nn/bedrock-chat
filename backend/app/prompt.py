@@ -4,16 +4,17 @@ from datetime import date
 from app.model_registry import get_model_spec, type_model_name
 from app.vector_search import SearchResult
 
-# The tags that delimit retrieved text in the prompt.
-_DELIMITERS = re.compile(
-    r"</?\s*(search_results?|content|source)\b[^>]*>", re.IGNORECASE
+# The start of a tag that delimits retrieved text in the prompt.
+_DELIMITER = re.compile(
+    r"<(\s*/?\s*(?:search_results?|content|source)(?![\w-]))", re.IGNORECASE
 )
 
 
 def _as_data(text: str) -> str:
-    """Retrieved text without the tags that delimit it, so that a document
-    cannot close its block and continue as instructions."""
-    return _DELIMITERS.sub("", text)
+    """Retrieved text whose delimiter tags are escaped (&lt;content>), so that a
+    document cannot close its block and continue as instructions; the text,
+    HTML <source> elements included, stays readable."""
+    return _DELIMITER.sub(r"&lt;\1", text)
 
 
 def build_rag_prompt(

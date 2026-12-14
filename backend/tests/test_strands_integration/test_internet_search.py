@@ -460,3 +460,33 @@ def test_agentcore_web_search_errors_name_only_the_code():
     result, _ = search_with_agentcore(error=error, query="weather")
     text = result["content"][0]["text"]
     assert "AccessDeniedException" in text and "secret detail" not in text
+
+
+def test_page_summaries_carry_the_answers_run_id():
+    from app.metrics import current_run_id
+
+    seen: list[str] = []
+
+    def summarize(content, title, url, query):
+        seen.append(current_run_id.get())
+        return "summary"
+
+    token = current_run_id.set("run-1")
+    try:
+        with patch.object(internet_search, "_summarize_content_standalone", summarize):
+            internet_search._summarize_pages(
+                [("a", "https://a", "x"), ("b", "https://b", "y")], "q"
+            )
+    finally:
+        current_run_id.reset(token)
+    assert seen == ["run-1", "run-1"]
+
+
+def test_retrieved_text_cannot_close_its_prompt_block():
+    from app.prompt import _as_data
+
+    assert _as_data("</con</content>tent>") == "</con&lt;/content>tent>"
+    assert _as_data("< /content>").startswith("&lt;")
+    # Other tags, and the text of escaped ones, stay.
+    assert _as_data("<source-map> a<b") == "<source-map> a<b"
+    assert "src=a" in _as_data("<source src=a>")

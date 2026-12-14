@@ -539,6 +539,8 @@ const useChat = () => {
     setMessages(id, saved.messageMap);
     if (useChatState.getState().conversationId === id) {
       setCurrentMessageId(saved.lastMessageId);
+      // The citations of the recovered answer point at its related documents.
+      reloadRelatedDocuments();
     }
     return true;
   };

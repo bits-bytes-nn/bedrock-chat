@@ -119,7 +119,7 @@ export const ux = async ({ endpoints, session, model }) => {
   const path = await page.evaluate(() => location.pathname);
   await page.reload();
   await page
-    .getByText('42', { exact: true })
+    .getByText(/^\s*\**42\**\.?\s*$/)
     .first()
     .waitFor({ timeout: 60_000 })
     .catch(() => failures.push('reload did not show the answer'));
@@ -365,9 +365,10 @@ export const recovery = async ({ endpoints, session, model }) => {
     await page.keyboard.type(text);
     await page.keyboard.press('Enter');
   };
+  // The number alone, also as "**52**" or "52.".
   const shows = (text) =>
     page
-      .getByText(text, { exact: true })
+      .getByText(new RegExp(`^\\s*\\**${text}\\**\\.?\\s*$`))
       .first()
       .waitFor({ timeout: 180_000 })
       .then(() => true, () => false);
@@ -380,8 +381,11 @@ export const recovery = async ({ endpoints, session, model }) => {
   const path = await page.evaluate(() => location.pathname);
   try {
     drop = true;
-    await ask('Now add 10 to it. Reply with the number only.');
+    // A longer answer, so that the drop comes before its end: the shown text is
+    // then the saved answer, not the streamed part.
+    await ask('Now add 10 to it. First count from 1 to 30 in words on one line; then, after an empty line, give the number alone.');
     if (!(await shows('52'))) failures.push('the recovered answer did not appear');
+    if (drop) failures.push('the connection was not dropped, so recovery was not tested');
     // The page knows the saved messages: the next message is accepted.
     await page.waitForFunction(() => !document.querySelector('[class*="animate-pulse"]'), null, { timeout: 60_000 }).catch(() => {});
     await ask('Now add 1 to it. Reply with the number only.');

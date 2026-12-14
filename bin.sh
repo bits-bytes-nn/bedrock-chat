@@ -98,7 +98,15 @@ StackName="CodeBuildForDeploy"
 
 # The deploy project has administrator access: delete its stack on every exit,
 # also after a failure or Ctrl-C.
+# But not while its build still runs: that would cut the deployment off.
+buildId=""
+buildFinished="false"
 cleanup() {
+    if [[ -n "$buildId" && "$buildFinished" != "true" ]]; then
+        echo "Build $buildId may still be running. When it has ended, delete the $StackName stack, which has administrator access:"
+        echo "  aws cloudformation delete-stack --stack-name $StackName"
+        return
+    fi
     echo "Deleting the $StackName stack..."
     aws cloudformation delete-stack --stack-name "$StackName" || \
         echo "Could not delete the $StackName stack; delete it yourself, it has administrator access."
@@ -172,6 +180,7 @@ while true; do
         fi
     elif [[ "$buildStatus" != "IN_PROGRESS" ]]; then
         # SUCCEEDED, FAILED, FAULT, STOPPED or TIMED_OUT
+        buildFinished="true"
         break
     else
         failedChecks=0

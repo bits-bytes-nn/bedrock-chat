@@ -94,7 +94,7 @@ const RelatedDocumentViewer: React.FC<{
               </a>
             ) : (
               <span className="ml-1">
-                {getAgentName(sourceName!, t)}
+                {sourceName ? getAgentName(sourceName, t) : sourceLink}
               </span>
             )}
           </div>

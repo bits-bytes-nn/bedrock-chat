@@ -6,6 +6,7 @@ Changes of this fork (bits-bytes-nn/bedrock-chat) that users and operators notic
 
 ### Users
 
+- After a lost connection, the recovered answer replaces the streamed text and the chat goes on (it could leave unsaved messages that broke the next send) (#123).
 - Grok 4.7 follow-ups no longer fail now and then: earlier reasoning is not sent back to it (#120).
 - Custom instructions in the menu, used by every new chat (#97).
 - Chat history: filter by title, export a chat as Markdown (#104, #106).
@@ -27,7 +28,7 @@ Changes of this fork (bits-bytes-nn/bedrock-chat) that users and operators notic
 - A CloudWatch dashboard `bedrock-chat-<stage>-<region>`; error alarms fire on one failure (#110, #112).
 - A content security policy for the web app (#94, #102).
 - The large message bucket keeps earlier versions for 30 days, with a restore runbook (#107, #112).
-- `tools/e2e`: smoke, ux, instructions, history, eval, search-off and screens checks against a deployment (#94, #100, #107, #111).
+- `tools/e2e`: smoke, ux, instructions, history, recovery, eval, search-off and screens checks against a deployment (#94, #100, #107, #111, #123).
 - No idle cost for an unused bot store or for IP allow lists that allow every address (#87); deployment values live in the git-ignored `cdk/cdk.context.json` (#88).
 
 ## 2026-11

@@ -66,4 +66,4 @@ poetry run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
 ## E2E 검사
 
-[tools/e2e](../tools/e2e/README.md)는 임시 Cognito 사용자로 배포된 스택의 웹 앱과 API를 검사하고, 끝나면 그 사용자와 데이터를 삭제합니다. Amazon Bedrock을 호출하고 배포에 데이터를 쓰므로 시험해도 되는 배포에서만 실행하세요. 각 검사(`smoke`, `ux`, `instructions`, `history`, `eval`, `search-off`)와 준비 사항은 해당 README에 있습니다.
+[tools/e2e](../tools/e2e/README.md)는 임시 Cognito 사용자로 배포된 스택의 웹 앱과 API를 검사하고, 끝나면 그 사용자와 데이터를 삭제합니다. Amazon Bedrock을 호출하고 배포에 데이터를 쓰므로 시험해도 되는 배포에서만 실행하세요. 각 검사(`smoke`, `ux`, `instructions`, `history`, `recovery`, `eval`, `search-off`)와 준비 사항은 해당 README에 있습니다.
