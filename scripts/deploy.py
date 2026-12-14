@@ -133,26 +133,39 @@ def main() -> None:
     if chat_stack is None:
         fail(f"no chat stack among {[n for n, _ in app_stacks]}")
 
-    # JSON output: the CLI applies a text query to each page of the listing.
-    topics = json.loads(
-        run(
-            "aws", "cloudformation", "list-stack-resources", "--stack-name", chat_stack,
-            "--query", "StackResourceSummaries[?ResourceType=='AWS::SNS::Topic'].PhysicalResourceId",
-            "--output", "json", *aws,
+    chat_region = next(r for n, r in app_stacks if n == chat_stack)
+    try:
+        run("aws", "cloudformation", "describe-stacks", "--stack-name", chat_stack,
+            "--profile", options.profile, "--region", chat_region)
+        first_deploy = False
+    except subprocess.CalledProcessError as error:
+        if "does not exist" not in (error.stderr or ""):
+            fail(f"cannot read {chat_stack} in {chat_region}: {error.stderr}")
+        first_deploy = True
+    if first_deploy:
+        # The alarm topic comes with the first deployment; confirm its email then.
+        print(f"deploy: first deployment of {chat_stack}; the alarm topic check is skipped")
+    else:
+        # JSON output: the CLI applies a text query to each page of the listing.
+        topics = json.loads(
+            run(
+                "aws", "cloudformation", "list-stack-resources", "--stack-name", chat_stack,
+                "--query", "StackResourceSummaries[?ResourceType=='AWS::SNS::Topic'].PhysicalResourceId",
+                "--output", "json", *aws,
+            )
         )
-    )
-    if len(topics) != 1:
-        fail(f"expected one alarm topic in {chat_stack}, found {len(topics)}")
-    topic = topics[0]
-    confirmed = run(
-        "aws", "sns", "get-topic-attributes", "--topic-arn", topic,
-        "--query", "Attributes.SubscriptionsConfirmed", "--output", "text", *aws,
-    )
-    if int(confirmed or 0) < 1 and not options.allow_unwatched:
-        fail(
-            "the alarm topic has no confirmed subscriber (set alarmEmail and confirm "
-            "the email, or pass --allow-unwatched)"
+        if len(topics) != 1:
+            fail(f"expected one alarm topic in {chat_stack}, found {len(topics)}")
+        topic = topics[0]
+        confirmed = run(
+            "aws", "sns", "get-topic-attributes", "--topic-arn", topic,
+            "--query", "Attributes.SubscriptionsConfirmed", "--output", "text", *aws,
         )
+        if int(confirmed or 0) < 1 and not options.allow_unwatched:
+            fail(
+                "the alarm topic has no confirmed subscriber (set alarmEmail and confirm "
+                "the email, or pass --allow-unwatched)"
+            )
 
     run(*env_args, "npx", "cdk", "diff", "--all", *context, cwd=cdk, capture=False)
     if not options.yes and input("Deploy these changes? [y/N] ").strip().lower() != "y":

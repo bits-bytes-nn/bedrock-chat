@@ -253,3 +253,29 @@ class TestGetSelectableModels(unittest.TestCase):
             self.assertEqual(
                 get_selectable_models(), ["claude-v5.5-opus", "gpt-6.2-sol"]
             )
+
+
+class TestModelsOfADeploymentWithoutClaude(unittest.TestCase):
+    """Titles and the default model come from what the deployment offers."""
+
+    NOVA_ONLY = ["amazon-nova-pro", "amazon-nova-lite", "amazon-nova-micro"]
+
+    def setUp(self):
+        patcher = patch.object(
+            global_config, "get_selectable_models", return_value=self.NOVA_ONLY
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    @patch.object(global_config, "DEFAULT_MODEL", None)
+    @patch.object(global_config, "TITLE_MODEL", None)
+    def test_falls_back_to_offered_models(self):
+        self.assertEqual(global_config.get_default_model(), "amazon-nova-pro")
+        # The cheapest offered model writes titles.
+        self.assertEqual(global_config.get_title_model(), "amazon-nova-micro")
+
+    @patch.object(global_config, "DEFAULT_MODEL", "claude-v5.5-opus")
+    @patch.object(global_config, "TITLE_MODEL", "amazon-nova-lite")
+    def test_ignores_configured_models_that_are_not_offered(self):
+        self.assertEqual(global_config.get_default_model(), "amazon-nova-pro")
+        self.assertEqual(global_config.get_title_model(), "amazon-nova-lite")
