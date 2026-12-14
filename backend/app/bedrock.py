@@ -236,7 +236,7 @@ def record_model_usage(
     component: str, model: type_model_name, usage: Mapping[str, object]
 ) -> float:
     """Price one or more model calls from their Converse usage and record them
-    (OPS-1 usage event, cost metrics).
+    (usage event, cost metrics).
 
     Returns:
         The price in USD.

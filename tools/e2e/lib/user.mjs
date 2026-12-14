@@ -6,7 +6,33 @@ import path from 'node:path';
 
 const backend = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../backend');
 
+/** Run the cleanup script's Python with the deployment's credentials. */
+const cleanupEnv = (cli, tables) => ({
+  ...process.env,
+  PYTHONPATH: '.',
+  AWS_PROFILE: cli.profile,
+  AWS_REGION: cli.region,
+  REGION: cli.region,
+  CONVERSATION_TABLE_NAME: tables.conversation,
+  BOT_TABLE_NAME: tables.bot,
+  LARGE_MESSAGE_BUCKET: tables.largeMessageBucket,
+});
+
 export const withTemporaryUser = async ({ aws, cli, userPoolId, tables }, use) => {
+  // The cleanup uses the AWS SDK for Python, whose session can expire while the
+  // CLI's cached credentials still work; check it before creating anything, so
+  // that no user is left behind.
+  try {
+    execFileSync(
+      path.join(backend, '.venv/bin/python'),
+      ['-c', 'import boto3; boto3.client("sts").get_caller_identity()'],
+      { cwd: backend, stdio: 'ignore', env: cleanupEnv(cli, tables) }
+    );
+  } catch {
+    throw new Error(
+      `the AWS session of profile ${cli.profile} cannot clean up; sign in again (aws sso login --profile ${cli.profile})`
+    );
+  }
   const email = `e2e-${Date.now()}@example.com`;
   const password = `E2e!${randomBytes(12).toString('hex')}A`;
   let sub;
@@ -27,19 +53,11 @@ export const withTemporaryUser = async ({ aws, cli, userPoolId, tables }, use) =
         execFileSync(path.join(backend, '.venv/bin/python'), ['scripts/delete_user_data.py', sub, '--yes'], {
         cwd: backend,
         stdio: ['ignore', 'ignore', 'inherit'],
-        env: {
-          ...process.env,
-          PYTHONPATH: '.',
-          AWS_PROFILE: cli.profile,
-          AWS_REGION: cli.region,
-          REGION: cli.region,
-          CONVERSATION_TABLE_NAME: tables.conversation,
-          BOT_TABLE_NAME: tables.bot,
-          LARGE_MESSAGE_BUCKET: tables.largeMessageBucket,
-        },
+        env: cleanupEnv(cli, tables),
         });
       } catch (error) {
-        // The user goes anyway; its data can be deleted later by its id.
+        // The user is still deleted below; its data can be deleted later by
+        // its id (README, Cleanup).
         cleanupError = error;
         console.error(`FAIL deleting the data of user ${sub}: ${error.message}`);
       }

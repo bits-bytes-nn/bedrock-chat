@@ -13,6 +13,22 @@ from app.usecases.global_config import (
 )
 
 
+def setUpModule():
+    # No Bedrock lookups: the Region offers every candidate unless a test says
+    # otherwise, so the results do not depend on an account's credentials.
+    global _offers_everything
+    _offers_everything = patch.object(
+        global_config,
+        "filter_available_models",
+        side_effect=lambda models: list(models),
+    )
+    _offers_everything.start()
+
+
+def tearDownModule():
+    _offers_everything.stop()
+
+
 class TestGetGlobalAvailableModels(unittest.TestCase):
     """Test cases for get_global_available_models function."""
 
@@ -253,3 +269,74 @@ class TestGetSelectableModels(unittest.TestCase):
             self.assertEqual(
                 get_selectable_models(), ["claude-v5.5-opus", "gpt-6.2-sol"]
             )
+
+
+class TestModelsOfADeploymentWithoutClaude(unittest.TestCase):
+    """Titles and the default model come from what the deployment offers."""
+
+    NOVA_ONLY = ["amazon-nova-pro", "amazon-nova-lite", "amazon-nova-micro"]
+
+    def setUp(self):
+        for name, kwargs in (
+            ("get_selectable_models", {"return_value": self.NOVA_ONLY}),
+            # The region offers only Nova.
+            (
+                "filter_available_models",
+                {
+                    "side_effect": lambda models: [
+                        m for m in models if m in self.NOVA_ONLY
+                    ]
+                },
+            ),
+        ):
+            patcher = patch.object(global_config, name, **kwargs)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    @patch.object(global_config, "DEFAULT_MODEL", None)
+    @patch.object(global_config, "TITLE_MODEL", None)
+    def test_falls_back_to_offered_models(self):
+        self.assertEqual(global_config.get_default_model(), "amazon-nova-pro")
+        # The cheapest offered model writes titles.
+        self.assertEqual(global_config.get_title_model(), "amazon-nova-micro")
+
+    @patch.object(global_config, "DEFAULT_MODEL", "claude-v5.5-opus")
+    @patch.object(global_config, "TITLE_MODEL", "amazon-nova-lite")
+    def test_ignores_configured_models_that_are_not_offered(self):
+        self.assertEqual(global_config.get_default_model(), "amazon-nova-pro")
+        self.assertEqual(global_config.get_title_model(), "amazon-nova-lite")
+
+
+class TestTitleModelOutsideThePicker(unittest.TestCase):
+    @patch.object(global_config, "TITLE_MODEL", "claude-v5.5-haiku")
+    @patch.object(
+        global_config,
+        "get_selectable_models",
+        return_value=["claude-v5.5-opus", "claude-v5.5-sonnet"],
+    )
+    @patch.object(global_config, "filter_available_models", side_effect=lambda m: m)
+    def test_a_configured_title_model_need_not_be_in_the_picker(self, *_):
+        self.assertEqual(global_config.get_title_model(), "claude-v5.5-haiku")
+
+    @patch.object(global_config, "TITLE_MODEL", "claude-v5.5-haiku")
+    @patch.object(global_config, "DEFAULT_MODEL", None)
+    @patch.object(
+        global_config, "get_selectable_models", return_value=["amazon-nova-lite"]
+    )
+    @patch.object(global_config, "filter_available_models", return_value=[])
+    def test_a_title_model_not_in_the_region_falls_back(self, *_):
+        self.assertEqual(global_config.get_title_model(), "amazon-nova-lite")
+
+
+class TestTitleFallbacksKeepTheAllowlist(unittest.TestCase):
+    @patch.object(global_config, "TITLE_MODEL", None)
+    @patch.object(global_config, "DEFAULT_MODEL", "claude-v5.5-opus")
+    @patch.object(
+        global_config,
+        "get_selectable_models",
+        return_value=["amazon-nova-pro", "amazon-nova-lite"],
+    )
+    def test_fallbacks_are_models_users_can_choose(self, *_):
+        # The Region offers Claude, but the deployment allows Nova only.
+        self.assertEqual(global_config.get_default_model(), "amazon-nova-pro")
+        self.assertEqual(global_config.get_title_model(), "amazon-nova-lite")

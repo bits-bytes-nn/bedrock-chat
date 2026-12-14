@@ -70,26 +70,54 @@ def get_selectable_models() -> list[str]:
     return models
 
 
-def _first_available_model(*candidates: str | None) -> str | None:
+def _first_selectable_model(*candidates: str | None) -> str | None:
+    """The first candidate that users can choose in this deployment."""
+    selectable = get_selectable_models()
     for candidate in candidates:
         model = (candidate or "").strip()
         if not model:
             continue
-        if model in MODELS:
+        if model in selectable:
             return model
-        logger.warning("Ignoring configured model %s: it is retired or unknown", model)
+        logger.warning(
+            "Ignoring model %s: it is retired, unknown, not allowed by "
+            "GLOBAL_AVAILABLE_MODELS or not offered in the region",
+            model,
+        )
     return None
 
 
+def _cheapest(models: list[str]) -> str:
+    return min(models, key=lambda m: MODELS[m].price.input + MODELS[m].price.output)
+
+
 def get_default_model() -> type_model_name:
-    """Return the configured default model, or the registry's default."""
-    return _first_available_model(DEFAULT_MODEL) or REGISTRY_DEFAULT_MODEL
+    """The default model: DEFAULT_MODEL, then the registry's default, then the
+    first model of the picker, whichever this deployment offers."""
+    return _first_selectable_model(DEFAULT_MODEL, REGISTRY_DEFAULT_MODEL) or (
+        get_selectable_models()[0]
+    )
 
 
 def get_title_model() -> type_model_name:
-    """Return the model for title generation: TITLE_MODEL, then DEFAULT_MODEL,
-    then the registry's title model."""
-    return _first_available_model(TITLE_MODEL, DEFAULT_MODEL) or DEFAULT_TITLE_MODEL
+    """The model for titles and page summaries: TITLE_MODEL, then DEFAULT_MODEL,
+    then the registry's title model, then the cheapest model users can choose.
+
+    A configured TITLE_MODEL only has to be offered in the region: titles are
+    backend calls, and the operator chose it. The fallbacks must also be models
+    that users can choose, so that GLOBAL_AVAILABLE_MODELS keeps a provider out.
+    """
+    title_model = (TITLE_MODEL or "").strip()
+    if title_model:
+        if title_model in MODELS and filter_available_models([title_model]):
+            return title_model
+        logger.warning(
+            "Ignoring title model %s: it is retired, unknown or not offered in the region",
+            title_model,
+        )
+    return _first_selectable_model(DEFAULT_MODEL, DEFAULT_TITLE_MODEL) or _cheapest(
+        get_selectable_models()
+    )
 
 
 def get_logo_path() -> str:
