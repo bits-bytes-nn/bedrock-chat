@@ -1,3 +1,5 @@
+> This translation follows the upstream project and may be out of date; the English and Korean versions describe this fork.
+
 # LLM驱动的智能代理(ReAct)
 
 ## 什么是智能代理（ReAct）？

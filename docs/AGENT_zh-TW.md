@@ -1,3 +1,5 @@
+> This translation follows the upstream project and may be out of date; the English and Korean versions describe this fork.
+
 # LLM 驅動的代理程式 (ReAct)
 
 ## 什麼是 Agent (ReAct)？

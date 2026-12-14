@@ -1,3 +1,5 @@
+> This translation follows the upstream project and may be out of date; the English and Korean READMEs describe this fork.
+
 > [!NOTE]
 > This translation describes the upstream aws-samples project and is not updated with this fork. See the [English README](../README.md) for current models, defaults (self sign-up is disabled by default) and deployment options.
 

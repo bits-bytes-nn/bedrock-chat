@@ -1,3 +1,5 @@
+> This translation follows the upstream project and may be out of date; the English and Korean versions describe this fork.
+
 # Agent alimenté par LLM (ReAct)
 
 ## Qu'est-ce que l'Agent (ReAct) ?

@@ -1,40 +1,71 @@
 # End-to-end checks
 
-Checks of a deployed bedrock-chat, run as a temporary Cognito user that has no
-groups. The user and all of its data (conversations, large messages, related
-documents) are deleted afterwards, also when a check fails.
+Checks of a deployed bedrock-chat, run in a browser and over the APIs as a temporary Cognito user without groups. The user and its data (conversations, settings, large messages, related documents) are deleted when the check ends, also when it fails, as long as the AWS session is still valid (see [Cleanup](#cleanup)).
 
-They call Amazon Bedrock and write to the deployment, so run them only for a
-deployment you may test and with the approval your rules require. A full
-`smoke` run sends two short turns to every offered model (about 30 models,
-well under 1 USD); `ux` sends one and `instructions` three.
+The checks call Amazon Bedrock and write to the deployment, so run them only against a deployment you may test, with the approval your rules require. They are not part of CI. A full `smoke` run sends two short turns to every offered model (about 30 models, well under 1 USD); `ux` and `history` send one, `instructions` three, `screens` one, and `eval` ten per model.
 
 ## Run
 
-Prerequisites: Node.js, the AWS CLI signed in to the deployment account, rights
-to create and delete users in its Cognito user pool, and `backend/.venv` (used
-for `backend/scripts/delete_user_data.py`).
+Prerequisites:
+
+- Node.js 22 (`../../.nvmrc`).
+- The AWS CLI, signed in with a profile for the deployment account that may create, read and delete users in its Cognito user pool, read the stack outputs, and delete the user's items in its tables and objects in its buckets. The session must stay valid until the run ends.
+- `backend/.venv` with the backend dependencies (`poetry install` in `backend`), used to run `backend/scripts/delete_user_data.py`.
+- Chromium for Playwright: `npx playwright install chromium`, or set `PLAYWRIGHT_CHROMIUM` to the path of a local Chromium executable.
 
 ```sh
 cd tools/e2e
 npm ci
-npx playwright install chromium   # or set PLAYWRIGHT_CHROMIUM to a local Chromium
+npx playwright install chromium   # or: export PLAYWRIGHT_CHROMIUM=/path/to/chromium
 node run.mjs smoke --profile <profile> --region <region> [model ...]
 node run.mjs ux --profile <profile> --region <region>
 node run.mjs instructions --profile <profile> --region <region>
 node run.mjs history --profile <profile> --region <region>
 node run.mjs eval --profile <profile> --region <region> [model ...]
 node run.mjs search-off --profile <profile> --region <region>
+SCREENS_DIR=<folder> node run.mjs screens --profile <profile> --region <region>
 ```
 
-The endpoints come from the outputs of `BedrockChatStack` (`--stack` for
-another name). A run exits with 1 and prints `FAIL` lines when a check fails.
+The AWS CLI calls take the profile and Region from the options, not from the shell. The endpoints, user pool, tables and bucket come from the outputs of `BedrockChatStack` (`--stack <name>` for another stack name). A run prints `FAIL` lines and exits with 1 when a check fails; it exits with 2 for an unknown check or a missing `--profile` or `--region`.
 
 | Check | What it verifies |
 |---|---|
-| `smoke` | Every offered model (or the listed ones) answers two turns through the WebSocket API with the right numbers, and the stored answer equals the streamed one. |
-| `ux` | The model picker shows the saved model, the reasoning toggle survives a reload, a new chat gets its address and a reload shows it, with no console errors. |
-| `instructions` | Custom instructions saved from the menu reach a new chat, that chat keeps them after they change, and a later chat uses the new ones. |
-| `history` | The history page's title filter finds a chat (ignoring case) and hides it for another title, and the chat's Markdown export holds its title, question and answer. |
-| `eval` | The fixed eval set ([fixtures/eval.json](fixtures/eval.json)) for each listed model (default Claude 5.5 Haiku): cases passed by rules that do not depend on wording (facts, language, formats), and the time to first text. Compare models or prompt changes on the same set; `EVAL_OUT=<file>` keeps the details. The rules are unit-tested with `node --test lib/score.test.mjs`. |
-| `search-off` | With the bot store off, the page shows no search entry points and makes no failing requests. |
+| `smoke` | Every model offered by `/config/global`, or each listed one, answers two turns over the WebSocket API with the right numbers, with reasoning on, and the stored answer equals the streamed one. A listed model that the deployment does not offer is a failure. |
+| `ux` | The model picker shows the saved model (Claude 5.5 Haiku), the reasoning toggle survives a reload, a presentation uploads to S3 through its presigned URL and is converted, a new chat gets its address and a reload shows it, with no console errors. |
+| `instructions` | Custom instructions saved from the menu dialog are stored as typed and reach a new chat, that chat keeps them after they change, and a chat started after the change uses the new ones. |
+| `history` | The history page's title filter finds a chat (ignoring case) and hides it for another title, and the chat's Markdown export holds its title, question and answer under the file name `<title>.md`. With the bot store's search on, the filter is not checked, only the export. |
+| `eval` | The fixed eval set ([fixtures/eval.json](fixtures/eval.json), ten first turns) for each listed model (default Claude 5.5 Haiku): the cases passed by rules that do not depend on wording (facts, language, formats) and the median time to first text. A failed request is a failure; a low score is a result. Compare models or prompt changes on the same set, and do not tune the rules to one model's answers. `EVAL_OUT=<file>` writes every answer and the rules it broke. |
+| `search-off` | With the bot store off, the page shows no Discover link or conversation search, the Discover page says the bot store is off, and no request fails. With search on, it fails with "nothing to check". |
+| `screens` | Screenshots for a design review, into `SCREENS_DIR`: a conversation with a table, code, math and a list, the empty chat and the history page, at 1440 and 390 pixels wide, light and dark, plus the open model picker. It fails only when `SCREENS_DIR` is not set. |
+
+The scoring rules of `eval` are unit-tested without AWS:
+
+```sh
+node --test lib/score.test.mjs
+```
+
+## Cleanup
+
+When the check ends, `lib/user.mjs` runs `backend/scripts/delete_user_data.py` for the user's `sub` with the same profile and Region, then deletes the user with `aws cognito-idp admin-delete-user`. Both need valid credentials, and a failed user deletion prints nothing. If the session expired during the run (for example an SSO session), or the run was interrupted with Ctrl-C, the temporary user and its data are left behind. A failed data deletion prints `FAIL deleting the data of user <sub>` and sets exit code 1.
+
+To remove leftover users, sign in again and find them; their email is `e2e-<timestamp>@example.com`:
+
+```sh
+aws cognito-idp list-users --user-pool-id <user-pool-id> --filter 'email ^= "e2e-"' \
+  --query 'Users[].[Username, Attributes[?Name==`sub`].Value | [0]]' --output text \
+  --profile <profile> --region <region>
+```
+
+For each user, delete its data from `backend` (without `--yes` the script only lists what it would delete), then the user:
+
+```sh
+cd backend
+PYTHONPATH=. AWS_PROFILE=<profile> REGION=<region> \
+  CONVERSATION_TABLE_NAME=<ConversationTableNameV3 output> BOT_TABLE_NAME=<BotTableNameV3 output> \
+  LARGE_MESSAGE_BUCKET=<LargeMessageBucketName output> \
+  .venv/bin/python scripts/delete_user_data.py <sub> --yes
+aws cognito-idp admin-delete-user --user-pool-id <user-pool-id> --username <username> \
+  --profile <profile> --region <region>
+```
+
+The user pool id and the table and bucket names are the `AuthUserPoolId...`, `ConversationTableNameV3...`, `BotTableNameV3...` and `LargeMessageBucketName...` outputs of `BedrockChatStack`.

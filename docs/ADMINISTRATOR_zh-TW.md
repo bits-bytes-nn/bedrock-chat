@@ -1,3 +1,5 @@
+> This translation follows the upstream project and may be out of date; the English and Korean guides describe this fork.
+
 # 管理功能
 
 ## 前置條件
