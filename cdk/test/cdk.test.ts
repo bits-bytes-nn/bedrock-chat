@@ -1509,7 +1509,7 @@ describe("Api Publishment Stack", () => {
     applyOpsTags(app, "default");
     const template = Template.fromStack(stack);
 
-    // OPS-1: the published API's alarms are named by project, stage and API,
+    // The published API's alarms are named by project, stage and API,
     // report recoveries, and its functions record usage under the stage.
     const alarms = Object.values(
       template.findResources("AWS::CloudWatch::Alarm")
@@ -1696,7 +1696,7 @@ describe("Bot store off", () => {
 });
 
 describe("Dashboard", () => {
-  test("one OPS-1 dashboard with the alarms, the cost and the answer metrics", () => {
+  test("one dashboard with the alarms, the cost and the answer metrics", () => {
     const template = newChatStack();
     const dashboards = Object.values(
       template.findResources("AWS::CloudWatch::Dashboard")
@@ -1729,7 +1729,7 @@ describe("Large messages", () => {
   });
 });
 
-describe("OPS-1 names", () => {
+describe("Operations names", () => {
   test("the stage of the default environment is prod", () => {
     expect(opsAlarmName("default", "ChatErrors")).toBe("bedrock-chat-prod-chat-errors");
     expect(opsAlarmName("dev", "ChatErrors", "api-01ABC")).toBe(

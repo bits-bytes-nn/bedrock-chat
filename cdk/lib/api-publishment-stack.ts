@@ -45,7 +45,7 @@ interface ApiPublishmentStackProps extends StackProps {
   readonly tableAccessRolePath: string;
   /** The chat stack's alarm topic, notified when answers fail. */
   readonly alarmTopicArn: string;
-  /** The CDK environment, for the OPS-1 alarm names. */
+  /** The CDK environment, for the alarm names. */
   readonly envName: string;
 }
 

@@ -344,7 +344,7 @@ def chat(
     on_reasoning: Callable[[str], None] | None = None,
     should_stop: Callable[[], bool] | None = None,
 ) -> tuple[ConversationModel, MessageModel]:
-    # The paid calls and log records of this answer share its run id (OPS-1).
+    # The paid calls and log records of this answer share its run id.
     # It stays set for the caller's error logs; the Lambda handlers clear it
     # when the next invocation or message starts.
     current_run_id.set(str(ULID()))

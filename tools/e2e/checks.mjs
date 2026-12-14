@@ -1,7 +1,7 @@
 // The checks. Each returns a list of failures; an empty list is a pass.
 import { ulid } from 'ulid';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { api, post, userMessage } from './lib/chat.mjs';
+import { api, checkModel, post, userMessage } from './lib/chat.mjs';
 import { score } from './lib/score.mjs';
 
 /**
@@ -51,19 +51,23 @@ export const smoke = async ({ endpoints, session, models }) => {
 };
 
 /** The chat page: model picker, reasoning toggle, a new chat's address and reload. */
-export const ux = async ({ endpoints, session }) => {
+export const ux = async ({ endpoints, session, model }) => {
   const { page, consoleErrors, token } = session;
   const failures = [];
-  await page.evaluate(() => localStorage.setItem('recentUseModelId', 'claude-v5.5-haiku'));
+  // A saved model other than the default one, so that the picker shows the choice.
+  const { modelId, offered, labels } = await checkModel(endpoints.apiUrl, token, model);
+  const saved = model ?? offered.find((m) => m !== modelId) ?? modelId;
+  await page.evaluate((m) => localStorage.setItem('recentUseModelId', m), saved);
   await page.reload();
-  const picker = page.getByRole('button', { name: /Claude 5\.5 \(Haiku\)/ }).first();
+  const escaped = labels[saved].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const picker = page.getByRole('button', { name: new RegExp(escaped) }).first();
   await picker.waitFor({ timeout: 30_000 }).catch(() => failures.push('model picker does not show the saved model'));
   const toggle = page.getByRole('button', { name: 'Reasoning' }).first();
   await toggle.click();
-  const saved = await page.evaluate(() => localStorage.getItem('reasoningEnabled'));
+  const reasoning = await page.evaluate(() => localStorage.getItem('reasoningEnabled'));
   await page.reload();
   await picker.waitFor({ timeout: 30_000 });
-  if ((await page.evaluate(() => localStorage.getItem('reasoningEnabled'))) !== saved) {
+  if ((await page.evaluate(() => localStorage.getItem('reasoningEnabled'))) !== reasoning) {
     failures.push('reasoning toggle not kept after reload');
   }
   // An attachment goes to S3 with a presigned URL, which the content security
@@ -104,11 +108,11 @@ export const ux = async ({ endpoints, session }) => {
  * Custom instructions: saved from the menu dialog, used by a new chat, kept by
  * that chat after they change, and the new ones used by a chat started later.
  */
-export const instructions = async ({ endpoints, session }) => {
+export const instructions = async ({ endpoints, session, model: requested }) => {
   const { page, consoleErrors, token } = session;
   const call = api(endpoints.apiUrl, token);
   const failures = [];
-  const model = 'claude-v5.5-haiku';
+  const { modelId: model } = await checkModel(endpoints.apiUrl, token, requested);
   const first = 'My codeword is HEDGEHOG-42. When I ask for my codeword, reply with it only.';
   await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('button', { name: 'Custom instructions' }).click();
@@ -166,11 +170,13 @@ export const instructions = async ({ endpoints, session }) => {
  * the time to first text. EVAL_OUT names a JSON file for the full results.
  * A failed request is a failure; a low score is a result, not a failure.
  */
-export const evaluate = async ({ endpoints, session, models }) => {
+export const evaluate = async ({ endpoints, session, models, model }) => {
   const { cases } = JSON.parse(readFileSync(new URL('./fixtures/eval.json', import.meta.url)));
   const call = api(endpoints.apiUrl, session.token);
   const offered = (await call('GET', '/config/global')).models.map((m) => m.modelId);
-  const requested = models.length ? models : ['claude-v5.5-haiku'];
+  const requested = models.length
+    ? models
+    : [(await checkModel(endpoints.apiUrl, session.token, model)).modelId];
   const targets = requested.filter((m) => offered.includes(m));
   const failures = requested
     .filter((m) => !offered.includes(m))
@@ -214,8 +220,9 @@ export const evaluate = async ({ endpoints, session, models }) => {
  * The history page: the title filter finds a chat, and its Markdown export
  * holds the question and the answer.
  */
-export const history = async ({ endpoints, session }) => {
+export const history = async ({ endpoints, session, model }) => {
   const { page, token, consoleErrors } = session;
+  const { modelId } = await checkModel(endpoints.apiUrl, token, model);
   const call = api(endpoints.apiUrl, token);
   const failures = [];
   const id = ulid();
@@ -223,7 +230,7 @@ export const history = async ({ endpoints, session }) => {
   try {
     const answer = await post(endpoints.wsUrl, token, {
       conversationId: id,
-      message: userMessage('claude-v5.5-haiku', 'What is 6 times 7? Answer with the number only.', null),
+      message: userMessage(modelId, 'What is 6 times 7? Answer with the number only.', null),
       enableReasoning: false,
     });
     if (answer.error) return [`answer: ${answer.error}`];
@@ -237,7 +244,8 @@ export const history = async ({ endpoints, session }) => {
     const { searchEnabled } = await call('GET', '/config/global');
     if (searchEnabled) {
       console.log('history: the bot store search is on, so the title filter is not checked');
-    } else if (!(await filter.count())) {
+    } else if (!(await filter.waitFor({ timeout: 30_000 }).then(() => true, () => false))) {
+      // It appears once the list has loaded a chat.
       failures.push('no title filter');
     } else {
       await filter.fill(title.toUpperCase());
@@ -296,15 +304,16 @@ export const searchOff = async ({ endpoints, session }) => {
  * table, code, math and a list, the empty chat, the history page and the
  * model picker, on desktop and phone, light and dark. Saved to SCREENS_DIR.
  */
-export const screens = async ({ endpoints, session }) => {
+export const screens = async ({ endpoints, session, model }) => {
   const dir = process.env.SCREENS_DIR;
   if (!dir) return ['set SCREENS_DIR to the folder for the screenshots'];
   const { page, token } = session;
+  const { modelId } = await checkModel(endpoints.apiUrl, token, model);
   const id = ulid();
   await post(endpoints.wsUrl, token, {
     conversationId: id,
     message: userMessage(
-      'claude-v5.5-haiku',
+      modelId,
       'Compare three sorting algorithms in a short answer: a Markdown table of time and space complexity, ' +
         'a Python quicksort in a code block, the average comparisons of quicksort as display math, and a short bulleted summary.',
       null

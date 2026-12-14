@@ -38,5 +38,5 @@ markers = [
 ]
 
 [tool.black]
-# Copied from agent-config/ops; re-copied, never edited here.
+# A shared helper kept identical to its source outside this repository.
 extend-exclude = "app/ops_helper\\.py"

@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
-"""Deploy bedrock-chat the OPS-1 way (agent-config/ops-standard.md section 3).
+"""Deploy bedrock-chat from a commit that passed CI, and record the release.
 
 Checks before deploying:
   - the working tree is clean and HEAD is the remote branch (default origin/v3),
-  - every CI check of HEAD and of the pull request merged as HEAD passed,
-    ci-ok among them,
-  - the alarm topic has at least one confirmed subscriber.
+  - with --ci github (default): every GitHub check of HEAD and of the pull
+    request merged as HEAD passed, ci-ok among them (the workflow in
+    .github/workflows/ci.yml); with --ci none the operator vouches for CI,
+  - the alarm topic has at least one confirmed subscriber (--allow-unwatched
+    skips this).
 Then it shows `cdk diff`, deploys after a confirmation and writes the release
 record to SSM (/ops/bedrock-chat/<stage>/release), whose version history is the
 release log.
 
-    scripts/deploy.py --profile <profile> --region <region> [--branch v3] [--yes]
+    scripts/deploy.py --profile <profile> --region <region> [--branch v3] [--ci github|none]
+        [--allow-unwatched] [--yes]
 
 Deployment values (bedrockRegion, enableBotStore, ...) come from the
 git-ignored cdk/cdk.context.json.
@@ -27,7 +30,7 @@ from typing import NoReturn
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend" / "app"))
-import ops_helper  # noqa: E402  (copied from agent-config/ops)
+import ops_helper  # noqa: E402  (backend/app/ops_helper.py)
 
 PROJECT = "bedrock-chat"
 
@@ -67,6 +70,17 @@ def main() -> None:
     parser.add_argument(
         "--env-name", default="default", help="the CDK envName; default is prod"
     )
+    parser.add_argument(
+        "--ci",
+        choices=("github", "none"),
+        default="github",
+        help="how to check CI: GitHub check runs of the commit (needs gh), or not",
+    )
+    parser.add_argument(
+        "--allow-unwatched",
+        action="store_true",
+        help="deploy although no one confirmed the alarm topic's subscription",
+    )
     parser.add_argument("--yes", action="store_true", help="deploy without asking")
     options = parser.parse_args()
     aws = ["--profile", options.profile, "--region", options.region]
@@ -79,27 +93,30 @@ def main() -> None:
     if sha != run("git", "rev-parse", f"origin/{options.branch}"):
         fail(f"HEAD is not origin/{options.branch}")
 
-    # ci-ok runs on pull requests; a merge commit runs only the push workflows
-    # of the packages it changes (none for scripts/ or docs/). So the checks are
-    # those of HEAD and of the pull request merged as HEAD, and ci-ok must be
-    # among them.
-    runs = check_runs(sha)
-    pull = merged_pull_request(sha)
-    if pull is not None:
-        runs += check_runs(pull["head"]["sha"])
-    ci_ok = next((r for r in runs if r["name"] == "ci-ok"), None)
-    if ci_ok is None:
-        fail(f"no ci-ok check for {sha[:12]} or a pull request merged as it")
-    if ci_ok["conclusion"] != "success":
-        fail(f"ci-ok of {sha[:12]} is {ci_ok['conclusion'] or ci_ok['status']}")
-    unfinished = [r["name"] for r in runs if r["status"] != "completed"]
-    failed = [
-        r["name"] for r in runs
-        if r["status"] == "completed"
-        and r["conclusion"] not in ("success", "skipped", "neutral")
-    ]
-    if unfinished or failed:
-        fail(f"CI of {sha[:12]}: unfinished {unfinished}, failed {failed}")
+    ci_run = None
+    if options.ci == "github":
+        # ci-ok runs on pull requests; a merge commit runs only the push workflows
+        # of the packages it changes (none for scripts/ or docs/). So the checks are
+        # those of HEAD and of the pull request merged as HEAD, and ci-ok must be
+        # among them.
+        runs = check_runs(sha)
+        pull = merged_pull_request(sha)
+        if pull is not None:
+            runs += check_runs(pull["head"]["sha"])
+        ci_ok = next((r for r in runs if r["name"] == "ci-ok"), None)
+        if ci_ok is None:
+            fail(f"no ci-ok check for {sha[:12]} or a pull request merged as it")
+        if ci_ok["conclusion"] != "success":
+            fail(f"ci-ok of {sha[:12]} is {ci_ok['conclusion'] or ci_ok['status']}")
+        unfinished = [r["name"] for r in runs if r["status"] != "completed"]
+        failed = [
+            r["name"] for r in runs
+            if r["status"] == "completed"
+            and r["conclusion"] not in ("success", "skipped", "neutral")
+        ]
+        if unfinished or failed:
+            fail(f"CI of {sha[:12]}: unfinished {unfinished}, failed {failed}")
+        ci_run = ci_ok.get("html_url")
 
     cdk = ROOT / "cdk"
     context = ["-c", f"envName={options.env_name}"] if options.env_name != "default" else []
@@ -131,8 +148,11 @@ def main() -> None:
         "aws", "sns", "get-topic-attributes", "--topic-arn", topic,
         "--query", "Attributes.SubscriptionsConfirmed", "--output", "text", *aws,
     )
-    if int(confirmed or 0) < 1:
-        fail("the alarm topic has no confirmed subscriber; confirm the email first")
+    if int(confirmed or 0) < 1 and not options.allow_unwatched:
+        fail(
+            "the alarm topic has no confirmed subscriber (set alarmEmail and confirm "
+            "the email, or pass --allow-unwatched)"
+        )
 
     run(*env_args, "npx", "cdk", "diff", "--all", *context, cwd=cdk, capture=False)
     if not options.yes and input("Deploy these changes? [y/N] ").strip().lower() != "y":
@@ -163,7 +183,7 @@ def main() -> None:
         image_digests={},
         deployer_arn=run("aws", "sts", "get-caller-identity", "--query", "Arn",
                          "--output", "text", *aws),
-        ci_run=ci_ok.get("html_url"),
+        ci_run=ci_run,
         stacks=stacks,
     )
     run("aws", "ssm", "put-parameter", "--name", f"/ops/{PROJECT}/{stage}/release",

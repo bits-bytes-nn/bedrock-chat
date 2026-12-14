@@ -54,7 +54,8 @@ def emit_chat_cost(price: float) -> None:
     emit_metric("ChatCost", price)
 
 
-# OPS-1 (agent-config/ops-standard.md): the project and stage come from CDK
+# Usage events and cost metrics (docs/ADMINISTRATOR.md, Monitoring): the
+# project and stage come from CDK
 # (cdk/lib/utils/ops-tags.ts); runs outside a deployment are "local".
 OPS_PROJECT = os.environ.get("OPS_PROJECT", "bedrock-chat")
 OPS_STAGE = os.environ.get("OPS_STAGE", "local")
@@ -75,12 +76,12 @@ def record_usage(
     price_version: str,
     **counts: float | str,
 ) -> None:
-    """Record one paid call: the OPS-1 usage event, its Ops/CostUSD metric and
+    """Record one paid call: the usage event, its Ops/CostUSD metric and
     the ChatCost metric of the daily cost alarm.
 
     Args:
         component: The part of the app that paid, such as "answer" or "title".
-        model: The provider's model or product ID, as in agent-config's prices.json.
+        model: The provider's model or product ID, as in the usage events.
         usd: The price, or None when unknown; then the event says so and no cost
             is added, rather than counting the call as free.
         price_version: The date of the price table that priced the call.
