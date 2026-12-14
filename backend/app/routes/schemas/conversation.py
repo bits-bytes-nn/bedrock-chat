@@ -158,7 +158,8 @@ class MessageOutput(BaseSchema):
 
 
 class ChatInput(BaseSchema):
-    conversation_id: str
+    # Part of DynamoDB sort keys and S3 prefixes, so no separators (#, /).
+    conversation_id: str = Field(..., pattern=r"^[A-Za-z0-9_-]{1,64}$")
     message: MessageInput
     bot_id: str | None = Field(None)
     continue_generate: bool = Field(False)

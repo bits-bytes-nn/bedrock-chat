@@ -35,6 +35,17 @@ def conversation(conversation_id: str) -> ConversationModel:
 @pytest.mark.usefixtures("dynamodb_tables")
 class TestDeleteUserData(unittest.TestCase):
     def setUp(self):
+        env = patch.dict(
+            "os.environ",
+            {
+                "REGION": "us-east-1",
+                "CONVERSATION_TABLE_NAME": "t",
+                "BOT_TABLE_NAME": "t",
+                "LARGE_MESSAGE_BUCKET": "b",
+            },
+        )
+        env.start()
+        self.addCleanup(env.stop)
         table = get_bot_table_client()
         for pk, sk in (
             ("user", compose_sk("b1", "bot")),
@@ -65,3 +76,14 @@ class TestDeleteUserData(unittest.TestCase):
         self.assertEqual(find_conversation_by_user_id("user"), [])
         self.assertEqual(len(self.remaining("other")), 1)
         self.assertEqual([c.id for c in find_conversation_by_user_id("other")], ["c2"])
+
+
+def test_stops_before_deleting_without_its_environment(monkeypatch):
+    monkeypatch.delenv("LARGE_MESSAGE_BUCKET", raising=False)
+    monkeypatch.setattr(sys, "argv", ["delete_user_data.py", "user", "--yes"])
+    with (
+        patch.object(delete_user_data, "find_conversation_by_user_id") as find,
+        pytest.raises(SystemExit, match="LARGE_MESSAGE_BUCKET"),
+    ):
+        delete_user_data.main()
+    find.assert_not_called()

@@ -56,7 +56,7 @@ aws cognito-idp list-users --user-pool-id <user-pool-id> --filter 'email ^= "e2e
   --profile <profile> --region <region>
 ```
 
-For each user, delete its data from `backend` (without `--yes` the script only lists what it would delete), then the user:
+For each user, delete its data from `backend` (drop `--yes` to only list what would be deleted), then the user:
 
 ```sh
 cd backend

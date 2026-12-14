@@ -92,7 +92,7 @@ Tests that only need DynamoDB use in-memory tables from [moto](https://github.co
 `scripts/delete_user_data.py` deletes a user's conversations (with large messages and related documents), settings and bot-table items, for example after the user is removed from Cognito. Deleting the bot items starts the removal stream, which removes the bots' resources. Without `--yes` it only lists what it would delete:
 
 ```sh
-PYTHONPATH=. CONVERSATION_TABLE_NAME=... BOT_TABLE_NAME=... LARGE_MESSAGE_BUCKET=... REGION=... \
+AWS_PROFILE=... PYTHONPATH=. CONVERSATION_TABLE_NAME=... BOT_TABLE_NAME=... LARGE_MESSAGE_BUCKET=... REGION=... \
   poetry run python scripts/delete_user_data.py <user-id> [--yes]
 ```
 

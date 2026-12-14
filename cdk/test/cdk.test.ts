@@ -99,8 +99,8 @@ const newChatStack = (
     autoJoinUserGroups: [],
     selfSignUpEnabled: true,
     enableIpV6: true,
-    allowedIpV4AddressRanges: [""],
-    allowedIpV6AddressRanges: [""],
+    allowedIpV4AddressRanges: ["0.0.0.0/1", "128.0.0.0/1"],
+    allowedIpV6AddressRanges: ["::/1", "8000::/1"],
     documentBucket: regionStack.documentBucket,
     enableRagReplicas: false,
     enableBedrockGlobalInference: false,
@@ -159,8 +159,8 @@ describe("Bedrock Chat Stack Test", () => {
         userPoolDomainPrefix: domainPrefix,
         publishedApiAllowedIpV4AddressRanges: [""],
         publishedApiAllowedIpV6AddressRanges: [""],
-        allowedIpV4AddressRanges: [""],
-        allowedIpV6AddressRanges: [""],
+        allowedIpV4AddressRanges: ["0.0.0.0/1", "128.0.0.0/1"],
+        allowedIpV6AddressRanges: ["::/1", "8000::/1"],
         allowedSignUpEmailDomains: [],
         autoJoinUserGroups: [],
         selfSignUpEnabled: true,
@@ -246,8 +246,8 @@ describe("Bedrock Chat Stack Test", () => {
         publishedApiAllowedIpV6AddressRanges: [""],
         allowedSignUpEmailDomains: [],
         autoJoinUserGroups: [],
-        allowedIpV4AddressRanges: [""],
-        allowedIpV6AddressRanges: [""],
+        allowedIpV4AddressRanges: ["0.0.0.0/1", "128.0.0.0/1"],
+        allowedIpV6AddressRanges: ["::/1", "8000::/1"],
         selfSignUpEnabled: true,
         enableIpV6: true,
         documentBucket: bedrockRegionResourcesStack.documentBucket,
@@ -321,8 +321,8 @@ describe("Bedrock Chat Stack Test", () => {
       autoJoinUserGroups: [],
       selfSignUpEnabled: true,
       enableIpV6: true,
-      allowedIpV4AddressRanges: [""],
-      allowedIpV6AddressRanges: [""],
+      allowedIpV4AddressRanges: ["0.0.0.0/1", "128.0.0.0/1"],
+      allowedIpV6AddressRanges: ["::/1", "8000::/1"],
       documentBucket: bedrockRegionResourcesStack.documentBucket,
       enableRagReplicas: false,
       enableBedrockGlobalInference: false,
@@ -1049,8 +1049,8 @@ describe("Bedrock Chat Stack Test", () => {
       enableRagReplicas: false,
       enableBedrockGlobalInference: false,
       enableBedrockCrossRegionInference: false,
-      allowedIpV4AddressRanges: [""],
-      allowedIpV6AddressRanges: [""],
+      allowedIpV4AddressRanges: ["0.0.0.0/1", "128.0.0.0/1"],
+      allowedIpV6AddressRanges: ["::/1", "8000::/1"],
       enableLambdaSnapStart: true,
       alternateDomainName: "chat.example.com",
       hostedZoneId: "Z0123456789ABCDEF",
@@ -1139,8 +1139,8 @@ describe("Bedrock Chat Stack Test", () => {
       enableBedrockCrossRegionInference: false,
       enableLambdaSnapStart: true,
       alternateDomainName: "",
-      allowedIpV4AddressRanges: [""],
-      allowedIpV6AddressRanges: [""],
+      allowedIpV4AddressRanges: ["0.0.0.0/1", "128.0.0.0/1"],
+      allowedIpV6AddressRanges: ["::/1", "8000::/1"],
       hostedZoneId: "",
       enableBotStore: true,
       enableBotStoreReplicas: false,
@@ -1194,8 +1194,8 @@ describe("Bedrock Chat Stack Test", () => {
       userPoolDomainPrefix: "",
       publishedApiAllowedIpV4AddressRanges: [""],
       publishedApiAllowedIpV6AddressRanges: [""],
-      allowedIpV4AddressRanges: [""],
-      allowedIpV6AddressRanges: [""],
+      allowedIpV4AddressRanges: ["0.0.0.0/1", "128.0.0.0/1"],
+      allowedIpV6AddressRanges: ["::/1", "8000::/1"],
       allowedSignUpEmailDomains: [],
       autoJoinUserGroups: [],
       selfSignUpEnabled: true,
@@ -1251,8 +1251,8 @@ describe("Bedrock Chat Stack Test", () => {
       userPoolDomainPrefix: "",
       publishedApiAllowedIpV4AddressRanges: [""],
       publishedApiAllowedIpV6AddressRanges: [""],
-      allowedIpV4AddressRanges: [""],
-      allowedIpV6AddressRanges: [""],
+      allowedIpV4AddressRanges: ["0.0.0.0/1", "128.0.0.0/1"],
+      allowedIpV6AddressRanges: ["::/1", "8000::/1"],
       allowedSignUpEmailDomains: [],
       autoJoinUserGroups: [],
       selfSignUpEnabled: true,
@@ -1521,6 +1521,10 @@ describe("Api Publishment Stack", () => {
       );
       expect(alarm.Properties.OKActions).toHaveLength(1);
     }
+    // FastAPI answers an exception with a 500, which only the API's metric sees.
+    expect(alarms.map((a) => a.Properties.AlarmName)).toContain(
+      "bedrock-chat-prod-api-test-api-server-errors"
+    );
     template.hasResourceProperties("AWS::Lambda::Function", {
       Environment: {
         Variables: Match.objectLike({ OPS_PROJECT: "bedrock-chat", OPS_STAGE: "prod" }),
@@ -1562,7 +1566,7 @@ describe("Api Publishment Stack", () => {
     });
     // Failures recorded for the client end the message normally, so the consumer
     // publishes them as a metric of this API. Both handlers alarm on Lambda errors.
-    template.resourceCountIs("AWS::CloudWatch::Alarm", 4);
+    template.resourceCountIs("AWS::CloudWatch::Alarm", 5);
     template.resourceCountIs("AWS::Logs::MetricFilter", 0);
     template.hasResourceProperties("AWS::CloudWatch::Alarm", {
       Namespace: "BedrockChat",

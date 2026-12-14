@@ -108,9 +108,10 @@ def failing(status: int, headers: dict | None = None) -> MagicMock:
 @pytest.mark.parametrize("engine", ["tavily", "brave"])
 def test_a_failed_request_is_a_tool_error_without_the_query(engine, caplog):
     tool = internet_search.create_internet_search_tool(bot_with(engine))
-    with patch.object(
-        internet_search.requests, "request", return_value=failing(401)
-    ), patch.object(internet_search.time, "sleep") as sleep:
+    with (
+        patch.object(internet_search.requests, "request", return_value=failing(401)),
+        patch.object(internet_search.time, "sleep") as sleep,
+    ):
         result = tool(query="private words")
     with patch.object(
         internet_search.requests,
@@ -137,11 +138,14 @@ def test_a_failed_request_is_a_tool_error_without_the_query(engine, caplog):
 def test_rate_limits_are_retried_as_the_api_asks():
     ok = MagicMock(ok=True, status_code=200)
     ok.json.return_value = {"results": []}
-    with patch.object(
-        internet_search.requests,
-        "request",
-        side_effect=[failing(429, {"Retry-After": "2"}), failing(503), ok],
-    ) as request, patch.object(internet_search.time, "sleep") as sleep:
+    with (
+        patch.object(
+            internet_search.requests,
+            "request",
+            side_effect=[failing(429, {"Retry-After": "2"}), failing(503), ok],
+        ) as request,
+        patch.object(internet_search.time, "sleep") as sleep,
+    ):
         internet_search._call_search_api("Tavily", "POST", "https://t")
 
     assert request.call_count == 3
@@ -152,9 +156,12 @@ def test_rate_limits_are_retried_as_the_api_asks():
 
 
 def test_a_lasting_rate_limit_fails_after_the_last_attempt():
-    with patch.object(
-        internet_search.requests, "request", return_value=failing(429)
-    ) as request, patch.object(internet_search.time, "sleep"):
+    with (
+        patch.object(
+            internet_search.requests, "request", return_value=failing(429)
+        ) as request,
+        patch.object(internet_search.time, "sleep"),
+    ):
         with pytest.raises(RuntimeError, match="HTTP 429"):
             internet_search._call_search_api("Brave", "GET", "https://b")
 
@@ -162,11 +169,14 @@ def test_a_lasting_rate_limit_fails_after_the_last_attempt():
 
 
 def test_a_long_retry_after_fails_without_waiting():
-    with patch.object(
-        internet_search.requests,
-        "request",
-        return_value=failing(429, {"Retry-After": "60"}),
-    ) as request, patch.object(internet_search.time, "sleep") as sleep:
+    with (
+        patch.object(
+            internet_search.requests,
+            "request",
+            return_value=failing(429, {"Retry-After": "60"}),
+        ) as request,
+        patch.object(internet_search.time, "sleep") as sleep,
+    ):
         with pytest.raises(RuntimeError, match="HTTP 429"):
             internet_search._call_search_api("Brave", "GET", "https://b")
 
@@ -188,21 +198,24 @@ def test_split_locale(locale, expected):
 
 
 def test_a_keyed_engine_without_a_key_does_not_fall_back_to_duckduckgo():
-    bot = bot_with("tavily")
-    bot.agent.tools[0].search_api_config = None
-    tool = internet_search.create_internet_search_tool(bot)
-    with patch.object(internet_search, "_search_with_duckduckgo_standalone") as ddg:
+    tool = internet_search.create_internet_search_tool(bot_with("tavily", keyed=False))
+    with (
+        patch.object(internet_search, "_search_with_duckduckgo_standalone") as ddg,
+        patch.object(internet_search.requests, "request") as http,
+    ):
         result = tool(query="q")
 
     assert result["status"] == "error"
     ddg.assert_not_called()
+    http.assert_not_called()
 
 
 def test_firecrawl_errors_reach_the_model_without_another_engine():
     tool = internet_search.create_internet_search_tool(bot_with("firecrawl"))
-    with patch.object(
-        internet_search.requests, "request", return_value=failing(402)
-    ), patch.object(internet_search, "_search_with_duckduckgo_standalone") as ddg:
+    with (
+        patch.object(internet_search.requests, "request", return_value=failing(402)),
+        patch.object(internet_search, "_search_with_duckduckgo_standalone") as ddg,
+    ):
         result = tool(query="q")
 
     assert result == {
@@ -221,12 +234,15 @@ def test_firecrawl_summarizes_every_page_in_order():
     ] + [{"title": "", "markdown": ""}]
     response = MagicMock(ok=True, status_code=200)
     response.json.return_value = {"success": True, "data": pages}
-    with patch.object(
-        internet_search.requests, "request", return_value=response
-    ) as request, patch.object(
-        internet_search,
-        "_summarize_content_standalone",
-        side_effect=lambda content, title, url, query: f"summary of {content}",
+    with (
+        patch.object(
+            internet_search.requests, "request", return_value=response
+        ) as request,
+        patch.object(
+            internet_search,
+            "_summarize_content_standalone",
+            side_effect=lambda content, title, url, query: f"summary of {content}",
+        ),
     ):
         results = internet_search._search_with_firecrawl_standalone(
             "q", API_KEY, "en-us", 10
@@ -246,9 +262,10 @@ def test_firecrawl_summaries_count_as_chat_cost():
         "output": {"message": {"content": [{"text": "summary"}]}},
         "usage": {"inputTokens": 1000, "outputTokens": 100},
     }
-    with patch.object(
-        internet_search, "call_converse_api", return_value=response
-    ), patch.object(metrics, "emit_chat_cost") as emit:
+    with (
+        patch.object(internet_search, "call_converse_api", return_value=response),
+        patch.object(metrics, "emit_chat_cost") as emit,
+    ):
         summary = internet_search._summarize_content_standalone(
             "page", "T", "https://t", "q"
         )
@@ -262,9 +279,10 @@ def test_duckduckgo_uses_the_snippets_without_model_calls():
     ddgs.__enter__.return_value.text.return_value = [
         {"title": "D", "href": "https://d", "body": "snippet"}
     ]
-    with patch("duckduckgo_search.DDGS", return_value=ddgs), patch.object(
-        internet_search, "_summarize_content_standalone"
-    ) as summarize:
+    with (
+        patch("duckduckgo_search.DDGS", return_value=ddgs),
+        patch.object(internet_search, "_summarize_content_standalone") as summarize,
+    ):
         results = internet_search._search_with_duckduckgo_standalone("q", "", "en")
 
     summarize.assert_not_called()
@@ -294,9 +312,12 @@ def test_an_empty_summary_falls_back_to_the_page():
         "stopReason": "max_tokens",
         "usage": {},
     }
-    with patch.object(
-        internet_search, "call_converse_api", return_value=response
-    ) as converse, patch.object(metrics, "emit_chat_cost"):
+    with (
+        patch.object(
+            internet_search, "call_converse_api", return_value=response
+        ) as converse,
+        patch.object(metrics, "emit_chat_cost"),
+    ):
         summary = internet_search._summarize_content_standalone(
             "page text", "T", "https://t", "q"
         )

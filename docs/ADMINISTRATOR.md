@@ -200,7 +200,7 @@ The chat stack's alarms notify its SNS topic (output `AlarmTopicArn…`, also ex
 | `bedrock-chat-<stage>-internet-search-failures` | An internet search fails at least once in an hour, for example an exhausted search plan (Tavily answers HTTP 433 when the account's limit is reached), a rejected key or a `webSearchRegion` without AgentCore Web Search. The model answers without the search. | `Internet search failed` in the chat handler's log. |
 | `bedrock-chat-<stage>-daily-chat-cost` | The chat cost of a day reaches `dailyChatCostAlarmUsd` (default 100; 0 removes the alarm). | [Costs](#costs). |
 
-Each published API stack adds four alarms on the same topic, named `bedrock-chat-<stage>-api-<bot id in lower case>-<condition>`, each at least once in 5 minutes ([api-publishment-stack.ts](../cdk/lib/api-publishment-stack.ts)):
+Each published API stack adds five alarms on the same topic, named `bedrock-chat-<stage>-api-<bot id in lower case>-<condition>`, each at least once in 5 minutes ([api-publishment-stack.ts](../cdk/lib/api-publishment-stack.ts)):
 
 | Condition | Fires when |
 |---|---|
@@ -208,6 +208,7 @@ Each published API stack adds four alarms on the same topic, named `bedrock-chat
 | `chat-queue-dlq-messages` | A message reached the API's dead-letter queue. |
 | `api-handler-errors` | The API handler Lambda failed. |
 | `sqs-consume-handler-errors` | The queue consumer Lambda failed outside the answers it records, for example a timeout or an init error. |
+| `api-server-errors` | The API answered with a 5XX: FastAPI turns the handler's exceptions into 500 responses, which the Lambda error metric does not count. |
 
 A published API keeps the alarms of the version it was published with; see [Upgrading](#upgrading).
 
@@ -458,7 +459,7 @@ Deleting a user in Cognito does not delete their conversations, settings (custom
 3. From `backend` (after `poetry install`), with credentials for the deployment account and the outputs of the chat stack, run the script without `--yes` to see what it would delete, then with `--yes`:
 
    ```sh
-   PYTHONPATH=. CONVERSATION_TABLE_NAME=<ConversationTableNameV3> BOT_TABLE_NAME=<BotTableNameV3> \
+   AWS_PROFILE=<profile> PYTHONPATH=. CONVERSATION_TABLE_NAME=<ConversationTableNameV3> BOT_TABLE_NAME=<BotTableNameV3> \
      LARGE_MESSAGE_BUCKET=<LargeMessageBucketName> REGION=<stack region> \
      poetry run python scripts/delete_user_data.py <user id> [--yes]
    ```

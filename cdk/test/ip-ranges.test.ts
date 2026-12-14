@@ -6,15 +6,19 @@ const ALL_V6 = [
 ];
 
 describe("restrictsAddresses", () => {
-  test("lists that cover every address, or none given, restrict nothing", () => {
+  test("lists that cover every address restrict nothing", () => {
     expect(restrictsAddresses(["0.0.0.0/1", "128.0.0.0/1"], ALL_V6)).toBe(false);
     expect(restrictsAddresses(["0.0.0.0/0"], ["::/0"])).toBe(false);
-    expect(restrictsAddresses([], [])).toBe(false);
     // Overlaps, order and case do not matter.
     expect(
       restrictsAddresses(["128.0.0.0/1", "0.0.0.0/0", "10.0.0.0/8"], ["8000::/1", "::/1"])
     ).toBe(false);
     expect(restrictsAddresses(["0.0.0.0/0"], ["::/1", "FFFF::/1"])).toBe(false);
+  });
+
+  test("no list at all is an error, not an open door", () => {
+    expect(() => restrictsAddresses([], [])).toThrow(/One or more allowed IP ranges/);
+    expect(() => restrictsAddresses([""], [" "])).toThrow(/One or more allowed IP ranges/);
   });
 
   test("a gap or a missing family restricts", () => {

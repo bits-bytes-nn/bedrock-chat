@@ -1,3 +1,4 @@
+import { safeHref } from '../../../utils/SafeLink';
 import { useTranslation } from 'react-i18next';
 import React, { useCallback, useMemo, useState } from 'react';
 import { AgentToolState } from '../types';
@@ -166,10 +167,10 @@ const ToolCard: React.FC<ToolCardProps> = ({
             {document.sourceName}
           </div>
         )}
-        {document.sourceLink && (
+        {safeHref(document.sourceLink) && (
           <a
             className="italic break-all line-clamp-1 underline"
-            href={document.sourceLink}
+            href={safeHref(document.sourceLink)}
             target="_blank"
             rel="noopener noreferrer">
             {document.sourceLink}

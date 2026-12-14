@@ -215,8 +215,15 @@ def prepare_conversation(
         else:
             message_id = str(ULID())
 
+        # A user message answers an answer (or starts at a root), so its parent
+        # must be one of those in this conversation.
+        parent = conversation.message_map.get(parent_id or "")
+        if parent is None or parent.role not in ("system", "instruction", "assistant"):
+            raise ValueError(
+                f"Message {parent_id} cannot be the parent of a user message."
+            )
         conversation.message_map[message_id] = new_message
-        conversation.message_map[parent_id].children.append(message_id)  # type: ignore
+        parent.children.append(message_id)
 
     # Continue to Generate adds no message: the answer is extended in place.
     else:

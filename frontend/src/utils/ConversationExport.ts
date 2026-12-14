@@ -10,7 +10,7 @@ export type ExportLabels = {
 };
 
 /**
- * The shown branch of a conversation as Markdown: the title, then each turn
+ * The conversation's latest branch (its lastMessageId) as Markdown: the title, then each turn
  * under the speaker's name. Citations are dropped (their sources are not part
  * of the file), and attachments and images are named, not embedded.
  */

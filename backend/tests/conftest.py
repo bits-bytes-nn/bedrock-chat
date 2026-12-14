@@ -1,4 +1,5 @@
 import os
+import socket
 
 import boto3
 import pytest
@@ -134,3 +135,23 @@ def _forget_model_lookup_failures():
     bedrock._lookup_failed_at.clear()
     yield
     bedrock._lookup_failed_at.clear()
+
+
+_real_connect = socket.socket.connect
+
+
+@pytest.fixture(autouse=True)
+def _no_network(request, monkeypatch):
+    """Unit tests reach no host but this one: a test that would call AWS or a
+    search API fails instead of passing because the call failed. Tests marked
+    `aws` are exempt."""
+    if request.node.get_closest_marker("aws"):
+        return
+
+    def connect(sock, address):
+        host = address[0] if isinstance(address, tuple) else address
+        if host in ("127.0.0.1", "::1", "localhost") or sock.family == socket.AF_UNIX:
+            return _real_connect(sock, address)
+        raise OSError(f"unit tests must not connect to {host}")
+
+    monkeypatch.setattr(socket.socket, "connect", connect)

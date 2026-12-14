@@ -81,7 +81,7 @@ const coversAll = (intervals: Interval[], bits: number): boolean => {
  * Whether the lists allow only some addresses.
  *
  * @throws Error for a range that is not an IPv4 or IPv6 CIDR, which WAF would
- *   reject as well.
+ *   reject as well, and when both lists are empty.
  */
 export const restrictsAddresses = (
   allowedIpV4AddressRanges: string[],
@@ -92,7 +92,11 @@ export const restrictsAddresses = (
     (range) => range.trim() !== ""
   );
   if (ranges.length === 0) {
-    return false;
+    // As upstream: no list at all would allow no address. To allow every
+    // address, list them (the defaults of cdk.json).
+    throw new Error(
+      "One or more allowed IP ranges must be specified in IPv4 or IPv6; to allow every address, use 0.0.0.0/1 and 128.0.0.0/1 (IPv4) and ::/1 and 8000::/1 (IPv6)."
+    );
   }
   const parsed = ranges.map(parse);
   const of = (bits: number) =>

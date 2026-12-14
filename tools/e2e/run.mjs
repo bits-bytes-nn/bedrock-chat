@@ -1,4 +1,4 @@
-// node run.mjs <smoke|ux|instructions|history|eval|search-off|screens> --profile <p> --region <r> [model ...]
+// node run.mjs <smoke|ux|instructions|history|recovery|eval|search-off|screens> --profile <p> --region <r> [model ...]
 import { parseArgs } from 'node:util';
 import { awsCli, stackEndpoints } from './lib/aws.mjs';
 import { withTemporaryUser } from './lib/user.mjs';
@@ -24,11 +24,12 @@ const check = {
   instructions: checks.instructions,
   eval: checks.evaluate,
   history: checks.history,
+  recovery: checks.recovery,
   'search-off': checks.searchOff,
   screens: checks.screens,
 }[name];
 if (!check || !values.profile || !values.region) {
-  console.error('usage: node run.mjs <smoke|ux|instructions|history|eval|search-off|screens> --profile <p> --region <r> [--model <id>] [--judge-model <id>] [model ...]');
+  console.error('usage: node run.mjs <smoke|ux|instructions|history|recovery|eval|search-off|screens> --profile <p> --region <r> [--model <id>] [--judge-model <id>] [model ...]');
   process.exit(2);
 }
 // A stray rejection (a browser wait that outlived its check) would end the
@@ -54,4 +55,5 @@ const failures = await withTemporaryUser(
 );
 for (const failure of failures) console.error(`FAIL ${failure}`);
 console.log(failures.length ? `${name}: ${failures.length} failure(s)` : `${name}: passed`);
-process.exit(failures.length ? 1 : 0);
+// A failed cleanup sets process.exitCode; an explicit 0 would hide it.
+process.exit(failures.length ? 1 : (process.exitCode ?? 0));

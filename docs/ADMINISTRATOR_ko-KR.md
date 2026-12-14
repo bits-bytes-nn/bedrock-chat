@@ -200,7 +200,7 @@ CI 검사는 그 커밋이 병합될 때 받은 결과를 씁니다. 테이블 �
 | `bedrock-chat-<stage>-internet-search-failures` | 1시간 동안 인터넷 검색이 한 번 이상 실패. 예를 들어 검색 요금제 소진(Tavily는 계정 한도에 이르면 HTTP 433 응답), 키 거부, AgentCore Web Search가 없는 `webSearchRegion`. 모델은 검색 없이 답변함 | 채팅 핸들러 로그의 `Internet search failed` |
 | `bedrock-chat-<stage>-daily-chat-cost` | 하루 채팅 비용이 `dailyChatCostAlarmUsd`(기본값 100, 0이면 알람 없음)에 이름 | [비용](#비용) |
 
-게시된 API 스택마다 같은 주제로 알리는 알람 4개가 추가되며, 이름은 `bedrock-chat-<stage>-api-<소문자 봇 ID>-<조건>`이고 모두 5분 동안 한 번 이상이면 울립니다([api-publishment-stack.ts](../cdk/lib/api-publishment-stack.ts)).
+게시된 API 스택마다 같은 주제로 알리는 알람 5개가 추가되며, 이름은 `bedrock-chat-<stage>-api-<소문자 봇 ID>-<조건>`이고 모두 5분 동안 한 번 이상이면 울립니다([api-publishment-stack.ts](../cdk/lib/api-publishment-stack.ts)).
 
 | 조건 | 울리는 조건 |
 |---|---|
@@ -208,6 +208,7 @@ CI 검사는 그 커밋이 병합될 때 받은 결과를 씁니다. 테이블 �
 | `chat-queue-dlq-messages` | 메시지가 API의 DLQ로 이동함 |
 | `api-handler-errors` | API 핸들러 Lambda가 실패함 |
 | `sqs-consume-handler-errors` | 큐 소비자 Lambda가 기록한 답변 실패 밖에서 실패함(예: 시간 초과, 초기화 오류) |
+| `api-server-errors` | API가 5XX로 응답함. FastAPI는 핸들러의 예외를 500 응답으로 바꾸므로 Lambda 오류 지표에는 잡히지 않음 |
 
 게시된 API는 게시할 때의 알람을 그대로 유지합니다. [업그레이드](#업그레이드)를 참고하세요.
 
@@ -458,7 +459,7 @@ Cognito에서 사용자를 삭제해도 그 사용자의 대화, 설정(맞춤 �
 3. `backend`에서(`poetry install` 뒤) 배포 계정 자격 증명과 채팅 스택 출력값으로 스크립트를 실행합니다. 먼저 `--yes` 없이 실행해 삭제할 대상을 확인하고, 이어서 `--yes`로 실행합니다.
 
    ```sh
-   PYTHONPATH=. CONVERSATION_TABLE_NAME=<ConversationTableNameV3> BOT_TABLE_NAME=<BotTableNameV3> \
+   AWS_PROFILE=<profile> PYTHONPATH=. CONVERSATION_TABLE_NAME=<ConversationTableNameV3> BOT_TABLE_NAME=<BotTableNameV3> \
      LARGE_MESSAGE_BUCKET=<LargeMessageBucketName> REGION=<스택 리전> \
      poetry run python scripts/delete_user_data.py <사용자 ID> [--yes]
    ```

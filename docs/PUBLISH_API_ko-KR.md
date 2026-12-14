@@ -81,7 +81,7 @@ curl -X POST "$ENDPOINT/conversation" \
 
 | 필드 | 설명 |
 |---|---|
-| `conversationId` | 선택 사항입니다. 생략하면 새 대화를 시작하고, 반환된 ID를 넘기면 대화를 이어 갑니다. 새 메시지는 대화의 마지막 메시지 뒤에 붙습니다. |
+| `conversationId` | 선택 사항입니다. 생략하면 새 대화를 시작하고, 반환된 ID를 넘기면 대화를 이어 갑니다(직접 정한 ID는 영문자, 숫자, `_`, `-`로 최대 64자여야 하며 그 밖에는 422로 거부됩니다). 새 메시지는 대화의 마지막 메시지 뒤에 붙습니다. |
 | `message.content` | 항목 목록입니다. `{"contentType": "text", "body": "..."}`, `{"contentType": "image", "mediaType": "image/png", "body": "<base64>"}`, `{"contentType": "attachment", "fileName": "report.pdf", "body": "<base64>"}`를 쓸 수 있습니다. |
 | `message.model` | Bedrock 모델 ID가 아니라 이 애플리케이션의 모델 이름입니다(예: `claude-v5.5-sonnet`, `backend/app/model_registry.py` 참고). 배포와 봇에서 사용할 수 있는 모델이어야 합니다. 지원이 종료된 모델은 400, 배포나 봇이 제공하지 않는 모델은 403, 애플리케이션이 모르는 이름은 422로 거부됩니다. |
 | `enableReasoning` | 선택 사항이며 기본값은 `false`입니다. 추론을 지원하는 모델에서 추론을 켭니다. |
@@ -122,7 +122,7 @@ curl -X POST "$ENDPOINT/conversation" \
 
 ## 알람
 
-게시된 API 스택마다 CloudWatch 알람이 네 개 있습니다. 알람이 울릴 때와 정상으로 돌아올 때 채팅 스택의 알람 토픽(스택 출력 `AlarmTopicArnExport`)으로 알립니다. 이름은 `bedrock-chat-<stage>-api-<소문자 봇 ID>-<조건>`이며, `<stage>`는 `default` 환경이면 `prod`, 그 밖에는 환경 이름입니다(`cdk/lib/utils/ops-tags.ts`의 `opsAlarmName`).
+게시된 API 스택마다 CloudWatch 알람이 다섯 개 있습니다. 알람이 울릴 때와 정상으로 돌아올 때 채팅 스택의 알람 토픽(스택 출력 `AlarmTopicArnExport`)으로 알립니다. 이름은 `bedrock-chat-<stage>-api-<소문자 봇 ID>-<조건>`이며, `<stage>`는 `default` 환경이면 `prod`, 그 밖에는 환경 이름입니다(`cdk/lib/utils/ops-tags.ts`의 `opsAlarmName`).
 
 | 조건 | 5분 안에 다음이 일어나면 울립니다 |
 |---|---|
@@ -130,6 +130,7 @@ curl -X POST "$ENDPOINT/conversation" \
 | `chat-queue-dlq-messages` | 배달 못한 편지 큐에 메시지가 하나 이상 있습니다. |
 | `api-handler-errors` | API 핸들러가 시간 초과나 초기화 오류 등으로 실패했습니다. |
 | `sqs-consume-handler-errors` | 큐 소비자가 자체 오류 처리 밖에서 실패했습니다. 시간 초과, 메모리 부족, 해석할 수 없는 메시지 등이 해당합니다. |
+| `api-server-errors` | API가 요청에 5XX로 응답했습니다(핸들러의 예외는 Lambda 오류가 아니라 500 응답입니다). |
 
 ## 게시된 API 삭제
 
