@@ -159,7 +159,8 @@ def main() -> None:
         stage=stage,
         git_sha=sha,
         dirty=False,
-        # The functions are zip packages built from the commit; no images.
+        # CDK builds the functions (zip and container images) from the commit;
+        # the image digests are in the deployed templates, so not repeated here.
         image_digests={},
         deployer_arn=run("aws", "sts", "get-caller-identity", "--query", "Arn",
                          "--output", "text", *aws),
