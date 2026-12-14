@@ -452,14 +452,16 @@ class TestChatFlow(unittest.TestCase):
             used_chunks=None,
             thinking_log=None,
         )
-        for model, kinds in [
-            ("grok-4.7", ["reasoning", "text"]),
-            ("gpt-6.2-sol", ["text"]),
+        for writer, model, kinds in [
+            ("claude-v5.5-opus", "claude-v5.5-opus", ["reasoning", "text"]),
+            ("claude-v5.5-opus", "gpt-6.2-sol", ["text"]),
+            # Grok does not get even its own reasoning back.
+            ("grok-4.7", "grok-4.7", ["text"]),
         ]:
             messages = chat_usecase.trace_to_root(
-                "a", {"u": user, "a": with_reasoning("grok-4.7")}, for_model=model
+                "a", {"u": user, "a": with_reasoning(writer)}, for_model=model
             )
-            with self.subTest(model=model):
+            with self.subTest(writer=writer, model=model):
                 self.assertEqual([c.content_type for c in messages[-1].content], kinds)
 
     def test_continued_agent_answer_keeps_its_tool_steps(self):

@@ -81,6 +81,11 @@ class ModelSpec:
     # Whether reasoning blocks without a signature can be sent back (verified
     # with Converse calls; Claude rejects them: "signature: Field required").
     accepts_unsigned_reasoning: bool = False
+    # Whether the reasoning of earlier turns goes back with the conversation.
+    # Grok's ConverseStream fails with internalServerException for some
+    # follow-ups that carry it (3 of 36 probes, 0 of 20 without; 2026-12-14),
+    # and Bedrock does not need it across turns.
+    replays_reasoning: bool = True
     # The tag that wraps reasoning written into the answer text, such as Nova's
     # <thinking> before a tool call. It is shown and stored as reasoning.
     reasoning_tag: str | None = None
@@ -181,6 +186,7 @@ def _grok(bedrock_id: str, label: str, price: ModelPrice) -> ModelSpec:
         supports_documents=False,
         # Grok takes its reasoning back without the signature, too.
         accepts_unsigned_reasoning=True,
+        replays_reasoning=False,
     )
 
 

@@ -8,6 +8,12 @@ The decisions in force for this fork, newest first: design decisions that apply 
 - Reason: in the maintainer's deployment, in the 30 days to 2026-12-13, no alarm fired and the APIs answered no 5xx, so one failure is an answer a user did not get, not noise. The peak day cost 4.01 USD.
 - Status: accepted (#110).
 
+## 2026-12-14: Grok does not get earlier reasoning back
+
+- Decision: the reasoning of earlier turns is not sent back to Grok 4.7 (`replays_reasoning` in `backend/app/model_registry.py`); its answers and tool steps still are.
+- Reason: Grok follow-ups that carried it failed with `internalServerException` in 3 of 36 direct probes and in about half of the app's runs even after retries, while none of 20 without it failed. Bedrock does not need reasoning across turns.
+- Status: accepted (#120).
+
 ## 2026-12-14: Retry a Bedrock stream's server error before its first content
 
 - Decision: a stream that reports `internalServerException` or `serviceUnavailableException` before its first content is sent again, up to twice with growing, jittered waits; after content has reached the user, the error fails the answer.
