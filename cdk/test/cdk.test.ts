@@ -1706,6 +1706,8 @@ describe("Dashboard", () => {
     const body = JSON.stringify(dashboards[0].Properties.DashboardBody);
     expect(body).toContain("CostUSD");
     expect(body).toContain("answer_metrics");
+    // A bare `output` is a syntax error in Logs Insights.
+    expect(body).not.toMatch(/sum\(output\)/);
     expect(body).toContain("alarm");
   });
 });

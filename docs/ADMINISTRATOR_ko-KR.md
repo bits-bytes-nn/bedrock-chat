@@ -158,7 +158,7 @@ upstream에서 업그레이드하는 경우:
 ```
 filter event = "answer_metrics"
 | stats count(*) as answers, pct(ttft_ms, 50) as ttft_p50, pct(ttft_ms, 95) as ttft_p95,
-    pct(duration_ms, 50) as p50, pct(duration_ms, 95) as p95, sum(output) as output_tokens,
+    pct(duration_ms, 50) as p50, pct(duration_ms, 95) as p95, sum(`output`) as output_tokens,
     sum(cache_read_input) as cache_read_tokens, sum(cache_write_input) as cache_write_tokens,
     sum(usd_micros) as usd_micros
   by model
