@@ -143,7 +143,7 @@ scripts/deploy.py --profile <프로필> --region <스택 리전> [--branch v3] [
   [--ci github|none] [--allow-unwatched] [--yes]
 ```
 
-Python 3, AWS CLI, 저장소의 검사 결과를 읽을 수 있게 로그인한 [GitHub CLI](https://cli.github.com/), `cdk`에서 `npm ci`를 마친 Node.js, Lambda 이미지를 만드는 Docker가 필요합니다. 다음 단계를 차례로 실행하고, 실패하면 그 자리에서 멈춥니다.
+Python 3, AWS CLI, `--ci github`이면 저장소의 검사 결과를 읽을 수 있게 로그인한 [GitHub CLI](https://cli.github.com/), `cdk`에서 `npm ci`를 마친 Node.js, Lambda 이미지를 만드는 Docker가 필요합니다. 다음 단계를 차례로 실행하고, 실패하면 그 자리에서 멈춥니다.
 
 1. 작업 트리에 추적하지 않는 파일을 포함해 변경이 없어야 합니다(`git status --porcelain` 출력이 비어 있음).
 2. `git fetch origin <브랜치>` 뒤 HEAD가 `origin/<브랜치>`(기본값 `v3`)여야 합니다.

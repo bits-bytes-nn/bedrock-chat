@@ -143,7 +143,7 @@ scripts/deploy.py --profile <profile> --region <stack region> [--branch v3] [--e
   [--ci github|none] [--allow-unwatched] [--yes]
 ```
 
-It needs Python 3, the AWS CLI, the [GitHub CLI](https://cli.github.com/) signed in with read access to the repository's checks, Node.js with `npm ci` done in `cdk`, and Docker for the Lambda images. It runs these steps and stops at the first failure:
+It needs Python 3, the AWS CLI, with `--ci github` the [GitHub CLI](https://cli.github.com/) signed in with read access to the repository's checks, Node.js with `npm ci` done in `cdk`, and Docker for the Lambda images. It runs these steps and stops at the first failure:
 
 1. The working tree has no changes, untracked files included (`git status --porcelain` is empty).
 2. After `git fetch origin <branch>`, HEAD is `origin/<branch>` (default `v3`).

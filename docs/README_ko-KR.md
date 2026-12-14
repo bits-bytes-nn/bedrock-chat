@@ -380,7 +380,7 @@ scripts/deploy.py --profile <profile> --region <region> [--branch v3] [--env-nam
 | `enableBedrockCrossRegionInference` | `true` | 지역 단위 교차 리전 추론 프로파일 사용 |
 | `globalAvailableModels` | `[]`(전체) | 사용자가 고를 수 있는 모델 ID |
 | `defaultModel` | `""`(= `claude-v5.5-sonnet`, 없으면 제공되는 첫 모델) | 새 채팅에 미리 선택되는 모델 |
-| `titleModel` | `""`(= `defaultModel`, 그다음 `claude-v5.5-haiku`, 없으면 사용자가 고를 수 있는 가장 저렴한 모델) | 대화 제목과 검색 결과 요약에 쓰는 모델 |
+| `titleModel` | `""`(비어 있으면 `defaultModel` 설정값, 그다음 `claude-v5.5-haiku`, 없으면 사용자가 고를 수 있는 가장 저렴한 모델) | 대화 제목과 검색 결과 요약에 쓰는 모델 |
 | `defaultChatSearchEngine` | `""`(꺼짐) | 봇 없는 채팅의 인터넷 검색 |
 | `selfSignUpEnabled` | `false` | 자체 가입 허용 |
 | `allowedSignUpEmailDomains` | `[]` | 가입을 허용할 이메일 도메인 |
@@ -495,7 +495,7 @@ CloudFront에 사용자 지정 도메인을 설정합니다.
 
 - `globalAvailableModels`: 사용자가 채팅과 봇에서 고를 수 있는 모델. 비어 있으면(기본값) 모든 모델을 제공합니다. 어느 경우든 `bedrockRegion`에서 Bedrock이 제공하지 않는 모델은 숨기고, 지원이 종료되었거나 알 수 없는 ID는 무시합니다.
 - `defaultModel`: 새 채팅을 시작할 때 미리 선택되는 모델. 비어 있으면 `claude-v5.5-sonnet`입니다. 배포가 제공하지 않는 모델(`globalAvailableModels`에 없거나 `bedrockRegion`에 없음)은 건너뛰고, 끝까지 없으면 제공되는 첫 모델을 씁니다.
-- `titleModel`: 대화 제목을 짓고 인터넷 검색 결과를 요약하는 모델. 비어 있으면 `defaultModel`, 그다음 `claude-v5.5-haiku`를 씁니다. `bedrockRegion`에서 제공되지 않는 모델은 건너뛰고, 끝까지 없으면 사용자가 고를 수 있는 가장 저렴한 모델을 씁니다. 제목 모델은 `globalAvailableModels`에 없어도 됩니다. 작고 저렴한 모델로 충분합니다.
+- `titleModel`: 대화 제목을 짓고 인터넷 검색 결과를 요약하는 모델. 값을 지정하면 `bedrockRegion`에서 제공되는 한 `globalAvailableModels`에 없어도 그 모델을 씁니다(제목은 백엔드 호출입니다). 비어 있거나 제공되지 않으면 사용자가 고를 수 있는 모델 가운데 `defaultModel` 설정값, 그다음 `claude-v5.5-haiku`를 쓰고, 둘 다 없으면 그중 가장 저렴한 모델을 씁니다. 작고 저렴한 모델로 충분합니다.
 
 ```json
 "globalAvailableModels": ["claude-v5.5-sonnet", "claude-v5.5-haiku", "amazon-nova-pro", "gpt-6.1-terra"],

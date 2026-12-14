@@ -380,7 +380,7 @@ Defaults come from `cdk/cdk.json` or, for the keys it does not define, from `par
 | `enableBedrockCrossRegionInference` | `true` | Use geographic cross-Region inference profiles. |
 | `globalAvailableModels` | `[]` (all) | Model IDs that users can choose. |
 | `defaultModel` | `""` (= `claude-v5.5-sonnet`, else the first offered model) | Model preselected for new chats. |
-| `titleModel` | `""` (= `defaultModel`, then `claude-v5.5-haiku`, else the cheapest model users can choose) | Model for conversation titles and search result summaries. |
+| `titleModel` | `""` (empty: the `defaultModel` setting if any, then `claude-v5.5-haiku`, else the cheapest model users can choose) | Model for conversation titles and search result summaries. |
 | `defaultChatSearchEngine` | `""` (off) | Internet search of chats without a bot. |
 | `selfSignUpEnabled` | `false` | Allow self sign-up. |
 | `allowedSignUpEmailDomains` | `[]` | Email domains allowed to sign up. |
@@ -495,7 +495,7 @@ The model IDs are the keys of `MODELS` in [`backend/app/model_registry.py`](./ba
 
 - `globalAvailableModels`: the models that users can choose in chats and bots. Empty (the default) offers every model. Either way, models that Bedrock does not offer in `bedrockRegion` are hidden; retired or unknown IDs are ignored.
 - `defaultModel`: the model preselected when a user starts a new chat. Empty means `claude-v5.5-sonnet`. A model that the deployment does not offer (not in `globalAvailableModels`, or not in `bedrockRegion`) is skipped, down to the first offered model.
-- `titleModel`: the model that writes conversation titles and summarizes internet search results. Empty means `defaultModel`, then `claude-v5.5-haiku`. A model that `bedrockRegion` does not offer is skipped, down to the cheapest model users can choose; the title model need not be in `globalAvailableModels`. A small, inexpensive model is enough.
+- `titleModel`: the model that writes conversation titles and summarizes internet search results. Set, it is used when `bedrockRegion` offers it, even if it is not in `globalAvailableModels` (titles are backend calls). Empty, or not offered, means the `defaultModel` setting, then `claude-v5.5-haiku`, among the models users can choose, else the cheapest of those. A small, inexpensive model is enough.
 
 ```json
 "globalAvailableModels": ["claude-v5.5-sonnet", "claude-v5.5-haiku", "amazon-nova-pro", "gpt-6.1-terra"],
