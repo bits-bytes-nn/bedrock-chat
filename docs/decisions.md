@@ -8,11 +8,11 @@ The decisions in force for this fork, newest first: design decisions that apply 
 - Reason: in the maintainer's deployment, in the 30 days to 2026-12-13, no alarm fired and the APIs answered no 5xx, so one failure is an answer a user did not get, not noise. The peak day cost 4.01 USD.
 - Status: accepted (#110).
 
-## 2026-12-14: No extra retry for Bedrock server errors
+## 2026-12-14: Retry a Bedrock stream's server error before its first content
 
-- Decision: no retry layer is added beyond botocore's retries before a stream starts; an `internalServerException` that reaches an answer fails it, and the e2e checks report it instead of retrying.
-- Reason: it occurred once in 30 days of logs, and three reruns of the failed e2e check passed.
-- Status: accepted (#114); revisit if the logs show it more often.
+- Decision: a stream that reports `internalServerException` or `serviceUnavailableException` before its first content is sent again, up to twice with growing, jittered waits; after content has reached the user, the error fails the answer.
+- Reason: Grok 4.7 follow-ups met it in about one of six runs (2026-12-14), while direct Converse calls of the same turns succeeded 24 of 24, so it is transient; before any content a new request repeats nothing. This replaces the decision of #114 not to retry, taken when it had been seen once.
+- Status: accepted.
 
 ## 2026-12-13: Budget, sign-in and memory
 

@@ -5,6 +5,8 @@ import json
 import threading
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from app.strands_integration import chat_strands
 from strands import Agent
 from strands.agent import NullConversationManager
@@ -194,3 +196,65 @@ def test_an_answer_records_its_usage_once(capsys):
     assert events[0]["model"] == "anthropic.claude-haiku-5-5"
     assert (events[0]["input"], events[0]["output"]) == (5, 9)
     assert isinstance(events[0]["usd_micros"], int)
+
+
+def _stream_error(code: str):
+    from botocore.exceptions import EventStreamError
+
+    return EventStreamError({"Error": {"Code": code, "Message": "x"}}, "ConverseStream")
+
+
+def _run_stream(attempts):
+    """Run StoppableBedrockModel.stream over fake Bedrock streams, one per attempt."""
+    import threading
+
+    from app.strands_integration.agent import factory
+    from strands.models import BedrockModel
+
+    calls = iter(attempts)
+
+    async def fake_stream(self, *args, cancel_signal=None, **kwargs):
+        for item in next(calls):
+            if isinstance(item, Exception):
+                raise item
+            yield item
+
+    model = factory.StoppableBedrockModel.__new__(factory.StoppableBedrockModel)
+    model.stop_signal = threading.Event()
+    events: list = []
+    with (
+        patch.object(BedrockModel, "stream", fake_stream),
+        patch.object(factory, "STREAM_RETRY_DELAY_SECONDS", 0),
+    ):
+
+        async def consume():
+            async for event in model.stream([]):
+                events.append(event)
+
+        asyncio.run(consume())
+    return events
+
+
+START = {"messageStart": {"role": "assistant"}}
+DELTA = {"contentBlockDelta": {"delta": {"text": "61"}}}
+
+
+def test_a_server_error_before_any_content_is_retried_once_seen():
+    events = _run_stream(
+        [[START, _stream_error("internalServerException")], [START, DELTA]]
+    )
+
+    # The retry's events only: nothing of the failed attempt reached the user.
+    assert events == [START, DELTA]
+
+
+def test_an_error_after_content_is_not_retried():
+    with pytest.raises(Exception, match="internalServerException"):
+        _run_stream([[START, DELTA, _stream_error("internalServerException")]])
+
+
+def test_other_errors_and_exhausted_retries_pass_through():
+    with pytest.raises(Exception, match="ValidationException"):
+        _run_stream([[_stream_error("ValidationException")]])
+    with pytest.raises(Exception, match="internalServerException"):
+        _run_stream([[_stream_error("internalServerException")]] * 3)
