@@ -18,7 +18,7 @@ export interface MonitoringProps {
   readonly dailyChatCostAlarmUsd: number;
   /** Namespace of the metrics that the handlers publish and that log filters count. */
   readonly metricsNamespace: string;
-  /** The CDK environment, for the OPS-1 alarm names. */
+  /** The CDK environment, for the alarm names. */
   readonly envName: string;
   readonly api: IHttpApi;
   readonly webSocketHandler: IFunction;
@@ -240,7 +240,7 @@ export class Monitoring extends Construct {
 
   /**
    * One page for the operator: alarms, cost, chat handler health, answer
-   * latency and tokens. The cost is the OPS-1 Ops/CostUSD metric, by component.
+   * latency and tokens. The cost is the Ops/CostUSD metric, by component.
    */
   private createDashboard(
     props: MonitoringProps,

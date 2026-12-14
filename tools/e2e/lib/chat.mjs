@@ -60,3 +60,15 @@ export const post = (wsUrl, token, input, { timeoutMs = 5 * 60_000 } = {}) =>
       resolve({ ...result, totalMs: Date.now() - started });
     };
   });
+
+/**
+ * The model of a single-model check: the requested one, else the deployment's
+ * default model, so that the checks run on any deployment.
+ */
+export const checkModel = async (apiUrl, token, requested) => {
+  const config = await api(apiUrl, token)('GET', '/config/global');
+  const offered = config.models.map((m) => m.modelId);
+  const modelId = requested ?? config.defaultModel;
+  if (!offered.includes(modelId)) throw new Error(`model ${modelId} is not offered by this deployment`);
+  return { modelId, offered, models: config.models, labels: config.modelLabels };
+};

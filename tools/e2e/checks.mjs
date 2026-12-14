@@ -1,8 +1,8 @@
 // The checks. Each returns a list of failures; an empty list is a pass.
 import { ulid } from 'ulid';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { api, post, userMessage } from './lib/chat.mjs';
-import { score } from './lib/score.mjs';
+import { api, checkModel, post, userMessage } from './lib/chat.mjs';
+import { judgePrompt, parseVerdict, score } from './lib/score.mjs';
 
 /**
  * Two turns with every model the app offers, through the WebSocket API: the
@@ -51,37 +51,58 @@ export const smoke = async ({ endpoints, session, models }) => {
 };
 
 /** The chat page: model picker, reasoning toggle, a new chat's address and reload. */
-export const ux = async ({ endpoints, session }) => {
+export const ux = async ({ endpoints, session, model }) => {
   const { page, consoleErrors, token } = session;
   const failures = [];
-  await page.evaluate(() => localStorage.setItem('recentUseModelId', 'claude-v5.5-haiku'));
+  // A saved model other than the default one, so that the picker shows the
+  // choice; one with the reasoning toggle and documents, when there is one.
+  const { modelId, models } = await checkModel(endpoints.apiUrl, token, model);
+  const others = models.filter((m) => m.modelId !== modelId);
+  const saved =
+    models.find((m) => m.modelId === model) ??
+    others.find((m) => m.reasoning === 'toggle' && m.supportsDocuments) ??
+    // The upload checks the deployment (presigned URL, CSP), so documents first.
+    others.find((m) => m.supportsDocuments) ??
+    others.find((m) => m.reasoning === 'toggle') ??
+    others[0] ??
+    models.find((m) => m.modelId === modelId);
+  await page.evaluate((m) => localStorage.setItem('recentUseModelId', m), saved.modelId);
   await page.reload();
-  const picker = page.getByRole('button', { name: /Claude 5\.5 \(Haiku\)/ }).first();
+  const picker = page.getByRole('button', { name: saved.label, exact: true }).first();
   await picker.waitFor({ timeout: 30_000 }).catch(() => failures.push('model picker does not show the saved model'));
-  const toggle = page.getByRole('button', { name: 'Reasoning' }).first();
-  await toggle.click();
-  const saved = await page.evaluate(() => localStorage.getItem('reasoningEnabled'));
-  await page.reload();
-  await picker.waitFor({ timeout: 30_000 });
-  if ((await page.evaluate(() => localStorage.getItem('reasoningEnabled'))) !== saved) {
-    failures.push('reasoning toggle not kept after reload');
+  if (saved.reasoning === 'toggle') {
+    const toggle = page.getByRole('button', { name: 'Reasoning' }).first();
+    await toggle.click();
+    const reasoning = await page.evaluate(() => localStorage.getItem('reasoningEnabled'));
+    await page.reload();
+    await picker.waitFor({ timeout: 30_000 });
+    if ((await page.evaluate(() => localStorage.getItem('reasoningEnabled'))) !== reasoning) {
+      failures.push('reasoning toggle not kept after reload');
+    }
+  } else {
+    console.log(`ux: ${saved.modelId} has no reasoning toggle; the toggle is not checked`);
   }
-  // An attachment goes to S3 with a presigned URL, which the content security
-  // policy must allow.
-  const upload = page.waitForResponse((r) => r.request().method() === 'PUT', { timeout: 30_000 });
-  // Presentations go to S3 for conversion; other files are read in the browser.
-  await page
-    .locator('input[type="file"]')
-    .first()
-    .setInputFiles(new URL('./fixtures/slide.pptx', import.meta.url).pathname);
-  const converted = page.waitForResponse((r) => /\/attachments\/.+\/conversion/.test(r.url()), {
-    timeout: 120_000,
-  });
-  const uploaded = await upload.catch(() => undefined);
-  if (!uploaded?.ok()) failures.push(`attachment upload failed: ${uploaded?.status() ?? 'no request'}`);
-  // Sending waits for the conversion to text.
-  const conversion = await converted.catch(() => undefined);
-  if (!conversion?.ok()) failures.push(`attachment conversion failed: ${conversion?.status() ?? 'no response'}`);
+  // The page takes Office files only for models that read documents.
+  if (saved.supportsDocuments) {
+    // An attachment goes to S3 with a presigned URL, which the content security
+    // policy must allow.
+    const upload = page.waitForResponse((r) => r.request().method() === 'PUT', { timeout: 30_000 });
+    // Presentations go to S3 for conversion; other files are read in the browser.
+    await page
+      .locator('input[type="file"]')
+      .first()
+      .setInputFiles(new URL('./fixtures/slide.pptx', import.meta.url).pathname);
+    const converted = page.waitForResponse((r) => /\/attachments\/.+\/conversion/.test(r.url()), {
+      timeout: 120_000,
+    });
+    const uploaded = await upload.catch(() => undefined);
+    if (!uploaded?.ok()) failures.push(`attachment upload failed: ${uploaded?.status() ?? 'no request'}`);
+    // Sending waits for the conversion to text.
+    const conversion = await converted.catch(() => undefined);
+    if (!conversion?.ok()) failures.push(`attachment conversion failed: ${conversion?.status() ?? 'no response'}`);
+  } else {
+    console.log(`ux: ${saved.modelId} reads no documents; the upload is not checked`);
+  }
   const input = page.locator('[contenteditable="true"], textarea').first();
   await input.click();
   await page.keyboard.type('Reply with the single word OK.');
@@ -104,11 +125,11 @@ export const ux = async ({ endpoints, session }) => {
  * Custom instructions: saved from the menu dialog, used by a new chat, kept by
  * that chat after they change, and the new ones used by a chat started later.
  */
-export const instructions = async ({ endpoints, session }) => {
+export const instructions = async ({ endpoints, session, model: requested }) => {
   const { page, consoleErrors, token } = session;
   const call = api(endpoints.apiUrl, token);
   const failures = [];
-  const model = 'claude-v5.5-haiku';
+  const { modelId: model } = await checkModel(endpoints.apiUrl, token, requested);
   const first = 'My codeword is HEDGEHOG-42. When I ask for my codeword, reply with it only.';
   await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('button', { name: 'Custom instructions' }).click();
@@ -166,16 +187,45 @@ export const instructions = async ({ endpoints, session }) => {
  * the time to first text. EVAL_OUT names a JSON file for the full results.
  * A failed request is a failure; a low score is a result, not a failure.
  */
-export const evaluate = async ({ endpoints, session, models }) => {
+export const evaluate = async ({ endpoints, session, models, model, judgeModel }) => {
   const { cases } = JSON.parse(readFileSync(new URL('./fixtures/eval.json', import.meta.url)));
   const call = api(endpoints.apiUrl, session.token);
   const offered = (await call('GET', '/config/global')).models.map((m) => m.modelId);
-  const requested = models.length ? models : ['claude-v5.5-haiku'];
+  const requested = models.length
+    ? models
+    : [(await checkModel(endpoints.apiUrl, session.token, model)).modelId];
   const targets = requested.filter((m) => offered.includes(m));
   const failures = requested
     .filter((m) => !offered.includes(m))
     .map((m) => `${m}: not offered by this deployment`);
   const results = [];
+  // The judge of the cases about meaning: --judge-model, else the default model.
+  const judge = cases.some((c) => c.expect.judge)
+    ? (await checkModel(endpoints.apiUrl, session.token, judgeModel)).modelId
+    : null;
+  if (judge && targets.includes(judge)) {
+    console.log(`eval: ${judge} judges its own answers; pass --judge-model for another judge`);
+  }
+  const judged = async (item, text) => {
+    const id = ulid();
+    try {
+      const reply = await post(endpoints.wsUrl, session.token, {
+        conversationId: id,
+        message: userMessage(judge, judgePrompt(item.expect.judge, item.prompt, text), null),
+        enableReasoning: false,
+      });
+      if (reply.error) {
+        // The judge failing is not the graded model's fault.
+        failures.push(`judge ${judge} on ${item.id}: ${reply.error}`);
+        return [`judge ${judge}: no verdict`];
+      }
+      const verdict = parseVerdict(reply.text);
+      if (verdict === null) return [`judge ${judge}: no verdict`];
+      return verdict ? [] : [`judge ${judge}: fails the rubric`];
+    } finally {
+      await call('DELETE', `/conversation/${id}`).catch(() => {});
+    }
+  };
   for (const model of targets) {
     let passed = 0;
     const ttfts = [];
@@ -191,7 +241,9 @@ export const evaluate = async ({ endpoints, session, models }) => {
           failures.push(`${model} ${item.id}: ${answer.error}`);
           continue;
         }
-        const broken = score(answer.text, item.expect);
+        const broken = item.expect.judge
+          ? await judged(item, answer.text)
+          : score(answer.text, item.expect);
         if (broken.length === 0) passed += 1;
         if (answer.ttftMs !== null) ttfts.push(answer.ttftMs);
         results.push({ model, case: item.id, broken, answer: answer.text, ttftMs: answer.ttftMs, totalMs: answer.totalMs });
@@ -214,8 +266,9 @@ export const evaluate = async ({ endpoints, session, models }) => {
  * The history page: the title filter finds a chat, and its Markdown export
  * holds the question and the answer.
  */
-export const history = async ({ endpoints, session }) => {
+export const history = async ({ endpoints, session, model }) => {
   const { page, token, consoleErrors } = session;
+  const { modelId } = await checkModel(endpoints.apiUrl, token, model);
   const call = api(endpoints.apiUrl, token);
   const failures = [];
   const id = ulid();
@@ -223,7 +276,7 @@ export const history = async ({ endpoints, session }) => {
   try {
     const answer = await post(endpoints.wsUrl, token, {
       conversationId: id,
-      message: userMessage('claude-v5.5-haiku', 'What is 6 times 7? Answer with the number only.', null),
+      message: userMessage(modelId, 'What is 6 times 7? Answer with the number only.', null),
       enableReasoning: false,
     });
     if (answer.error) return [`answer: ${answer.error}`];
@@ -237,7 +290,8 @@ export const history = async ({ endpoints, session }) => {
     const { searchEnabled } = await call('GET', '/config/global');
     if (searchEnabled) {
       console.log('history: the bot store search is on, so the title filter is not checked');
-    } else if (!(await filter.count())) {
+    } else if (!(await filter.waitFor({ timeout: 30_000 }).then(() => true, () => false))) {
+      // It appears once the list has loaded a chat.
       failures.push('no title filter');
     } else {
       await filter.fill(title.toUpperCase());
@@ -296,15 +350,16 @@ export const searchOff = async ({ endpoints, session }) => {
  * table, code, math and a list, the empty chat, the history page and the
  * model picker, on desktop and phone, light and dark. Saved to SCREENS_DIR.
  */
-export const screens = async ({ endpoints, session }) => {
+export const screens = async ({ endpoints, session, model }) => {
   const dir = process.env.SCREENS_DIR;
   if (!dir) return ['set SCREENS_DIR to the folder for the screenshots'];
   const { page, token } = session;
+  const { modelId } = await checkModel(endpoints.apiUrl, token, model);
   const id = ulid();
   await post(endpoints.wsUrl, token, {
     conversationId: id,
     message: userMessage(
-      'claude-v5.5-haiku',
+      modelId,
       'Compare three sorting algorithms in a short answer: a Markdown table of time and space complexity, ' +
         'a Python quicksort in a code block, the average comparisons of quicksort as display math, and a short bulleted summary.',
       null

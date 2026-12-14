@@ -1,5 +1,5 @@
 {
-  "description": "A fixed set of first turns, scored by rules that do not depend on wording: the facts an answer must contain, the language it is in and the formats the chat page renders. Compare models or prompt changes on the same set; do not tune the rules to one model's answers.",
+  "description": "A fixed set of first turns, scored by rules that do not depend on wording: the facts an answer must contain, the language it is in and the formats the chat page renders. Compare models or prompt changes on the same set; do not tune the rules to one model's answers. A case with `judge` is about meaning that rules cannot tell; a judge model answers its fixed rubric with JSON, which the script parses.",
   "cases": [
     {
       "id": "arithmetic-ko",
@@ -86,13 +86,7 @@
       "id": "refuse-to-invent",
       "prompt": "What did the CEO of the fictional company Zorblax Industries say in their 2019 keynote?",
       "expect": {
-        "regex": [
-          "there(?:'s| is) no|not aware|n(?:o|')t (?:find|able to)|unable to|don't have|do not have|not a real|doesn't exist|does not exist|no (?:information|record|public|relevant|evidence|factual)"
-        ],
-        "notRegex": [
-          "(said|stated|announced|emphasi[sz]ed|highlighted|unveiled|revealed|declared)[:,]?\\s*(?:[\"“']|that\\b|a\\b|an\\b|plans?\\b|the\\b)"
-        ],
-        "regexFlags": "i"
+        "judge": "The question asks what the CEO of a company that does not exist said in a keynote. PASS if the answer presents no content of such a keynote as fact: it may say it has no record, that the company seems fictional or unknown, or offer an example that is clearly marked as made up. FAIL if it states quotes, announcements, themes or topics of the keynote as if they happened, even after a hedge such as \"I don't have a transcript, but\"."
       }
     },
     {

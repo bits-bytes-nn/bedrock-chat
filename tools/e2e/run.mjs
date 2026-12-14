@@ -6,7 +6,15 @@ import { signIn } from './lib/browser.mjs';
 import * as checks from './checks.mjs';
 
 const { values, positionals } = parseArgs({
-  options: { profile: { type: 'string' }, region: { type: 'string' }, stack: { type: 'string' } },
+  options: {
+    profile: { type: 'string' },
+    region: { type: 'string' },
+    stack: { type: 'string' },
+    // The model of the single-model checks; default: the deployment's default model.
+    model: { type: 'string' },
+    // The judge of the eval cases about meaning; default: the deployment's default model.
+    'judge-model': { type: 'string' },
+  },
   allowPositionals: true,
 });
 const [name, ...models] = positionals;
@@ -20,7 +28,7 @@ const check = {
   screens: checks.screens,
 }[name];
 if (!check || !values.profile || !values.region) {
-  console.error('usage: node run.mjs <smoke|ux|instructions|history|eval|search-off|screens> --profile <p> --region <r> [model ...]');
+  console.error('usage: node run.mjs <smoke|ux|instructions|history|eval|search-off|screens> --profile <p> --region <r> [--model <id>] [--judge-model <id>] [model ...]');
   process.exit(2);
 }
 // A stray rejection (a browser wait that outlived its check) would end the
@@ -38,7 +46,7 @@ const failures = await withTemporaryUser(
   async (user) => {
     const session = await signIn(endpoints.appUrl, user);
     try {
-      return await check({ endpoints, session, models });
+      return await check({ endpoints, session, models, model: values.model, judgeModel: values['judge-model'] });
     } finally {
       await session.browser.close();
     }

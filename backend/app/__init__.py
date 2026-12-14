@@ -5,7 +5,7 @@ import os
 logging.getLogger(__name__).setLevel(os.environ.get("LOG_LEVEL", "INFO"))
 
 if os.environ.get("AWS_LAMBDA_FUNCTION_NAME"):
-    # OPS-1 JSON log records in Lambda (agent-config/ops-standard.md section 2),
+    # JSON log records in Lambda (docs/ADMINISTRATOR.md, Logs),
     # with the run id of the answer being written.
     from app import ops_helper
     from app.metrics import OPS_PROJECT, OPS_STAGE, current_run_id
