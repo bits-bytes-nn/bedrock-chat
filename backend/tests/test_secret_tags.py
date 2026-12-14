@@ -15,4 +15,8 @@ def test_a_new_search_key_secret_has_the_ops_tags():
         utils.store_api_key_to_secret_manager("user", "bot", "tavily", "key")
 
     tags = {t["Key"]: t["Value"] for t in client.create_secret.call_args.kwargs["Tags"]}
-    assert tags == {"Project": "bedrock-chat", "Stage": utils.OPS_STAGE, "ManagedBy": "app"}
+    assert tags == {
+        "Project": "bedrock-chat",
+        "Stage": utils.OPS_STAGE,
+        "ManagedBy": "app",
+    }
