@@ -200,7 +200,12 @@ export const evaluate = async ({ endpoints, session, models, model, judgeModel }
     .map((m) => `${m}: not offered by this deployment`);
   const results = [];
   // The judge of the cases about meaning: --judge-model, else the default model.
-  const judge = (await checkModel(endpoints.apiUrl, session.token, judgeModel)).modelId;
+  const judge = cases.some((c) => c.expect.judge)
+    ? (await checkModel(endpoints.apiUrl, session.token, judgeModel)).modelId
+    : null;
+  if (judge && targets.includes(judge)) {
+    console.log(`eval: ${judge} judges its own answers; pass --judge-model for another judge`);
+  }
   const judged = async (item, text) => {
     const id = ulid();
     try {
@@ -209,8 +214,13 @@ export const evaluate = async ({ endpoints, session, models, model, judgeModel }
         message: userMessage(judge, judgePrompt(item.expect.judge, item.prompt, text), null),
         enableReasoning: false,
       });
-      const verdict = reply.error ? null : parseVerdict(reply.text);
-      if (verdict === null) return [`judge ${judge}: ${reply.error ?? 'no verdict'}`];
+      if (reply.error) {
+        // The judge failing is not the graded model's fault.
+        failures.push(`judge ${judge} on ${item.id}: ${reply.error}`);
+        return [`judge ${judge}: no verdict`];
+      }
+      const verdict = parseVerdict(reply.text);
+      if (verdict === null) return [`judge ${judge}: no verdict`];
       return verdict ? [] : [`judge ${judge}: fails the rubric`];
     } finally {
       await call('DELETE', `/conversation/${id}`).catch(() => {});

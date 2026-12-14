@@ -28,7 +28,7 @@ const check = {
   screens: checks.screens,
 }[name];
 if (!check || !values.profile || !values.region) {
-  console.error('usage: node run.mjs <smoke|ux|instructions|history|eval|search-off|screens> --profile <p> --region <r> [--model <id>] [model ...]');
+  console.error('usage: node run.mjs <smoke|ux|instructions|history|eval|search-off|screens> --profile <p> --region <r> [--model <id>] [--judge-model <id>] [model ...]');
   process.exit(2);
 }
 // A stray rejection (a browser wait that outlived its check) would end the
