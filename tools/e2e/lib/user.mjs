@@ -13,7 +13,7 @@ const cleanupEnv = (cli, tables) => ({
   ...Object.fromEntries(
     Object.entries(process.env).filter(
       ([name]) =>
-        !['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_SESSION_TOKEN', 'DDB_ENDPOINT_URL'].includes(name)
+        !['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_SESSION_TOKEN', 'DDB_ENDPOINT_URL', 'AWS_ENDPOINT_URL', 'AWS_ENDPOINT_URL_DYNAMODB', 'AWS_ENDPOINT_URL_S3'].includes(name)
     )
   ),
   PYTHONPATH: '.',
@@ -43,10 +43,12 @@ export const withTemporaryUser = async ({ aws, cli, userPoolId, tables }, use) =
   const email = `e2e-${Date.now()}@example.com`;
   const password = `E2e!${randomBytes(12).toString('hex')}A`;
   let sub;
+  let created = false;
   try {
     aws(['cognito-idp', 'admin-create-user', '--user-pool-id', userPoolId, '--username', email,
       '--user-attributes', `Name=email,Value=${email}`, 'Name=email_verified,Value=true',
       '--message-action', 'SUPPRESS']);
+    created = true;
     aws(['cognito-idp', 'admin-set-user-password', '--user-pool-id', userPoolId, '--username', email,
       '--password', password, '--permanent'], { json: false });
     sub = aws(['cognito-idp', 'admin-get-user', '--user-pool-id', userPoolId, '--username', email])
@@ -73,7 +75,7 @@ export const withTemporaryUser = async ({ aws, cli, userPoolId, tables }, use) =
       aws(['cognito-idp', 'admin-delete-user', '--user-pool-id', userPoolId, '--username', email], { json: false });
     } catch (error) {
       // Before the user was created there is nothing to delete.
-      if (sub) {
+      if (created) {
         cleanupError = error;
         console.error(`FAIL deleting the temporary user ${email}: ${error.message}`);
       }

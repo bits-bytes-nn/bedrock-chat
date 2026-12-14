@@ -364,7 +364,7 @@ scripts/deploy.py --profile <profile> --region <region> [--branch v3] [--env-nam
 
 ### 배포 확인
 
-[`tools/e2e`](../tools/e2e/README.md)는 임시 Cognito 사용자로 배포에 대해 엔드투엔드 검사(smoke, ux, instructions, history, eval, search-off)를 실행하고, 끝나면 그 사용자를 삭제합니다. Bedrock을 호출하고 배포에 데이터를 쓰므로 테스트해도 되는 배포에서만 실행하세요.
+[`tools/e2e`](../tools/e2e/README.md)는 임시 Cognito 사용자로 배포에 대해 엔드투엔드 검사(smoke, ux, instructions, history, recovery, eval, search-off)를 실행하고, 끝나면 그 사용자를 삭제합니다. Bedrock을 호출하고 배포에 데이터를 쓰므로 테스트해도 되는 배포에서만 실행하세요.
 
 ## 설정
 

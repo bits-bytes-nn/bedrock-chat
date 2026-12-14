@@ -138,6 +138,9 @@ def _forget_model_lookup_failures():
 
 
 _real_connect = socket.socket.connect
+_real_connect_ex = socket.socket.connect_ex
+_real_getaddrinfo = socket.getaddrinfo
+_LOCAL = ("127.0.0.1", "::1", "localhost")
 
 
 @pytest.fixture(autouse=True)
@@ -148,10 +151,25 @@ def _no_network(request, monkeypatch):
     if request.node.get_closest_marker("aws"):
         return
 
-    def connect(sock, address):
+    def local(sock, address) -> bool:
         host = address[0] if isinstance(address, tuple) else address
-        if host in ("127.0.0.1", "::1", "localhost") or sock.family == socket.AF_UNIX:
+        return sock.family == socket.AF_UNIX or host in _LOCAL
+
+    def connect(sock, address):
+        if local(sock, address):
             return _real_connect(sock, address)
-        raise OSError(f"unit tests must not connect to {host}")
+        raise OSError(f"unit tests must not connect to {address}")
+
+    def connect_ex(sock, address):
+        if local(sock, address):
+            return _real_connect_ex(sock, address)
+        raise OSError(f"unit tests must not connect to {address}")
+
+    def getaddrinfo(host, *args, **kwargs):
+        if host in _LOCAL or host is None:
+            return _real_getaddrinfo(host, *args, **kwargs)
+        raise OSError(f"unit tests must not resolve {host}")
 
     monkeypatch.setattr(socket.socket, "connect", connect)
+    monkeypatch.setattr(socket.socket, "connect_ex", connect_ex)
+    monkeypatch.setattr(socket, "getaddrinfo", getaddrinfo)

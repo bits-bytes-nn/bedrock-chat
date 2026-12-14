@@ -66,4 +66,4 @@ Backend unit tests do not call AWS. Tests that call real AWS resources are marke
 
 ## End-to-end checks
 
-[tools/e2e](../tools/e2e/README.md) checks a deployed stack through its web app and APIs as a temporary Cognito user, which it deletes afterwards with its data. The checks call Amazon Bedrock and write to the deployment, so run them only against a deployment you may test. Each check (`smoke`, `ux`, `instructions`, `history`, `eval`, `search-off`) and its prerequisites are described in its README.
+[tools/e2e](../tools/e2e/README.md) checks a deployed stack through its web app and APIs as a temporary Cognito user, which it deletes afterwards with its data. The checks call Amazon Bedrock and write to the deployment, so run them only against a deployment you may test. Each check (`smoke`, `ux`, `instructions`, `history`, `recovery`, `eval`, `search-off`) and its prerequisites are described in its README.

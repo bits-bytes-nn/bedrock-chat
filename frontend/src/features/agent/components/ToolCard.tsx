@@ -167,15 +167,19 @@ const ToolCard: React.FC<ToolCardProps> = ({
             {document.sourceName}
           </div>
         )}
-        {safeHref(document.sourceLink) && (
-          <a
-            className="italic break-all line-clamp-1 underline"
-            href={safeHref(document.sourceLink)}
-            target="_blank"
-            rel="noopener noreferrer">
-            {document.sourceLink}
-          </a>
-        )}
+        {document.sourceLink &&
+          (safeHref(document.sourceLink) ? (
+            <a
+              className="italic break-all line-clamp-1 underline"
+              href={safeHref(document.sourceLink)}
+              target="_blank"
+              rel="noopener noreferrer">
+              {document.sourceLink}
+            </a>
+          ) : (
+            // Not a web link (for example s3://): shown, not opened.
+            <span className="italic break-all line-clamp-1">{document.sourceLink}</span>
+          ))}
         {'text' in document.content && (
           <div className="break-all line-clamp-2 dark:text-aws-font-color-dark">
             {document.content.text}
