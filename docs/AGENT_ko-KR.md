@@ -12,7 +12,7 @@
 
 - **도구 사용 지원.** 도구 사용을 지원하는 모델(`backend/app/model_registry.py`의 `supports_tool_use`)에만 도구를 줍니다. 다른 모델에서는 봇이 도구 없이 답하며, 봇에 지식이 있으면 백엔드가 답변 전에 검색해 결과를 프롬프트에 넣습니다.
 - **모델 호출 한도.** 답변 하나의 모델 호출은 최대 20회입니다(`handlers/model_call_limit.py`의 `MAX_MODEL_CALLS_PER_ANSWER`). 도구를 한 번 오갈 때마다 전체 컨텍스트를 다시 보내므로, 도구를 계속 호출하는 모델의 비용을 이 한도로 막습니다. 한도에 이르면 더 좁은 질문을 요청하는 안내로 답변을 끝내고 `ModelCallLimitReached` 지표를 기록합니다.
-- **재시도.** Strands의 재시도는 꺼져 있습니다. Bedrock 클라이언트가 스트림 시작 전의 요청 제한과 일시적 오류만 재시도하므로(botocore standard 모드, 최대 3회 시도) 도중에 끊긴 스트림을 다시 보내지 않습니다.
+- **재시도.** Strands의 재시도는 꺼져 있습니다. Bedrock 클라이언트가 스트림 시작 전의 요청 제한과 일시적 오류를 재시도하고(botocore standard 모드, 최대 3회 시도), 첫 내용이 나오기 전에 `internalServerException`이나 `serviceUnavailableException`을 알린 스트림은 최대 두 번 다시 보냅니다(`backend/app/strands_integration/agent/factory.py`의 `StoppableBedrockModel`). 사용자에게 내용이 전달된 뒤 끊긴 스트림은 다시 보내지 않습니다.
 - **컨텍스트.** 대화가 모델의 컨텍스트 길이를 넘어도 오래된 메시지를 버리지 않고, 오류 코드 `input_too_long`으로 답변이 실패합니다.
 
 ## 봇의 도구

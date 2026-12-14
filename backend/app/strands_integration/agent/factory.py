@@ -2,13 +2,16 @@
 Agent factory for Strands integration.
 """
 
+import asyncio
 import logging
 import os
+import random
 import threading
 from typing import Any, AsyncGenerator
 
 import boto3
 from botocore.config import Config
+from botocore.exceptions import ClientError
 
 from app.model_registry import type_model_name
 from app.repositories.models.custom_bot import BotModel, GenerationParamsModel
@@ -27,6 +30,22 @@ from app.strands_integration.agent.config import (
 logger = logging.getLogger(__name__)
 
 
+# Server errors that a Bedrock stream can report before any content, and that
+# a new request may not meet (seen with xai.grok-4.7, about one follow-up in six).
+RETRIED_STREAM_ERRORS = frozenset(
+    {"internalServerException", "serviceUnavailableException"}
+)
+STREAM_RETRIES = 2
+STREAM_RETRY_DELAY_SECONDS = 0.5
+
+
+def _is_content(event: Any) -> bool:
+    """Whether a Strands stream event carries content that the user sees."""
+    return isinstance(event, dict) and (
+        "contentBlockStart" in event or "contentBlockDelta" in event
+    )
+
+
 class StoppableBedrockModel(BedrockModel):
     """Closes its Bedrock stream when `stop_signal` is set.
 
@@ -41,10 +60,51 @@ class StoppableBedrockModel(BedrockModel):
     async def stream(  # type: ignore[override]
         self, *args: Any, cancel_signal: threading.Event | None = None, **kwargs: Any
     ) -> AsyncGenerator[Any, None]:
-        async for event in super().stream(
-            *args, cancel_signal=self.stop_signal or cancel_signal, **kwargs
-        ):
-            yield event
+        # A server error that a stream reports before its first content is
+        # retried: nothing has reached the user, so the request is sent again
+        # as it was. Events before the content (messageStart) are held so that
+        # a retry does not repeat them. After the first content, errors pass.
+        for attempt in range(STREAM_RETRIES + 1):
+            held: list[Any] = []
+            started = False
+            try:
+                async for event in super().stream(
+                    *args, cancel_signal=self.stop_signal or cancel_signal, **kwargs
+                ):
+                    if not started and not _is_content(event):
+                        held.append(event)
+                        continue
+                    if not started:
+                        started = True
+                        for early in held:
+                            yield early
+                    yield event
+                for early in held if not started else []:
+                    yield early
+                return
+            except ClientError as error:
+                code = error.response.get("Error", {}).get("Code", "")
+                if (
+                    started
+                    or code not in RETRIED_STREAM_ERRORS
+                    or attempt == STREAM_RETRIES
+                ):
+                    raise
+                delay = (
+                    STREAM_RETRY_DELAY_SECONDS * (2**attempt) * (0.5 + random.random())
+                )
+                logger.warning(
+                    "Retrying a Bedrock stream after %s before its first content "
+                    "(retry %d of %d, in %.1f s)",
+                    code,
+                    attempt + 1,
+                    STREAM_RETRIES,
+                    delay,
+                )
+                await asyncio.sleep(delay)
+                # A stop during the wait ends the answer; no new request is sent.
+                if self.stop_signal is not None and self.stop_signal.is_set():
+                    return
 
 
 BEDROCK_REGION = os.environ.get("BEDROCK_REGION", "us-east-1")

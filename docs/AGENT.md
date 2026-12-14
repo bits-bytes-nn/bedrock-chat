@@ -12,7 +12,7 @@ Behavior that applies to every answer:
 
 - **Tool use support.** Tools are given only to models that support tool use (`supports_tool_use` in `backend/app/model_registry.py`). With other models a bot answers without tools; if it has knowledge, the backend retrieves from it before answering and puts the results in the prompt.
 - **Model call limit.** One answer makes at most 20 model calls (`MAX_MODEL_CALLS_PER_ANSWER` in `handlers/model_call_limit.py`). Each tool round trip sends the whole context again, so the limit bounds the cost of a model that keeps calling tools. When it is reached, the answer ends with a note asking for a narrower question and the backend emits the `ModelCallLimitReached` metric.
-- **Retries.** The Strands retry is off. The Bedrock client retries throttling and transient errors before the stream starts (botocore standard mode, 3 attempts), so a stream cut off midway is not sent again.
+- **Retries.** The Strands retry is off. The Bedrock client retries throttling and transient errors before the stream starts (botocore standard mode, 3 attempts), and a stream that reports `internalServerException` or `serviceUnavailableException` before its first content is sent again up to twice (`StoppableBedrockModel` in `backend/app/strands_integration/agent/factory.py`). A stream cut off after content reached the user is not sent again.
 - **Context.** Older messages are not dropped when the conversation exceeds the model's context window; the answer fails with the error code `input_too_long` instead.
 
 ## Tools of a bot
