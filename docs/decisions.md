@@ -10,8 +10,8 @@ The decisions in force for this fork, newest first: design decisions that apply 
 
 ## 2026-12-14: Grok does not get earlier reasoning back
 
-- Decision: the reasoning of earlier turns is not sent back to Grok 4.7 (`replays_reasoning` in `backend/app/model_registry.py`); its answers and tool steps still are.
-- Reason: Grok follow-ups that carried it failed with `internalServerException` in 3 of 36 direct probes and in about half of the app's runs even after retries, while none of 20 without it failed. Bedrock does not need reasoning across turns.
+- Decision: stored reasoning is not sent back to Grok 4.7 (`replays_reasoning` in `backend/app/model_registry.py`), also not that of an answer being continued; answers and tool steps still are.
+- Reason: through the app, Grok follow-ups failed with `internalServerException` in 3 of 6 runs even after retries; without the reasoning, 10 of 10 passed. Direct probes pointed the same way (3 of 36 failed with it, 0 of 20 without), though too few to decide alone. Bedrock does not need reasoning across turns.
 - Status: accepted (#120).
 
 ## 2026-12-14: Retry a Bedrock stream's server error before its first content

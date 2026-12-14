@@ -464,6 +464,39 @@ class TestChatFlow(unittest.TestCase):
             with self.subTest(writer=writer, model=model):
                 self.assertEqual([c.content_type for c in messages[-1].content], kinds)
 
+        # A tool step keeps its tool use but loses its reasoning for Grok.
+        from app.repositories.models.conversation import ToolUseContentModel
+
+        step = SimpleMessageModel(
+            role="assistant",
+            content=[
+                ReasoningContentModel(
+                    content_type="reasoning",
+                    text="search first",
+                    signature="",
+                    redacted_content=b"",
+                ),
+                ToolUseContentModel.model_validate(
+                    {
+                        "content_type": "toolUse",
+                        "body": {
+                            "tool_use_id": "t1",
+                            "name": "internet_search",
+                            "input": {},
+                        },
+                    }
+                ),
+            ],
+        )
+        answer = with_reasoning("grok-4.7").model_copy(update={"thinking_log": [step]})
+        messages = chat_usecase.trace_to_root(
+            "a", {"u": user, "a": answer}, for_model="grok-4.7"
+        )
+        tool_steps = [
+            m for m in messages if any(c.content_type == "toolUse" for c in m.content)
+        ]
+        self.assertEqual([c.content_type for c in tool_steps[0].content], ["toolUse"])
+
     def test_continued_agent_answer_keeps_its_tool_steps(self):
         def step(body: str) -> SimpleMessageModel:
             return SimpleMessageModel(
