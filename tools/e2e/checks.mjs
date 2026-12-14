@@ -2,7 +2,7 @@
 import { ulid } from 'ulid';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { api, checkModel, post, userMessage } from './lib/chat.mjs';
-import { score } from './lib/score.mjs';
+import { judgePrompt, parseVerdict, score } from './lib/score.mjs';
 
 /**
  * Two turns with every model the app offers, through the WebSocket API: the
@@ -187,7 +187,7 @@ export const instructions = async ({ endpoints, session, model: requested }) => 
  * the time to first text. EVAL_OUT names a JSON file for the full results.
  * A failed request is a failure; a low score is a result, not a failure.
  */
-export const evaluate = async ({ endpoints, session, models, model }) => {
+export const evaluate = async ({ endpoints, session, models, model, judgeModel }) => {
   const { cases } = JSON.parse(readFileSync(new URL('./fixtures/eval.json', import.meta.url)));
   const call = api(endpoints.apiUrl, session.token);
   const offered = (await call('GET', '/config/global')).models.map((m) => m.modelId);
@@ -199,6 +199,23 @@ export const evaluate = async ({ endpoints, session, models, model }) => {
     .filter((m) => !offered.includes(m))
     .map((m) => `${m}: not offered by this deployment`);
   const results = [];
+  // The judge of the cases about meaning: --judge-model, else the default model.
+  const judge = (await checkModel(endpoints.apiUrl, session.token, judgeModel)).modelId;
+  const judged = async (item, text) => {
+    const id = ulid();
+    try {
+      const reply = await post(endpoints.wsUrl, session.token, {
+        conversationId: id,
+        message: userMessage(judge, judgePrompt(item.expect.judge, item.prompt, text), null),
+        enableReasoning: false,
+      });
+      const verdict = reply.error ? null : parseVerdict(reply.text);
+      if (verdict === null) return [`judge ${judge}: ${reply.error ?? 'no verdict'}`];
+      return verdict ? [] : [`judge ${judge}: fails the rubric`];
+    } finally {
+      await call('DELETE', `/conversation/${id}`).catch(() => {});
+    }
+  };
   for (const model of targets) {
     let passed = 0;
     const ttfts = [];
@@ -214,7 +231,9 @@ export const evaluate = async ({ endpoints, session, models, model }) => {
           failures.push(`${model} ${item.id}: ${answer.error}`);
           continue;
         }
-        const broken = score(answer.text, item.expect);
+        const broken = item.expect.judge
+          ? await judged(item, answer.text)
+          : score(answer.text, item.expect);
         if (broken.length === 0) passed += 1;
         if (answer.ttftMs !== null) ttfts.push(answer.ttftMs);
         results.push({ model, case: item.id, broken, answer: answer.text, ttftMs: answer.ttftMs, totalMs: answer.totalMs });

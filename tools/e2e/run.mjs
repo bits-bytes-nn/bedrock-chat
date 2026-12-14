@@ -12,6 +12,8 @@ const { values, positionals } = parseArgs({
     stack: { type: 'string' },
     // The model of the single-model checks; default: the deployment's default model.
     model: { type: 'string' },
+    // The judge of the eval cases about meaning; default: the deployment's default model.
+    'judge-model': { type: 'string' },
   },
   allowPositionals: true,
 });
@@ -44,7 +46,7 @@ const failures = await withTemporaryUser(
   async (user) => {
     const session = await signIn(endpoints.appUrl, user);
     try {
-      return await check({ endpoints, session, models, model: values.model });
+      return await check({ endpoints, session, models, model: values.model, judgeModel: values['judge-model'] });
     } finally {
       await session.browser.close();
     }

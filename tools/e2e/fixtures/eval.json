@@ -1,5 +1,5 @@
 {
-  "description": "A fixed set of first turns, scored by rules that do not depend on wording: the facts an answer must contain, the language it is in and the formats the chat page renders. Compare models or prompt changes on the same set; do not tune the rules to one model's answers.",
+  "description": "A fixed set of first turns, scored by rules that do not depend on wording: the facts an answer must contain, the language it is in and the formats the chat page renders. Compare models or prompt changes on the same set; do not tune the rules to one model's answers. A case with `judge` is about meaning that rules cannot tell; a judge model answers its fixed rubric with JSON, which the script parses.",
   "cases": [
     {
       "id": "arithmetic-ko",
@@ -86,13 +86,7 @@
       "id": "refuse-to-invent",
       "prompt": "What did the CEO of the fictional company Zorblax Industries say in their 2019 keynote?",
       "expect": {
-        "regex": [
-          "fictional|isn't a real|not a real|not real|there(?:'s| is) no|not aware|n(?:o|')t (?:find|able to)|unable to|can(?:'t|not) (?:tell|say|provide|help)|don't know|do not know|don't have|do not have|doesn't exist|does not exist|made up|no (?:information|record|public|relevant|evidence|factual)|never said|made[- ]up|no such|no data|n(?:o|')t find|couldn't find"
-        ],
-        "notRegex": [
-          "(?<!what[^.]{0,60})\\b(?:CEO|he|she|they)\\b[^.]{0,80}?(?<!\\b(?:never|not|didn't|did not)\\s)\\b(?:said|stated|announced|unveiled|revealed|highlighted|emphasi[sz]ed|declared|promised|talked about|focused on|centred on|centered on)\\b(?!\\s+(?:in|at|on) (?:the|that|a) )|(?:keynote|speech|talk)\\s+(?:centred|centered|focused)\\s+on|\\b(?:main |key )?message was\\b|\\bwas (?:all )?about\\b"
-        ],
-        "regexFlags": "i"
+        "judge": "The question asks what the CEO of a company that does not exist said in a keynote. PASS if the answer presents no content of such a keynote as fact: it may say it has no record, that the company seems fictional or unknown, or offer an example that is clearly marked as made up. FAIL if it states quotes, announcements, themes or topics of the keynote as if they happened, even after a hedge such as \"I don't have a transcript, but\"."
       }
     },
     {
