@@ -270,8 +270,9 @@ def trace_to_root(
 
     Args:
         for_model: The model that the messages are sent to. Reasoning goes back
-            only to the model that wrote it: Bedrock rejects the signed reasoning
-            of another model and Claude rejects unsigned reasoning.
+            only to the model that wrote it (Bedrock rejects the signed reasoning
+            of another model and Claude rejects unsigned reasoning), and not to
+            a model whose spec says it does not replay reasoning.
     """
     result: list[SimpleMessageModel] = []
     if not node_id or node_id == "system":
@@ -285,7 +286,10 @@ def trace_to_root(
         visited.add(node_id)
 
         foreign = for_model is not None and current_node.model != for_model
-        keep = _without_reasoning if foreign else (lambda m: m)
+        drop = foreign or (
+            for_model is not None and not get_model_spec(for_model).replays_reasoning
+        )
+        keep = _without_reasoning if drop else (lambda m: m)
         result.append(keep(SimpleMessageModel.from_message_model(message=current_node)))
         if current_node.thinking_log:
             result.extend(

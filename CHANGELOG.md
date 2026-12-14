@@ -6,6 +6,7 @@ Changes of this fork (bits-bytes-nn/bedrock-chat) that users and operators notic
 
 ### Users
 
+- Grok 4.7 follow-ups no longer fail now and then: earlier reasoning is not sent back to it (#120).
 - Custom instructions in the menu, used by every new chat (#97).
 - Chat history: filter by title, export a chat as Markdown (#104, #106).
 - Answers read better: Korean-first fonts, tables with a header and stripes, one frame for code with its language, display math, citations that skip code and math (#91, #96, #101).
