@@ -51,12 +51,17 @@ CDK_JSON_OVERRIDE="{}"
 # cloned from (its origin, as an HTTPS URL), so that a fork deploys its own code.
 REPO_URL="https://github.com/aws-samples/bedrock-chat.git"
 ORIGIN_URL="$(git -C "$(dirname "$0")" remote get-url origin 2>/dev/null || true)"
+# Never pass credentials of the remote (https://user:token@host/...) to CodeBuild.
+ORIGIN_URL="$(printf '%s' "$ORIGIN_URL" | sed -E 's#^(https?://)[^@/]+@#\1#')"
 case "$ORIGIN_URL" in
-    git@github.com:*) ORIGIN_URL="https://github.com/${ORIGIN_URL#git@github.com:}" ;;
-    ssh://git@github.com/*) ORIGIN_URL="https://github.com/${ORIGIN_URL#ssh://git@github.com/}" ;;
+    git@*:*) ORIGIN_URL="https://$(printf '%s' "${ORIGIN_URL#git@}" | sed 's#:#/#')" ;;
+    ssh://git@*) ORIGIN_URL="https://$(printf '%s' "${ORIGIN_URL#ssh://git@}" | sed -E 's#^([^/:]+):[0-9]+/#\1/#')" ;;
 esac
+ORIGIN_URL="${ORIGIN_URL%/}"
 case "$ORIGIN_URL" in
     https://*) REPO_URL="${ORIGIN_URL%.git}.git" ;;
+    "") ;;
+    *) echo "Ignoring the origin remote, which is not an HTTPS or SSH URL; using $REPO_URL" ;;
 esac
 VERSION="v3"
 

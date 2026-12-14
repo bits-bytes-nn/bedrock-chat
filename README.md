@@ -186,7 +186,7 @@ At runtime, the application creates more stacks with CodeBuild: `BrChatKbStack<b
    git clone https://github.com/bits-bytes-nn/bedrock-chat.git
    cd bedrock-chat
    chmod +x bin.sh
-   ./bin.sh --repo-url https://github.com/bits-bytes-nn/bedrock-chat.git
+   ./bin.sh
    ```
 
 3. Answer `y` if this is a new deployment or one that already runs v3. If you come from v2 or earlier, stop and read the [migration guide](./docs/migration/V2_TO_V3.md).

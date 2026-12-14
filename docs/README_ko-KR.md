@@ -186,7 +186,7 @@ CDK 앱([`cdk/bin/bedrock-chat.ts`](../cdk/bin/bedrock-chat.ts))은 다음 스�
    git clone https://github.com/bits-bytes-nn/bedrock-chat.git
    cd bedrock-chat
    chmod +x bin.sh
-   ./bin.sh --repo-url https://github.com/bits-bytes-nn/bedrock-chat.git
+   ./bin.sh
    ```
 
 3. 새 배포이거나 이미 v3를 쓰는 배포라면 `y`를 입력합니다. v2 이하에서 올라온다면 멈추고 [마이그레이션 가이드](./migration/V2_TO_V3_ko-KR.md)를 먼저 읽으세요.
