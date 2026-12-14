@@ -271,8 +271,9 @@ def trace_to_root(
     Args:
         for_model: The model that the messages are sent to. Reasoning goes back
             only to the model that wrote it (Bedrock rejects the signed reasoning
-            of another model and Claude rejects unsigned reasoning), and not to
-            a model whose spec says it does not replay reasoning.
+            of another model and Claude rejects unsigned reasoning), and no
+            stored reasoning (also of an answer being continued) goes to a model
+            whose spec says it does not replay reasoning.
     """
     result: list[SimpleMessageModel] = []
     if not node_id or node_id == "system":
