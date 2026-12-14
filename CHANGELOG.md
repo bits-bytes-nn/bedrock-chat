@@ -18,8 +18,9 @@ Changes of this fork (bits-bytes-nn/bedrock-chat) that users and operators notic
 
 ### Operators
 
+- No ties to one deployment: `scripts/deploy.py --ci none` and `--allow-unwatched`, first deployments with it; default and title models fall back to models the deployment offers; the e2e checks use the deployment's default model or `--model` (#118).
 - `scripts/deploy.py`: deploys a commit of the remote branch whose CI passed, after `cdk diff`, and writes a release record to SSM (#95, #98, #99, #102, #105, #106).
-- OPS-1: usage events and `Ops/CostUSD` by component, JSON logs with a run id, Project/Stage/ManagedBy tags, alarms named `bedrock-chat-<stage>-*` that also report recovery (#95, #102).
+- Operations conventions: usage events and `Ops/CostUSD` by component, JSON logs with a run id, Project/Stage/ManagedBy tags, alarms named `bedrock-chat-<stage>-*` that also report recovery (#95, #102).
 - A CloudWatch dashboard `bedrock-chat-<stage>-<region>`; error alarms fire on one failure (#110, #112).
 - A content security policy for the web app (#94, #102).
 - The large message bucket keeps earlier versions for 30 days, with a restore runbook (#107, #112).

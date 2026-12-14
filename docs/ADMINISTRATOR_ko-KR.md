@@ -139,7 +139,8 @@ ORDER BY
 [scripts/deploy.py](../scripts/deploy.py)는 원격 브랜치의 최신 커밋이 CI를 통과했는지 확인한 뒤 배포하고 배포 기록을 남깁니다.
 
 ```sh
-scripts/deploy.py --profile <프로필> --region <스택 리전> [--branch v3] [--env-name <env-name>] [--yes]
+scripts/deploy.py --profile <프로필> --region <스택 리전> [--branch v3] [--env-name <env-name>] \
+  [--ci github|none] [--allow-unwatched] [--yes]
 ```
 
 Python 3, AWS CLI, 저장소의 검사 결과를 읽을 수 있게 로그인한 [GitHub CLI](https://cli.github.com/), `cdk`에서 `npm ci`를 마친 Node.js, Lambda 이미지를 만드는 Docker가 필요합니다. 다음 단계를 차례로 실행하고, 실패하면 그 자리에서 멈춥니다.
@@ -148,7 +149,7 @@ Python 3, AWS CLI, 저장소의 검사 결과를 읽을 수 있게 로그인한 
 2. `git fetch origin <브랜치>` 뒤 HEAD가 `origin/<브랜치>`(기본값 `v3`)여야 합니다.
 3. CI를 통과해야 합니다(`--ci github`가 기본값입니다. 다른 CI를 쓰면 `--ci none`으로 이 단계를 건너뛰며, 이때 배포 기록에 `ci_run`이 없습니다). HEAD의 검사와, HEAD가 풀 리퀘스트의 병합 커밋이면 그 풀 리퀘스트 head 커밋의 검사를 봅니다. 그중 `ci-ok` 검사가 있고 성공해야 하며, 나머지 검사도 모두 끝나 success, skipped, neutral 중 하나여야 합니다. 병합 커밋에서는 바뀐 패키지의 push 워크플로만 실행되므로 풀 리퀘스트의 검사도 함께 봅니다.
 4. `npx cdk ls --long --json`으로 환경의 스택과 리전을 읽습니다. 이름이 `BedrockChatStack`으로 끝나는 스택이 있어야 합니다.
-5. 그 스택에 SNS 주제가 정확히 하나 있고, 확인된 구독이 하나 이상 있어야 합니다.
+5. 그 스택에 SNS 주제가 정확히 하나 있고, 확인된 구독이 하나 이상 있어야 합니다. 스택이 아직 없는 첫 배포는 이 단계를 건너뛰며, 알람 이메일 없이 운영하는 배포는 `--allow-unwatched`로 건너뜁니다.
 6. `npx cdk diff --all`을 보여 주고 `Deploy these changes? [y/N]`를 묻습니다(`--yes`는 묻지 않음). 이어서 `npx cdk deploy --all --require-approval never`를 실행합니다.
 7. `--region`의 SSM 파라미터 `/ops/bedrock-chat/<stage>/release`에 배포 기록을 씁니다. 필드는 `ts`, `project`, `stage`, `git_sha`, `dirty`(false), `image_digests`(빈 값), `ci_run`(`ci-ok` 실행 URL), `deployer_arn`, `stacks`(`CREATE_COMPLETE` 또는 `UPDATE_COMPLETE` 상태인 앱의 스택)입니다. 배포가 실패하면 기록하지 않습니다.
 

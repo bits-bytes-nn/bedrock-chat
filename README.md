@@ -356,10 +356,11 @@ npx cdk deploy --all                  # the default environment
 [`scripts/deploy.py`](./scripts/deploy.py) is a checked deployment for operators who deploy from a CI-tested branch:
 
 ```sh
-scripts/deploy.py --profile <profile> --region <region> [--branch v3] [--env-name <name>] [--yes]
+scripts/deploy.py --profile <profile> --region <region> [--branch v3] [--env-name <name>] \
+  [--ci github|none] [--allow-unwatched] [--yes]
 ```
 
-It refuses to deploy unless the working tree is clean, HEAD equals `origin/<branch>`, every CI check of HEAD (and of the pull request merged as HEAD) passed with `ci-ok` among them, and the alarm topic has a confirmed subscriber (so set `alarmEmail` first). It then shows `cdk diff`, asks for confirmation, deploys, and writes a release record to the SSM parameter `/ops/bedrock-chat/<stage>/release`. It needs Python 3, the AWS CLI and the GitHub CLI (`gh`) signed in to the repository. Details are in the [administrator guide](./docs/ADMINISTRATOR.md#deploying).
+It refuses to deploy unless the working tree is clean, HEAD equals `origin/<branch>`, every CI check of HEAD (and of the pull request merged as HEAD) passed with `ci-ok` among them (`--ci none` skips this for CI other than this repository's GitHub workflow), and the alarm topic has a confirmed subscriber (set `alarmEmail` and confirm the email; `--allow-unwatched` skips this, and a first deployment, whose topic does not exist yet, skips it by itself). It then shows `cdk diff`, asks for confirmation, deploys, and writes a release record to the SSM parameter `/ops/bedrock-chat/<stage>/release`. It needs Python 3 and the AWS CLI, and with `--ci github` the GitHub CLI (`gh`) signed in to the repository. Details are in the [administrator guide](./docs/ADMINISTRATOR.md#deploying).
 
 ### Checking a deployment
 
@@ -379,7 +380,7 @@ Defaults come from `cdk/cdk.json` or, for the keys it does not define, from `par
 | `enableBedrockCrossRegionInference` | `true` | Use geographic cross-Region inference profiles. |
 | `globalAvailableModels` | `[]` (all) | Model IDs that users can choose. |
 | `defaultModel` | `""` (= `claude-v5.5-sonnet`, else the first offered model) | Model preselected for new chats. |
-| `titleModel` | `""` (= `defaultModel`, then `claude-v5.5-haiku`, else the cheapest offered model) | Model for conversation titles and search result summaries. |
+| `titleModel` | `""` (= `defaultModel`, then `claude-v5.5-haiku`, else the cheapest model users can choose) | Model for conversation titles and search result summaries. |
 | `defaultChatSearchEngine` | `""` (off) | Internet search of chats without a bot. |
 | `selfSignUpEnabled` | `false` | Allow self sign-up. |
 | `allowedSignUpEmailDomains` | `[]` | Email domains allowed to sign up. |
@@ -494,7 +495,7 @@ The model IDs are the keys of `MODELS` in [`backend/app/model_registry.py`](./ba
 
 - `globalAvailableModels`: the models that users can choose in chats and bots. Empty (the default) offers every model. Either way, models that Bedrock does not offer in `bedrockRegion` are hidden; retired or unknown IDs are ignored.
 - `defaultModel`: the model preselected when a user starts a new chat. Empty means `claude-v5.5-sonnet`. A model that the deployment does not offer (not in `globalAvailableModels`, or not in `bedrockRegion`) is skipped, down to the first offered model.
-- `titleModel`: the model that writes conversation titles and summarizes internet search results. Empty means `defaultModel`, then `claude-v5.5-haiku`, skipping models that the deployment does not offer, down to the cheapest offered model. A small, inexpensive model is enough.
+- `titleModel`: the model that writes conversation titles and summarizes internet search results. Empty means `defaultModel`, then `claude-v5.5-haiku`. A model that `bedrockRegion` does not offer is skipped, down to the cheapest model users can choose; the title model need not be in `globalAvailableModels`. A small, inexpensive model is enough.
 
 ```json
 "globalAvailableModels": ["claude-v5.5-sonnet", "claude-v5.5-haiku", "amazon-nova-pro", "gpt-6.1-terra"],

@@ -139,7 +139,8 @@ Where the deployment's values go depends on where the parameters come from ([REA
 [scripts/deploy.py](../scripts/deploy.py) deploys the commit at the tip of a remote branch after checking that it passed CI, and records the release:
 
 ```sh
-scripts/deploy.py --profile <profile> --region <stack region> [--branch v3] [--env-name <env-name>] [--yes]
+scripts/deploy.py --profile <profile> --region <stack region> [--branch v3] [--env-name <env-name>] \
+  [--ci github|none] [--allow-unwatched] [--yes]
 ```
 
 It needs Python 3, the AWS CLI, the [GitHub CLI](https://cli.github.com/) signed in with read access to the repository's checks, Node.js with `npm ci` done in `cdk`, and Docker for the Lambda images. It runs these steps and stops at the first failure:
@@ -148,7 +149,7 @@ It needs Python 3, the AWS CLI, the [GitHub CLI](https://cli.github.com/) signed
 2. After `git fetch origin <branch>`, HEAD is `origin/<branch>` (default `v3`).
 3. CI passed (`--ci github`, the default; `--ci none` skips this step for other CI systems, and the release record then has no `ci_run`): the check runs of HEAD and, if HEAD is the merge commit of a pull request, those of the pull request's head commit. A check named `ci-ok` must be among them and have succeeded, and every other check must be completed with success, skipped or neutral. A merge commit runs only the push workflows of the packages it changes, which is why the pull request's checks count.
 4. `npx cdk ls --long --json` lists the stacks of the environment and their regions; one must end in `BedrockChatStack`.
-5. That stack has exactly one SNS topic, and the topic has at least one confirmed subscription.
+5. That stack has exactly one SNS topic, and the topic has at least one confirmed subscription. A first deployment (the stack does not exist yet) skips this step, and `--allow-unwatched` skips it for a deployment without an alarm email.
 6. It shows `npx cdk diff --all` and asks `Deploy these changes? [y/N]` (`--yes` skips the question), then runs `npx cdk deploy --all --require-approval never`.
 7. It writes the release record to the SSM parameter `/ops/bedrock-chat/<stage>/release` in `--region`: `ts`, `project`, `stage`, `git_sha`, `dirty` (false), `image_digests` (empty), `ci_run` (the URL of the `ci-ok` run), `deployer_arn` and `stacks` (the app's stacks in `CREATE_COMPLETE` or `UPDATE_COMPLETE`). A failed deploy writes no record.
 

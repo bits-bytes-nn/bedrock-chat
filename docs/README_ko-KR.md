@@ -356,10 +356,11 @@ npx cdk deploy --all                  # default 환경
 [`scripts/deploy.py`](../scripts/deploy.py)는 CI를 통과한 브랜치에서 배포하는 운영자를 위한, 사전 점검이 있는 배포 스크립트입니다.
 
 ```sh
-scripts/deploy.py --profile <profile> --region <region> [--branch v3] [--env-name <name>] [--yes]
+scripts/deploy.py --profile <profile> --region <region> [--branch v3] [--env-name <name>] \
+  [--ci github|none] [--allow-unwatched] [--yes]
 ```
 
-작업 트리가 깨끗하고, HEAD가 `origin/<branch>`와 같고, HEAD(와 HEAD로 병합된 풀 리퀘스트)의 모든 CI 검사가 `ci-ok`를 포함해 통과했고, 알람 토픽에 확인된 구독자가 있어야만 배포합니다(그러니 `alarmEmail`을 먼저 설정하세요). 그다음 `cdk diff`를 보여 주고, 확인을 받아 배포한 뒤, 릴리스 기록을 SSM 파라미터 `/ops/bedrock-chat/<stage>/release`에 씁니다. Python 3, AWS CLI, 저장소에 로그인한 GitHub CLI(`gh`)가 필요합니다. 자세한 내용은 [관리자 가이드](./ADMINISTRATOR_ko-KR.md#배포)를 참고하세요.
+작업 트리가 깨끗하고, HEAD가 `origin/<branch>`와 같고, HEAD(와 HEAD로 병합된 풀 리퀘스트)의 모든 CI 검사가 `ci-ok`를 포함해 통과했고(이 저장소의 GitHub 워크플로가 아닌 CI를 쓰면 `--ci none`으로 건너뜁니다), 알람 토픽에 확인된 구독자가 있어야만 배포합니다(`alarmEmail`을 설정하고 메일을 승인하세요. `--allow-unwatched`로 건너뛸 수 있고, 토픽이 아직 없는 첫 배포는 자동으로 건너뜁니다). 그다음 `cdk diff`를 보여 주고, 확인을 받아 배포한 뒤, 릴리스 기록을 SSM 파라미터 `/ops/bedrock-chat/<stage>/release`에 씁니다. Python 3와 AWS CLI가 필요하고, `--ci github`이면 저장소에 로그인한 GitHub CLI(`gh`)도 필요합니다. 자세한 내용은 [관리자 가이드](./ADMINISTRATOR_ko-KR.md#배포)를 참고하세요.
 
 ### 배포 확인
 
@@ -379,7 +380,7 @@ scripts/deploy.py --profile <profile> --region <region> [--branch v3] [--env-nam
 | `enableBedrockCrossRegionInference` | `true` | 지역 단위 교차 리전 추론 프로파일 사용 |
 | `globalAvailableModels` | `[]`(전체) | 사용자가 고를 수 있는 모델 ID |
 | `defaultModel` | `""`(= `claude-v5.5-sonnet`, 없으면 제공되는 첫 모델) | 새 채팅에 미리 선택되는 모델 |
-| `titleModel` | `""`(= `defaultModel`, 그다음 `claude-v5.5-haiku`, 없으면 제공되는 가장 저렴한 모델) | 대화 제목과 검색 결과 요약에 쓰는 모델 |
+| `titleModel` | `""`(= `defaultModel`, 그다음 `claude-v5.5-haiku`, 없으면 사용자가 고를 수 있는 가장 저렴한 모델) | 대화 제목과 검색 결과 요약에 쓰는 모델 |
 | `defaultChatSearchEngine` | `""`(꺼짐) | 봇 없는 채팅의 인터넷 검색 |
 | `selfSignUpEnabled` | `false` | 자체 가입 허용 |
 | `allowedSignUpEmailDomains` | `[]` | 가입을 허용할 이메일 도메인 |
@@ -494,7 +495,7 @@ CloudFront에 사용자 지정 도메인을 설정합니다.
 
 - `globalAvailableModels`: 사용자가 채팅과 봇에서 고를 수 있는 모델. 비어 있으면(기본값) 모든 모델을 제공합니다. 어느 경우든 `bedrockRegion`에서 Bedrock이 제공하지 않는 모델은 숨기고, 지원이 종료되었거나 알 수 없는 ID는 무시합니다.
 - `defaultModel`: 새 채팅을 시작할 때 미리 선택되는 모델. 비어 있으면 `claude-v5.5-sonnet`입니다. 배포가 제공하지 않는 모델(`globalAvailableModels`에 없거나 `bedrockRegion`에 없음)은 건너뛰고, 끝까지 없으면 제공되는 첫 모델을 씁니다.
-- `titleModel`: 대화 제목을 짓고 인터넷 검색 결과를 요약하는 모델. 비어 있으면 `defaultModel`, 그다음 `claude-v5.5-haiku`를 쓰되 배포가 제공하지 않는 모델은 건너뛰고, 끝까지 없으면 제공되는 가장 저렴한 모델을 씁니다. 작고 저렴한 모델로 충분합니다.
+- `titleModel`: 대화 제목을 짓고 인터넷 검색 결과를 요약하는 모델. 비어 있으면 `defaultModel`, 그다음 `claude-v5.5-haiku`를 씁니다. `bedrockRegion`에서 제공되지 않는 모델은 건너뛰고, 끝까지 없으면 사용자가 고를 수 있는 가장 저렴한 모델을 씁니다. 제목 모델은 `globalAvailableModels`에 없어도 됩니다. 작고 저렴한 모델로 충분합니다.
 
 ```json
 "globalAvailableModels": ["claude-v5.5-sonnet", "claude-v5.5-haiku", "amazon-nova-pro", "gpt-6.1-terra"],
