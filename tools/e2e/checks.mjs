@@ -374,14 +374,17 @@ export const recovery = async ({ endpoints, session, model }) => {
       .first()
       .waitFor({ timeout: 180_000 })
       .then(() => true, () => false);
-  // Until an answer has ended, the page does not take the next message.
+  // The page takes the next message only after it has finished the current
+  // one: `answers` streamed answers have ended (a dropped one never ends on the
+  // page, so the caller waits for its saved text first), and no wait for a
+  // saved answer is shown.
   const settled = async (answers) => {
     const until = Date.now() + 180_000;
     while (ended < answers && Date.now() < until) await page.waitForTimeout(500);
-    // And no wait for a saved answer is shown.
-    await page
+    const idle = await page
       .waitForFunction(() => ![...document.querySelectorAll('[role="status"]')].some((e) => e.textContent?.trim()), null, { timeout: 180_000 })
-      .catch(() => {});
+      .then(() => true, () => false);
+    if (ended < answers || !idle) failures.push('the page did not settle after an answer');
     await page.waitForTimeout(1000);
   };
   await ask('What is 6 times 7? Reply with the number only.');
