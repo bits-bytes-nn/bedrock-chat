@@ -8,7 +8,7 @@ its conversations. Other users who use this user's shared bots lose access to th
 Run from `backend` with credentials for the deployment account. `PYTHONPATH=.` is
 needed because the backend is not installed as a package (`package-mode = false`):
 
-    PYTHONPATH=. CONVERSATION_TABLE_NAME=... BOT_TABLE_NAME=... \\
+    AWS_PROFILE=... PYTHONPATH=. CONVERSATION_TABLE_NAME=... BOT_TABLE_NAME=... \\
     LARGE_MESSAGE_BUCKET=... REGION=... \\
     poetry run python scripts/delete_user_data.py <user-id> [--yes]
 
@@ -19,6 +19,8 @@ only lists what it would delete.
 
 import argparse
 import logging
+import os
+import sys
 
 from app.repositories.common import get_bot_table_client
 from app.repositories.conversation import (
@@ -52,6 +54,20 @@ def main() -> None:
     parser.add_argument("user_id")
     parser.add_argument("--yes", action="store_true", help="delete the data")
     args = parser.parse_args()
+    # The repositories fall back to defaults that name no deployment; stop
+    # before deleting anything rather than half-way.
+    missing = [
+        name
+        for name in (
+            "REGION",
+            "CONVERSATION_TABLE_NAME",
+            "BOT_TABLE_NAME",
+            "LARGE_MESSAGE_BUCKET",
+        )
+        if not os.environ.get(name)
+    ]
+    if missing:
+        sys.exit(f"Set {', '.join(missing)} (from the BedrockChatStack outputs).")
 
     conversations = find_conversation_by_user_id(args.user_id)
     bot_keys = _bot_table_keys(args.user_id)
@@ -74,7 +90,7 @@ def main() -> None:
             writer.delete_item(Key=key)
     logger.info(
         "Deleted. The removal stream now cleans up the bots' resources; "
-        "check the BotRemovalFailures alarm."
+        "check the bot-removal-failures alarm (bedrock-chat-<stage>-bot-removal-failures)."
     )
 
 

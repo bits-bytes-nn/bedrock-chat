@@ -96,6 +96,15 @@ fi
 
 StackName="CodeBuildForDeploy"
 
+# The deploy project has administrator access: delete its stack on every exit,
+# also after a failure or Ctrl-C.
+cleanup() {
+    echo "Deleting the $StackName stack..."
+    aws cloudformation delete-stack --stack-name "$StackName" || \
+        echo "Could not delete the $StackName stack; delete it yourself, it has administrator access."
+}
+trap cleanup EXIT
+
 # Deploy the CloudFormation stack
 if ! aws cloudformation deploy \
   --stack-name $StackName \
@@ -151,10 +160,21 @@ if [[ -z "$buildId" ]]; then
 fi
 
 echo "Waiting for the CodeBuild project to complete..."
+failedChecks=0
 while true; do
-    buildStatus=$(aws codebuild batch-get-builds --ids $buildId --query 'builds[0].buildStatus' --output text)
-    if [[ "$buildStatus" == "SUCCEEDED" || "$buildStatus" == "FAILED" || "$buildStatus" == "STOPPED" ]]; then
+    buildStatus=$(aws codebuild batch-get-builds --ids $buildId --query 'builds[0].buildStatus' --output text 2>/dev/null)
+    if [[ -z "$buildStatus" ]]; then
+        # For example an expired session; the build goes on in AWS.
+        failedChecks=$((failedChecks + 1))
+        if (( failedChecks >= 6 )); then
+            echo "Cannot read the build status; see build $buildId in the CodeBuild console."
+            exit 1
+        fi
+    elif [[ "$buildStatus" != "IN_PROGRESS" ]]; then
+        # SUCCEEDED, FAILED, FAULT, STOPPED or TIMED_OUT
         break
+    else
+        failedChecks=0
     fi
     sleep 10
 done
@@ -173,10 +193,6 @@ logs=$(aws logs get-log-events --log-group-name $logGroupName --log-stream-name 
 frontendUrl=$(echo "$logs" | grep -o 'FrontendURL = [^ ]*' | cut -d' ' -f3 | tr -d '\n,')
 
 echo "Frontend URL: $frontendUrl"
-
-# The deploy project has administrator access, so do not leave it behind.
-echo "Deleting the $StackName stack..."
-aws cloudformation delete-stack --stack-name $StackName
 
 if [[ "$buildStatus" != "SUCCEEDED" ]]; then
     echo "The deployment failed: see the log group and stream above."

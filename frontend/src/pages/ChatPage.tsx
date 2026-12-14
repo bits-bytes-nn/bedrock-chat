@@ -815,7 +815,12 @@ const ChatPage: React.FC = () => {
           className="mb-7 w-11/12 md:w-10/12 lg:w-4/6"
           dndMode={dndMode}
           disabledSend={
-            postingMessage || hasError || isLastAssistantMessageEmpty || onRetiredModel
+            postingMessage ||
+            hasError ||
+            isLastAssistantMessageEmpty ||
+            onRetiredModel ||
+            // Until the bot loads, its model allowlist is unknown.
+            (botId !== null && isLoadingBot)
           }
           disabledContinue={postingMessage || hasError || onRetiredModel}
           disabled={disabledInput || onRetiredModel}

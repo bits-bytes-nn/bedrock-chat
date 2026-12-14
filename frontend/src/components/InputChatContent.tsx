@@ -285,6 +285,11 @@ const InputChatContent = forwardRef<HTMLElement, Props>(
         open(t('error.notSupportedImage'));
         return;
       }
+      // Documents attached before the model was switched to one that reads none.
+      if (disabledDocumentUpload && attachedFiles.some((file) => isDocumentFile(file.name))) {
+        open(t('error.notSupportedDocument'));
+        return;
+      }
       const attachments = attachedFiles.map((file) => ({
         fileName: file.name,
         fileType: file.type,
@@ -306,6 +311,7 @@ const InputChatContent = forwardRef<HTMLElement, Props>(
       clearBase64EncodedImages,
       clearAttachedFiles,
       content,
+      disabledDocumentUpload,
       disabledImageUpload,
       open,
       props,

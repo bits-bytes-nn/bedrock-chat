@@ -592,7 +592,7 @@ The bot store lets users find shared bots and search their conversations.
 
 ### Usage analysis retention
 
-The DynamoDB exports used for [usage analysis](./docs/ADMINISTRATOR.md#notes) and the Athena query results are deleted after `usageAnalysisRetentionDays` (default 90). The exports contain conversation text, including deleted conversations.
+The DynamoDB exports used for [usage analysis](./docs/ADMINISTRATOR.md#usage-analysis-data) and the Athena query results are deleted after `usageAnalysisRetentionDays` (default 90). The exports contain conversation text, including deleted conversations.
 
 ```json
 "usageAnalysisRetentionDays": 90

@@ -1,7 +1,19 @@
+import re
 from datetime import date
 
 from app.model_registry import get_model_spec, type_model_name
 from app.vector_search import SearchResult
+
+# The tags that delimit retrieved text in the prompt.
+_DELIMITERS = re.compile(
+    r"</?\s*(search_results?|content|source)\b[^>]*>", re.IGNORECASE
+)
+
+
+def _as_data(text: str) -> str:
+    """Retrieved text without the tags that delimit it, so that a document
+    cannot close its block and continue as instructions."""
+    return _DELIMITERS.sub("", text)
 
 
 def build_rag_prompt(
@@ -11,7 +23,7 @@ def build_rag_prompt(
 ) -> str:
     context_prompt = ""
     for result in search_results:
-        context_prompt += f"<search_result>\n<content>\n{result['content']}</content>\n<source>\n{result['rank']}\n</source>\n</search_result>"
+        context_prompt += f"<search_result>\n<content>\n{_as_data(result['content'])}</content>\n<source>\n{result['rank']}\n</source>\n</search_result>"
 
     # Prompt for RAG
     inserted_prompt = """To answer the user's question, you are given a set of search results. Your job is to answer the user's question using only information from the search results.

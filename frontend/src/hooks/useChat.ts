@@ -532,8 +532,14 @@ const useChat = () => {
       );
       return false;
     }
-    // Into the cache, also when another conversation is shown by now.
+    // Into the cache, also when another conversation is shown by now, and into
+    // the chat state: the page's sync skips it while the answer is posted, so
+    // the streamed text and temporary message IDs would stay otherwise.
     await refetchConversation(id);
+    setMessages(id, saved.messageMap);
+    if (useChatState.getState().conversationId === id) {
+      setCurrentMessageId(saved.lastMessageId);
+    }
     return true;
   };
 

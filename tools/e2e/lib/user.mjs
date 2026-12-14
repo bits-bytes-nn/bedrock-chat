@@ -8,7 +8,14 @@ const backend = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../.
 
 /** Run the cleanup script's Python with the deployment's credentials. */
 const cleanupEnv = (cli, tables) => ({
-  ...process.env,
+  // Not the shell's static keys or a local DynamoDB endpoint, which boto3 would
+  // prefer to the profile and so clean up elsewhere.
+  ...Object.fromEntries(
+    Object.entries(process.env).filter(
+      ([name]) =>
+        !['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_SESSION_TOKEN', 'DDB_ENDPOINT_URL'].includes(name)
+    )
+  ),
   PYTHONPATH: '.',
   AWS_PROFILE: cli.profile,
   AWS_REGION: cli.region,
@@ -64,8 +71,12 @@ export const withTemporaryUser = async ({ aws, cli, userPoolId, tables }, use) =
     }
     try {
       aws(['cognito-idp', 'admin-delete-user', '--user-pool-id', userPoolId, '--username', email], { json: false });
-    } catch {
-      // Not created.
+    } catch (error) {
+      // Before the user was created there is nothing to delete.
+      if (sub) {
+        cleanupError = error;
+        console.error(`FAIL deleting the temporary user ${email}: ${error.message}`);
+      }
     }
     if (cleanupError) process.exitCode = 1;
   }

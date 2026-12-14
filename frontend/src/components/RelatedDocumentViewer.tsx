@@ -1,3 +1,4 @@
+import { safeHref } from '../utils/SafeLink';
 import React, { useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { JSONTree } from 'react-json-tree';
@@ -82,11 +83,11 @@ const RelatedDocumentViewer: React.FC<{
         {(sourceName || sourceLink) && (
           <div className="my-1 border-t pt-1 italic">
             {t('bot.label.referenceLink')}:
-            {sourceLink ? (
+            {safeHref(sourceLink) ? (
               <a
                 // Opened from answers too, whose prose styles would darken it.
                 className="ml-1 text-aws-font-color-white-light underline dark:text-aws-font-color-white-dark"
-                href={sourceLink}
+                href={safeHref(sourceLink)}
                 target="_blank"
                 rel="noopener noreferrer">
                 {sourceName ? getAgentName(sourceName, t) : sourceLink}

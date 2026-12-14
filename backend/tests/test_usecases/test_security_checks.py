@@ -408,6 +408,7 @@ class TestPrepareConversation(unittest.TestCase):
     def test_rejects_a_message_that_makes_the_conversation_too_large(self):
         def conversation(body_chars: int) -> ConversationModel:
             system = message(None)
+            system.role = "system"
             system.content = [
                 TextContentModel(content_type="text", body="x" * body_chars)
             ]
@@ -620,3 +621,56 @@ class TestAdminEditsAnotherUsersBot(unittest.TestCase):
             )
 
         delete.assert_not_called()
+
+
+def _chat_input(conversation_id="c", parent=None):
+    from app.routes.schemas.conversation import ChatInput
+
+    return ChatInput.model_validate(
+        {
+            "conversation_id": conversation_id,
+            "message": {
+                "role": "user",
+                "content": [{"content_type": "text", "body": "hi"}],
+                "model": "claude-v5.5-haiku",
+                "parent_message_id": parent,
+                "message_id": None,
+            },
+            "bot_id": None,
+        }
+    )
+
+
+class TestParentOfAUserMessage(unittest.TestCase):
+    """A client cannot hang a message on a missing or a user message."""
+
+    def test_rejects_an_unknown_or_user_parent(self):
+        root = message(None)
+        root.role = "system"
+        conv = ConversationModel(
+            id="c",
+            create_time=0,
+            title="t",
+            total_price=0,
+            message_map={"system": root, "q": message("system")},
+            last_message_id="q",
+            bot_id=None,
+            should_continue=False,
+        )
+        for parent in ("nope", "q"):
+            with (
+                self.subTest(parent=parent),
+                patch.object(
+                    chat_usecase, "find_conversation_by_id", return_value=conv
+                ),
+                patch.object(chat_usecase, "find_user_settings"),
+                self.assertRaises(ValueError),
+            ):
+                chat_usecase.prepare_conversation(USER, _chat_input(parent=parent))
+
+    def test_conversation_ids_have_no_key_separators(self):
+        from pydantic import ValidationError
+
+        for bad in ("a#b", "a/b", ""):
+            with self.subTest(bad=bad), self.assertRaises(ValidationError):
+                _chat_input(conversation_id=bad)

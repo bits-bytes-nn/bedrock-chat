@@ -12,8 +12,9 @@ class MessageInputWithoutMessageId(BaseSchema):
 class ChatInputWithoutBotId(BaseSchema):
     conversation_id: str | None = Field(
         None,
-        description="""Unique conversation id. 
-        If not provided, new conversation will be generated.""",
+        pattern=r"^[A-Za-z0-9_-]{1,64}$",
+        description="""Unique conversation id: letters, digits, _ and -, at most
+        64 characters. If not provided, new conversation will be generated.""",
     )
     message: MessageInputWithoutMessageId
     continue_generate: bool = Field(False)

@@ -72,8 +72,10 @@ export const ux = async ({ endpoints, session, model }) => {
   await picker.waitFor({ timeout: 30_000 }).catch(() => failures.push('model picker does not show the saved model'));
   if (saved.reasoning === 'toggle') {
     const toggle = page.getByRole('button', { name: 'Reasoning' }).first();
+    const before = await page.evaluate(() => localStorage.getItem('reasoningEnabled'));
     await toggle.click();
     const reasoning = await page.evaluate(() => localStorage.getItem('reasoningEnabled'));
+    if (reasoning === before) failures.push('the reasoning toggle did not change the setting');
     await page.reload();
     await picker.waitFor({ timeout: 30_000 });
     if ((await page.evaluate(() => localStorage.getItem('reasoningEnabled'))) !== reasoning) {
@@ -105,7 +107,8 @@ export const ux = async ({ endpoints, session, model }) => {
   }
   const input = page.locator('[contenteditable="true"], textarea').first();
   await input.click();
-  await page.keyboard.type('Reply with the single word OK.');
+  // The answer (42) is not in the question, so finding it shows the answer.
+  await page.keyboard.type('What is 6 times 7? Reply with the number only.');
   await page.keyboard.press('Enter');
   try {
     await page.waitForFunction(() => /^\/[0-9A-Z]{26}$/.test(location.pathname), null, { timeout: 120_000 });
@@ -115,7 +118,11 @@ export const ux = async ({ endpoints, session, model }) => {
   }
   const path = await page.evaluate(() => location.pathname);
   await page.reload();
-  await page.waitForSelector('text=OK', { timeout: 60_000 }).catch(() => failures.push('reload did not show the conversation'));
+  await page
+    .getByText('42', { exact: true })
+    .first()
+    .waitFor({ timeout: 60_000 })
+    .catch(() => failures.push('reload did not show the answer'));
   if (consoleErrors.length) failures.push(`console errors: ${consoleErrors.slice(0, 3).join(' | ')}`);
   await api(endpoints.apiUrl, token)('DELETE', `/conversation${path}`).catch(() => {});
   return failures;
@@ -183,7 +190,7 @@ export const instructions = async ({ endpoints, session, model: requested }) => 
 
 /**
  * The eval set (fixtures/eval.json) as first turns of new chats, for the
- * listed models (default Claude 5.5 Haiku): the cases each model passes, with
+ * listed models (default: the deployment's default model): the cases each model passes, with
  * the time to first text. EVAL_OUT names a JSON file for the full results.
  * A failed request is a failure; a low score is a result, not a failure.
  */
@@ -323,6 +330,65 @@ export const history = async ({ endpoints, session, model }) => {
     await call('DELETE', `/conversation/${id}`).catch(() => {});
   }
   if (consoleErrors.length) failures.push(`console errors: ${consoleErrors.slice(0, 3).join(' | ')}`);
+  return failures;
+};
+
+/**
+ * A connection lost while an answer streams: the page waits for the saved
+ * answer, shows it, and the next message continues the conversation.
+ */
+export const recovery = async ({ endpoints, session, model }) => {
+  const { page, token } = session;
+  const failures = [];
+  const { modelId } = await checkModel(endpoints.apiUrl, token, model);
+  let drop = false;
+  // Between the page and the WebSocket API: when `drop` is set, close the
+  // page's side after the first streamed text, as a lost network would.
+  await page.routeWebSocket(/execute-api/, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((message) => server.send(message));
+    server.onMessage((message) => {
+      ws.send(message);
+      if (drop && typeof message === 'string' && message.includes('"STREAMING"')) {
+        drop = false;
+        ws.close({ code: 4000, reason: 'dropped by the e2e check' });
+      }
+    });
+  });
+  const { labels } = await checkModel(endpoints.apiUrl, token, modelId);
+  await page.evaluate((m) => localStorage.setItem('recentUseModelId', m), modelId);
+  await page.reload();
+  await page.getByRole('button', { name: labels[modelId], exact: true }).first().waitFor({ timeout: 60_000 });
+  const ask = async (text) => {
+    const input = page.locator('[contenteditable="true"], textarea').first();
+    await input.click();
+    await page.keyboard.type(text);
+    await page.keyboard.press('Enter');
+  };
+  const shows = (text) =>
+    page
+      .getByText(text, { exact: true })
+      .first()
+      .waitFor({ timeout: 180_000 })
+      .then(() => true, () => false);
+  await ask('What is 6 times 7? Reply with the number only.');
+  if (!(await shows('42'))) {
+    const text = await page.evaluate(() => document.body.innerText.slice(-400));
+    return [`the first answer did not appear: ${JSON.stringify(text)}`];
+  }
+  await page.waitForFunction(() => /^\/[0-9A-Z]{26}$/.test(location.pathname), null, { timeout: 60_000 });
+  const path = await page.evaluate(() => location.pathname);
+  try {
+    drop = true;
+    await ask('Now add 10 to it. Reply with the number only.');
+    if (!(await shows('52'))) failures.push('the recovered answer did not appear');
+    // The page knows the saved messages: the next message is accepted.
+    await page.waitForFunction(() => !document.querySelector('[class*="animate-pulse"]'), null, { timeout: 60_000 }).catch(() => {});
+    await ask('Now add 1 to it. Reply with the number only.');
+    if (!(await shows('53'))) failures.push('the message after the recovered answer failed');
+  } finally {
+    await api(endpoints.apiUrl, token)('DELETE', `/conversation${path}`).catch(() => {});
+  }
   return failures;
 };
 

@@ -81,7 +81,7 @@ curl -X POST "$ENDPOINT/conversation" \
 
 | Field | Description |
 |---|---|
-| `conversationId` | Optional. Omit it to start a conversation; pass the returned ID to continue one. The new message follows the latest message of the conversation. |
+| `conversationId` | Optional. Omit it to start a conversation; pass the returned ID to continue one (an ID of your own must be letters, digits, `_` and `-`, at most 64 characters; others are rejected with 422). The new message follows the latest message of the conversation. |
 | `message.content` | A list of items: `{"contentType": "text", "body": "..."}`, `{"contentType": "image", "mediaType": "image/png", "body": "<base64>"}` or `{"contentType": "attachment", "fileName": "report.pdf", "body": "<base64>"}`. |
 | `message.model` | A model name of this application, such as `claude-v5.5-sonnet` (see `backend/app/model_registry.py`), not a Bedrock model ID. It must be available in the deployment and to the bot: a retired model is rejected with 400, a model the deployment or the bot does not offer with 403, and a name the application does not know with 422. |
 | `enableReasoning` | Optional, default `false`. Turns on reasoning for models that support it. |
@@ -122,7 +122,7 @@ A published API keeps the backend code and stack settings it was published with.
 
 ## Alarms
 
-Each published API stack has four CloudWatch alarms. They notify the chat stack's alarm topic (stack output `AlarmTopicArnExport`) when they go off and when they recover. Their names are `bedrock-chat-<stage>-api-<bot id in lowercase>-<condition>`, where `<stage>` is `prod` for the `default` environment and the environment name otherwise (`opsAlarmName` in `cdk/lib/utils/ops-tags.ts`).
+Each published API stack has five CloudWatch alarms. They notify the chat stack's alarm topic (stack output `AlarmTopicArnExport`) when they go off and when they recover. Their names are `bedrock-chat-<stage>-api-<bot id in lowercase>-<condition>`, where `<stage>` is `prod` for the `default` environment and the environment name otherwise (`opsAlarmName` in `cdk/lib/utils/ops-tags.ts`).
 
 | Condition | Goes off when, within 5 minutes |
 |---|---|
@@ -130,6 +130,7 @@ Each published API stack has four CloudWatch alarms. They notify the chat stack'
 | `chat-queue-dlq-messages` | At least one message is in the dead-letter queue. |
 | `api-handler-errors` | The API handler failed, for example with a timeout or an init error. |
 | `sqs-consume-handler-errors` | The queue consumer failed outside its own error handling, for example with a timeout, out of memory or an unparsable message. |
+| `api-server-errors` | The API answered a request with a 5XX (the handler's exceptions are 500 responses, not Lambda errors). |
 
 ## Deleting a published API
 
