@@ -261,11 +261,21 @@ class TestModelsOfADeploymentWithoutClaude(unittest.TestCase):
     NOVA_ONLY = ["amazon-nova-pro", "amazon-nova-lite", "amazon-nova-micro"]
 
     def setUp(self):
-        patcher = patch.object(
-            global_config, "get_selectable_models", return_value=self.NOVA_ONLY
-        )
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        for name, kwargs in (
+            ("get_selectable_models", {"return_value": self.NOVA_ONLY}),
+            # The region offers only Nova.
+            (
+                "filter_available_models",
+                {
+                    "side_effect": lambda models: [
+                        m for m in models if m in self.NOVA_ONLY
+                    ]
+                },
+            ),
+        ):
+            patcher = patch.object(global_config, name, **kwargs)
+            patcher.start()
+            self.addCleanup(patcher.stop)
 
     @patch.object(global_config, "DEFAULT_MODEL", None)
     @patch.object(global_config, "TITLE_MODEL", None)
@@ -278,4 +288,25 @@ class TestModelsOfADeploymentWithoutClaude(unittest.TestCase):
     @patch.object(global_config, "TITLE_MODEL", "amazon-nova-lite")
     def test_ignores_configured_models_that_are_not_offered(self):
         self.assertEqual(global_config.get_default_model(), "amazon-nova-pro")
+        self.assertEqual(global_config.get_title_model(), "amazon-nova-lite")
+
+
+class TestTitleModelOutsideThePicker(unittest.TestCase):
+    @patch.object(global_config, "TITLE_MODEL", "claude-v5.5-haiku")
+    @patch.object(
+        global_config,
+        "get_selectable_models",
+        return_value=["claude-v5.5-opus", "claude-v5.5-sonnet"],
+    )
+    @patch.object(global_config, "filter_available_models", side_effect=lambda m: m)
+    def test_a_configured_title_model_need_not_be_in_the_picker(self, *_):
+        self.assertEqual(global_config.get_title_model(), "claude-v5.5-haiku")
+
+    @patch.object(global_config, "TITLE_MODEL", "claude-v5.5-haiku")
+    @patch.object(global_config, "DEFAULT_MODEL", None)
+    @patch.object(
+        global_config, "get_selectable_models", return_value=["amazon-nova-lite"]
+    )
+    @patch.object(global_config, "filter_available_models", return_value=[])
+    def test_a_title_model_not_in_the_region_falls_back(self, *_):
         self.assertEqual(global_config.get_title_model(), "amazon-nova-lite")

@@ -151,16 +151,19 @@ def main() -> None:
             run(
                 "aws", "cloudformation", "list-stack-resources", "--stack-name", chat_stack,
                 "--query", "StackResourceSummaries[?ResourceType=='AWS::SNS::Topic'].PhysicalResourceId",
-                "--output", "json", *aws,
+                "--output", "json", "--profile", options.profile, "--region", chat_region,
             )
         )
-        if len(topics) != 1:
+        confirmed = "0"
+        if len(topics) == 1:
+            confirmed = run(
+                "aws", "sns", "get-topic-attributes", "--topic-arn", topics[0],
+                "--query", "Attributes.SubscriptionsConfirmed", "--output", "text",
+                "--profile", options.profile, "--region", chat_region,
+            )
+        elif not options.allow_unwatched:
+            # For example a failed first deployment that was rolled back.
             fail(f"expected one alarm topic in {chat_stack}, found {len(topics)}")
-        topic = topics[0]
-        confirmed = run(
-            "aws", "sns", "get-topic-attributes", "--topic-arn", topic,
-            "--query", "Attributes.SubscriptionsConfirmed", "--output", "text", *aws,
-        )
         if int(confirmed or 0) < 1 and not options.allow_unwatched:
             fail(
                 "the alarm topic has no confirmed subscriber (set alarmEmail and confirm "

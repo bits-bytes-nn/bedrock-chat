@@ -70,5 +70,5 @@ export const checkModel = async (apiUrl, token, requested) => {
   const offered = config.models.map((m) => m.modelId);
   const modelId = requested ?? config.defaultModel;
   if (!offered.includes(modelId)) throw new Error(`model ${modelId} is not offered by this deployment`);
-  return { modelId, offered, labels: config.modelLabels };
+  return { modelId, offered, models: config.models, labels: config.modelLabels };
 };

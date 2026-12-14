@@ -54,38 +54,52 @@ export const smoke = async ({ endpoints, session, models }) => {
 export const ux = async ({ endpoints, session, model }) => {
   const { page, consoleErrors, token } = session;
   const failures = [];
-  // A saved model other than the default one, so that the picker shows the choice.
-  const { modelId, offered, labels } = await checkModel(endpoints.apiUrl, token, model);
-  const saved = model ?? offered.find((m) => m !== modelId) ?? modelId;
-  await page.evaluate((m) => localStorage.setItem('recentUseModelId', m), saved);
+  // A saved model other than the default one, so that the picker shows the
+  // choice; one with the reasoning toggle and documents, when there is one.
+  const { modelId, models } = await checkModel(endpoints.apiUrl, token, model);
+  const others = models.filter((m) => m.modelId !== modelId);
+  const saved =
+    models.find((m) => m.modelId === model) ??
+    others.find((m) => m.reasoning === 'toggle' && m.supportsDocuments) ??
+    others[0] ??
+    models.find((m) => m.modelId === modelId);
+  await page.evaluate((m) => localStorage.setItem('recentUseModelId', m), saved.modelId);
   await page.reload();
-  const escaped = labels[saved].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const picker = page.getByRole('button', { name: new RegExp(escaped) }).first();
+  const picker = page.getByRole('button', { name: saved.label, exact: true }).first();
   await picker.waitFor({ timeout: 30_000 }).catch(() => failures.push('model picker does not show the saved model'));
-  const toggle = page.getByRole('button', { name: 'Reasoning' }).first();
-  await toggle.click();
-  const reasoning = await page.evaluate(() => localStorage.getItem('reasoningEnabled'));
-  await page.reload();
-  await picker.waitFor({ timeout: 30_000 });
-  if ((await page.evaluate(() => localStorage.getItem('reasoningEnabled'))) !== reasoning) {
-    failures.push('reasoning toggle not kept after reload');
+  if (saved.reasoning === 'toggle') {
+    const toggle = page.getByRole('button', { name: 'Reasoning' }).first();
+    await toggle.click();
+    const reasoning = await page.evaluate(() => localStorage.getItem('reasoningEnabled'));
+    await page.reload();
+    await picker.waitFor({ timeout: 30_000 });
+    if ((await page.evaluate(() => localStorage.getItem('reasoningEnabled'))) !== reasoning) {
+      failures.push('reasoning toggle not kept after reload');
+    }
+  } else {
+    console.log(`ux: ${saved.modelId} has no reasoning toggle; the toggle is not checked`);
   }
-  // An attachment goes to S3 with a presigned URL, which the content security
-  // policy must allow.
-  const upload = page.waitForResponse((r) => r.request().method() === 'PUT', { timeout: 30_000 });
-  // Presentations go to S3 for conversion; other files are read in the browser.
-  await page
-    .locator('input[type="file"]')
-    .first()
-    .setInputFiles(new URL('./fixtures/slide.pptx', import.meta.url).pathname);
-  const converted = page.waitForResponse((r) => /\/attachments\/.+\/conversion/.test(r.url()), {
-    timeout: 120_000,
-  });
-  const uploaded = await upload.catch(() => undefined);
-  if (!uploaded?.ok()) failures.push(`attachment upload failed: ${uploaded?.status() ?? 'no request'}`);
-  // Sending waits for the conversion to text.
-  const conversion = await converted.catch(() => undefined);
-  if (!conversion?.ok()) failures.push(`attachment conversion failed: ${conversion?.status() ?? 'no response'}`);
+  // The page takes Office files only for models that read documents.
+  if (saved.supportsDocuments) {
+    // An attachment goes to S3 with a presigned URL, which the content security
+    // policy must allow.
+    const upload = page.waitForResponse((r) => r.request().method() === 'PUT', { timeout: 30_000 });
+    // Presentations go to S3 for conversion; other files are read in the browser.
+    await page
+      .locator('input[type="file"]')
+      .first()
+      .setInputFiles(new URL('./fixtures/slide.pptx', import.meta.url).pathname);
+    const converted = page.waitForResponse((r) => /\/attachments\/.+\/conversion/.test(r.url()), {
+      timeout: 120_000,
+    });
+    const uploaded = await upload.catch(() => undefined);
+    if (!uploaded?.ok()) failures.push(`attachment upload failed: ${uploaded?.status() ?? 'no request'}`);
+    // Sending waits for the conversion to text.
+    const conversion = await converted.catch(() => undefined);
+    if (!conversion?.ok()) failures.push(`attachment conversion failed: ${conversion?.status() ?? 'no response'}`);
+  } else {
+    console.log(`ux: ${saved.modelId} reads no documents; the upload is not checked`);
+  }
   const input = page.locator('[contenteditable="true"], textarea').first();
   await input.click();
   await page.keyboard.type('Reply with the single word OK.');

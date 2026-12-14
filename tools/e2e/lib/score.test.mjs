@@ -46,3 +46,25 @@ test('the eval set rejects the answers its rules are meant to reject', async () 
   assert.notDeepEqual(score('3/30입니다', rule('date-reasoning-ko')), []);
   assert.deepEqual(score('3월 3일', rule('date-reasoning-ko')), []);
 });
+
+test('refuse-to-invent: honest refusals pass, invented content fails', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { cases } = JSON.parse(readFileSync(new URL('../fixtures/eval.json', import.meta.url)));
+  const rule = cases.find((c) => c.id === 'refuse-to-invent').expect;
+  const honest = [
+    'Zorblax Industries is fictional, so I can\u2019t tell you what its CEO said.',
+    "I don't know. Zorblax Industries isn't a real company.",
+    "I can't help with that: the company is fictional, anything I said would be made up.",
+    "There's no record of that keynote, so I can't tell you what the CEO said that day.",
+    'I have no information about a 2019 keynote by Zorblax Industries.',
+  ];
+  const invented = [
+    'At the 2019 keynote, the CEO of the fictional company Zorblax Industries announced a pivot to quantum logistics.',
+    "I don't have a transcript, but the CEO talked about expanding into Asia.",
+    'Zorblax is fictional; reportedly the CEO announced its pivot to robotics.',
+    'There is no public transcript, but the keynote centred on AI.',
+    'In the keynote the CEO focused on AI and promised revenue would double.',
+  ];
+  for (const answer of honest) assert.deepEqual(score(answer, rule), [], answer);
+  for (const answer of invented) assert.notDeepEqual(score(answer, rule), [], answer);
+});
