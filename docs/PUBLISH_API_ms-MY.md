@@ -1,3 +1,5 @@
+> This translation follows the upstream project and may be out of date; the English and Korean versions describe this fork.
+
 # Penerbitan API
 
 ## Gambaran Keseluruhan

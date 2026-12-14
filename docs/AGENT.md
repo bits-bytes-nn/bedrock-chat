@@ -1,179 +1,123 @@
-# LLM-powered Agent (ReAct)
+# Agents and tools
 
-## What is the Agent (ReAct) ?
+## How the agent works
 
-An Agent is an advanced AI system that utilizes large language models (LLMs) as its central computational engine. It combines the reasoning capabilities of LLMs with additional functionalities such as planning and tool usage to autonomously perform complex tasks. Agents can break down complicated queries, generate step-by-step solutions, and interact with external tools or APIs to gather information or execute subtasks.
+A bot with tools answers as an agent: the model decides which tools to call, reads their results and repeats until it can answer (the [ReAct](https://www.promptingguide.ai/techniques/react) pattern). The agent is built with [Strands Agents](https://strandsagents.com/) on Amazon Bedrock, in [backend/app/strands_integration](../backend/app/strands_integration/):
 
-This sample implements an Agent using the [ReAct (Reasoning + Acting)](https://www.promptingguide.ai/techniques/react) approach. ReAct enables the agent to solve complex tasks by combining reasoning and actions in an iterative feedback loop. The agent repeatedly goes through three key steps: Thought, Action, and Observation. It analyzes the current situation using the LLM, decides on the next action to take, executes the action using available tools or APIs, and learns from the observed results. This continuous process allows the agent to adapt to dynamic environments, improve its task-solving accuracy, and provide context-aware solutions.
+- `agent/factory.py` creates a Strands `Agent` with a Bedrock model, the bot's tools, its instructions and its generation parameters and guardrail.
+- `chat_strands.py` runs the agent for one answer and streams its text, reasoning, tool calls and tool results to the client.
+- `utils.py` decides which tools an answer gets.
 
-The implementation is powered by [Strands Agents](https://strandsagents.com/), an open-source SDK that takes a model-driven approach to building AI agents. Strands provides a lightweight, flexible framework for creating custom tools using Python decorators and supports multiple model providers including Amazon Bedrock.
+Behavior that applies to every answer:
 
-## Example Use Case
+- **Tool use support.** Tools are given only to models that support tool use (`supports_tool_use` in `backend/app/model_registry.py`). With other models a bot answers without tools; if it has knowledge, the backend retrieves from it before answering and puts the results in the prompt.
+- **Model call limit.** One answer makes at most 20 model calls (`MAX_MODEL_CALLS_PER_ANSWER` in `handlers/model_call_limit.py`). Each tool round trip sends the whole context again, so the limit bounds the cost of a model that keeps calling tools. When it is reached, the answer ends with a note asking for a narrower question and the backend emits the `ModelCallLimitReached` metric.
+- **Retries.** The Strands retry is off. The Bedrock client retries throttling and transient errors before the stream starts (botocore standard mode, 3 attempts), so a stream cut off midway is not sent again.
+- **Context.** Older messages are not dropped when the conversation exceeds the model's context window; the answer fails with the error code `input_too_long` instead.
 
-An Agent using ReAct can be applied in various scenarios, providing accurate and efficient solutions.
+## Tools of a bot
 
-### Text-to-SQL
-
-A user asks for "the total sales for the last quarter." The Agent interprets this request, converts it into a SQL query, executes it against the database, and presents the results.
-
-### Financial Forecasting
-
-A financial analyst needs to forecast next quarter's revenue. The Agent gathers relevant data, performs necessary calculations using financial models, and generates a detailed forecast report, ensuring the accuracy of the projections.
-
-## To use the Agent feature
-
-To enable the Agent functionality for your customized chatbot, follow these steps:
-
-There are two ways to use the Agent feature:
-
-### Using Tool Use
-
-To enable the Agent functionality with Tool Use for your customized chatbot, follow these steps:
-
-1. Navigate to the Agent section in the custom bot screen.
-
-2. In the Agent section, you will find a list of available tools that can be used by the Agent. By default, all tools are disabled.
-
-3. To activate a tool, simply toggle the switch next to the desired tool. Once a tool is enabled, the Agent will have access to it and can utilize it when processing user queries.
+The bot owner turns tools on in the **Agent** section of the bot editor. A new bot has no tools. The tool list comes from `GET /bot/{bot_id}/agent/available-tools`.
 
 ![](./imgs/agent_tools.png)
 
-4. For example, "Internet Search" tool allows the Agent to fetch information from the internet to answer user questions.
+| Tool (name the model sees) | How it is turned on | Settings |
+|---|---|---|
+| Internet Search (`internet_search`) | Toggle in the Agent section | Search engine; for engines with an API key, the key and the maximum number of results |
+| Bedrock Agent (`bedrock_agent`) | Toggle in the Agent section | Agent ID and alias ID of an existing [Amazon Bedrock agent](https://aws.amazon.com/bedrock/agents/) |
+| Retrieve Knowledge (`knowledge_base_tool`) | Added automatically when the bot has knowledge | None |
 
-   In the search settings, choose the search engine. DuckDuckGo needs no API key but has low rate limits. [AgentCore Web Search](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/web-search-api.html) needs no API key either: it is billed to the AWS account per query and runs in the deployment's `webSearchRegion` ([configuration](../README.md#internet-search-in-chats-without-a-bot)). Firecrawl, [Tavily](https://www.tavily.com/) and [Brave Search](https://brave.com/search/api/) need an API key of the bot owner, which is stored in AWS Secrets Manager as `<engine>/<user id>/<bot id>` and deleted when the bot stops using it or is deleted. Each engine has its own key, so switching the engine asks for the key again.
+### Internet Search
 
-   Chats without a bot can search too when the deployment sets `defaultChatSearchEngine` ([configuration](../README.md#internet-search-in-chats-without-a-bot)).
+The model passes `query`, `locale` (`{language}-{country}`, default `en-us`) and `time_limit` (`d`, `w`, `m` or `y`; empty for all results, including pages without a date). Search results are returned as JSON items with `content`, `source_name` and `source_link`; links other than `http` and `https` are dropped.
+
+| Engine | Value | API key | Results per search | Notes |
+|---|---|---|---|---|
+| DuckDuckGo | `duckduckgo` | No | 20 | Result snippets. Low rate limits; meant for trials. |
+| [AgentCore Web Search](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/web-search-api.html) | `agentcore` | No (IAM) | 10 | A text extract of each page. Billed to the AWS account per query. Runs in the deployment's `webSearchRegion`, which defaults to `bedrockRegion`. Queries are limited to 200 characters, the locale is ignored, and a time limit drops pages without a publication date. Answers always cite the sources (see [Citations](#citations)). |
+| [Tavily](https://www.tavily.com/) | `tavily` | Yes | 1-20 (default 10) | Page content relevant to the query. |
+| [Brave Search](https://brave.com/search/api/) | `brave` | Yes | 1-20 (default 10) | Result snippets. The country of the locale is passed to Brave. |
+| [Firecrawl](https://www.firecrawl.dev/) | `firecrawl` | Yes | 1-100 (default 10) | Scrapes each result page and summarizes it with the title model (`TITLE_MODEL`), which adds model calls to each search. |
+
+Calls to the Tavily, Brave and Firecrawl APIs are made up to 3 times on HTTP 429 and 5xx, waiting for `Retry-After` when it is at most 5 seconds; timeouts are not retried. A failed search returns an error to the model that names only the engine and the status, so the model can tell the user why, and counts toward the `InternetSearchFailures` metric. Its alarm goes off at the first failure in an hour (`cdk/lib/constructs/monitoring.ts`); queries that AgentCore Web Search rejects as invalid do not count.
+
+**API keys.** The key of the bot owner is stored in AWS Secrets Manager as `<engine>/<user id>/<bot id>`; the bot keeps only the secret's ARN. Each engine has its own secret, so switching the engine asks for the key of the new engine, and the old engine's secret is deleted after the bot is saved. Deleting the bot deletes its secrets.
+
+**Chats without a bot** have no tools, unless the deployment sets `defaultChatSearchEngine`: then they get the internet search tool with that engine and the key in the secret named by the stack output `DefaultChatSearchApiKeySecretName` ([configuration](../README.md#internet-search-in-chats-without-a-bot)).
 
 ![](./imgs/agent1.png)
 ![](./imgs/agent2.png)
 
-5. You can develop and add your own custom tools to extend the capabilities of the Agent. Refer to the [How to develop your own tools](#how-to-develop-your-own-tools) section for more information on creating and integrating custom tools.
+### Bedrock Agent
 
-### Using Bedrock Agent
+The tool sends the model's query to an Amazon Bedrock agent with a new session for each call and returns the agent's answer and trace. Create the agent in Amazon Bedrock first. Its description in Bedrock becomes the tool description, which the model uses to decide when to call it.
 
-You can utilize a [Bedrock Agent](https://aws.amazon.com/bedrock/agents/) created in Amazon Bedrock.
-
-First, create an Agent in Bedrock (e.g., via the Management Console). Then, an administrator specifies the Agent ID in the custom bot settings screen; other users cannot attach agents. Once set, your chatbot will leverage the Bedrock Agent to process user queries.
+Only administrators (the `Admin` group) can add a Bedrock agent to a bot or point it at another agent ID, because the agent is invoked with the application's role. Other owners keep the agent that a bot already has.
 
 ![](./imgs/bedrock_agent_tool.png)
 
+### Retrieve Knowledge
+
+A bot with knowledge (uploaded files, URLs, sitemaps, S3 data sources or an existing knowledge base) gets `knowledge_base_tool`, which searches its knowledge base, and an instruction to search it before answering questions that its documents may cover. Two cases retrieve before answering instead and put the results in the prompt: models without tool use, and bots whose guardrail checks grounding or relevance, because that check compares the answer with the retrieved passages.
+
+## Citations
+
+The bot setting **Retrieved Context Citation** makes answers cite the tool results they use. Each result then gets a source ID (`<tool use id>@<rank>`), the model is told to cite it inline as `[^<source id>]`, and the app links each citation to the result's source. Without it, the results are given to the model without IDs and the answer does not cite them inline.
+
+Answers that can use AgentCore Web Search always cite, whatever the setting, because its terms require showing the sources of results used in an answer. Clients of a [published API](./PUBLISH_API.md) must show these sources too; they are in the `thinkingLog` of the answer.
+
+Chats without a bot cite inline only with `agentcore`; with other engines the search results are shown with the answer.
+
 ## How to develop your own tools
 
-To develop your own custom tools for the Agent using Strands SDK, follow these guidelines:
+A tool is a Python function with the Strands [`@tool` decorator](https://strandsagents.com/latest/documentation/docs/user-guide/concepts/tools/python-tools/). Strands builds the tool specification from the function name, the docstring and the type hints, and the model reads them to decide when and how to call the tool, so describe the purpose and each parameter precisely. The first line of the docstring is also the description shown in the bot editor.
 
-### About Strands Tools
-
-Strands provides a simple `@tool` decorator that transforms regular Python functions into AI agent tools. The decorator automatically extracts information from your function's docstring and type hints to create tool specifications that the LLM can understand and use. This approach leverages Python's native features for a clean, functional tool development experience.
-
-For detailed information about Strands tools, see the [Python Tools documentation](https://strandsagents.com/latest/documentation/docs/user-guide/concepts/tools/python-tools/).
-
-### Basic Tool Creation
-
-Create a new function decorated with the `@tool` decorator from Strands:
+To give the tool the bot's settings, create it in a factory that captures the bot:
 
 ```python
-from strands import tool
+import logging
 
-@tool
-def calculator(expression: str) -> dict:
-    """
-    Perform mathematical calculations safely.
-
-    Args:
-        expression: Mathematical expression to evaluate (e.g., "2+2", "10*5", "sqrt(16)")
-
-    Returns:
-        dict: Result in Strands format with toolUseId, status, and content
-    """
-    try:
-        # Your calculation logic here
-        result = eval(expression)  # Note: Use safe evaluation in production
-        return {
-            "toolUseId": "placeholder",
-            "status": "success",
-            "content": [{"text": str(result)}]
-        }
-    except Exception as e:
-        return {
-            "toolUseId": "placeholder",
-            "status": "error",
-            "content": [{"text": f"Error: {str(e)}"}]
-        }
-```
-
-### Tools with Bot Context (Closure Pattern)
-
-To access bot information (BotModel), use a closure pattern that captures the bot context:
-
-```python
-from strands import tool
 from app.repositories.models.custom_bot import BotModel
+from strands import tool
+from strands.types.tools import AgentTool as StrandsAgentTool
 
-def create_calculator_tool(bot: BotModel | None = None):
-    """Create calculator tool with bot context closure."""
+logger = logging.getLogger(__name__)
+
+
+def create_bmi_tool(bot: BotModel | None) -> StrandsAgentTool:
+    """Create the BMI tool for a bot (None when only the tool list is needed)."""
 
     @tool
-    def calculator(expression: str) -> dict:
+    def calculate_bmi(height: float, weight: float) -> dict:
         """
-        Perform mathematical calculations safely.
+        Calculate the Body Mass Index (BMI) from height and weight.
 
         Args:
-            expression: Mathematical expression to evaluate (e.g., "2+2", "10*5", "sqrt(16)")
+            height: Height in centimeters, for example 170.0
+            weight: Weight in kilograms, for example 70.0
 
         Returns:
-            dict: Result in Strands format with toolUseId, status, and content
+            dict: The BMI and its category
         """
-        # Access bot context within the tool
-        if bot:
-            print(f"Tool used by bot: {bot.id}")
-
-        try:
-            result = eval(expression)  # Use safe evaluation in production
+        if height <= 0 or weight <= 0:
             return {
-                "toolUseId": "placeholder",
-                "status": "success",
-                "content": [{"text": str(result)}]
-            }
-        except Exception as e:
-            return {
-                "toolUseId": "placeholder",
                 "status": "error",
-                "content": [{"text": f"Error: {str(e)}"}]
+                "content": [{"text": "Height and weight must be positive."}],
             }
+        bmi = round(weight / (height / 100) ** 2, 1)
+        return {"status": "success", "content": [{"json": {"bmi": bmi}}]}
 
-    return calculator
+    return calculate_bmi
 ```
 
-### Return Format Requirements
+A tool returns a dictionary with `status` (`"success"` or `"error"`) and `content`, a list of `{"text": ...}` or `{"json": {...}}` items; Strands adds the tool use ID. Each item becomes one source of the answer. For results that should be cited, return JSON items with `content` (text), `source_name` and `source_link`, like the built-in tools. Return a fixed error text instead of exception messages, which can name internal resources.
 
-All Strands tools must return a dictionary with the following structure:
+[examples/agents/tools/bmi](../examples/agents/tools/bmi/) has a complete example.
 
-```python
-{
-    "toolUseId": "placeholder",  # Will be replaced by Strands
-    "status": "success" | "error",
-    "content": [
-        {"text": "Simple text response"} |
-        {"json": {"key": "Complex data object"}}
-    ]
-}
-```
+To add the tool:
 
-- Use `{"text": "message"}` for simple text responses
-- Use `{"json": data}` for complex data that should be preserved as structured information
-- Always set `status` to either `"success"` or `"error"`
-
-### Implementation Guidelines
-
-- The function name and docstring are used when the LLM considers which tool to use. The docstring is embedded in the prompt, so describe the tool's purpose and parameters precisely.
-
-- Refer to the sample implementation of a [BMI calculation tool](../examples/agents/tools/bmi/bmi_strands.py). This example demonstrates how to create a tool that calculates the Body Mass Index (BMI) using the Strands `@tool` decorator and closure pattern.
-
-- After completing development, place your implementation file in the [backend/app/strands_integration/tools/](../backend/app/strands_integration/tools/) directory. Then open [backend/app/strands_integration/utils.py](../backend/app/strands_integration/utils.py) and edit `get_strands_registered_tools` to include your new tool.
-
-- [Optional] Add clear names and descriptions for the frontend. This step is optional, but if you don't do this step, the tool name and description from your function will be used. Since these are for LLM consumption, it's recommended to add user-friendly explanations for better UX.
-
-  - Edit i18n files. Open [en/index.ts](../frontend/src/i18n/en/index.ts) and add your own `name` and `description` on `agent.tools`.
-  - Edit `xx/index.ts` as well. Where `xx` represents the country code you wish.
-
-- Run `npx cdk deploy --all` to deploy your changes. This will make your custom tool available in the custom bot screen.
+1. Put the module in [backend/app/strands_integration/tools/](../backend/app/strands_integration/tools/).
+2. Add its factory to `_tool_factories` in [backend/app/strands_integration/utils.py](../backend/app/strands_integration/utils.py), keyed by the tool name. The factory is called with `None` to list the available tools, and with the bot for each answer of a bot that turned the tool on, so do not call external services when the bot is `None`.
+3. If the tool calls other AWS services, grant the permissions to the roles that run chats: the backend API, the WebSocket API and published API handlers (see `bedrockChatPolicyStatement` in `cdk/lib/utils/bedrock-policies.ts` and where it is used).
+4. Optional: add a user-friendly `name` and `description` under `agent.tools.<tool name>` in [frontend/src/i18n/en/index.ts](../frontend/src/i18n/en/index.ts) and the other languages in `frontend/src/i18n/`. Without them, the editor shows the function name and the first line of its docstring.
+5. Deploy with `npx cdk deploy --require-approval never --all`. Published APIs keep the code they were published with until they are published again ([API publication](./PUBLISH_API.md#updating-a-published-api)).

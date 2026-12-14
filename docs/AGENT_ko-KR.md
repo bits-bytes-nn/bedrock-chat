@@ -1,179 +1,123 @@
-# LLM 기반 에이전트(ReAct)
+# 에이전트와 도구
 
-## Agent(ReAct)란 무엇인가?
+## 에이전트 동작 방식
 
-Agent는 대규모 언어 모델(LLM)을 중앙 연산 엔진으로 활용하는 고급 AI 시스템입니다. LLM의 추론 능력과 계획 수립 및 도구 사용과 같은 추가 기능을 결합하여 복잡한 작업을 자율적으로 수행합니다. Agent는 복잡한 쿼리를 분석하고, 단계별 해결책을 생성하며, 정보를 수집하거나 하위 작업을 실행하기 위해 외부 도구나 API와 상호작용할 수 있습니다.
+도구를 켠 봇은 에이전트로 답합니다. 모델이 호출할 도구를 정하고, 결과를 읽고, 답할 수 있을 때까지 이를 반복합니다([ReAct](https://www.promptingguide.ai/techniques/react) 방식). 에이전트는 Amazon Bedrock 위에서 [Strands Agents](https://strandsagents.com/)로 구현되어 있으며 코드는 [backend/app/strands_integration](../backend/app/strands_integration/)에 있습니다.
 
-이 샘플은 [ReAct(Reasoning + Acting)](https://www.promptingguide.ai/techniques/react) 접근 방식을 사용하여 Agent를 구현합니다. ReAct는 추론과 행동을 반복적인 피드백 루프로 결합하여 복잡한 작업을 해결할 수 있게 합니다. Agent는 사고(Thought), 행동(Action), 관찰(Observation)이라는 세 가지 핵심 단계를 반복적으로 수행합니다. LLM을 사용하여 현재 상황을 분석하고, 다음에 취할 행동을 결정하며, 사용 가능한 도구나 API를 사용하여 행동을 실행하고, 관찰된 결과로부터 학습합니다. 이러한 지속적인 프로세스를 통해 Agent는 동적인 환경에 적응하고, 작업 해결의 정확도를 향상시키며, 상황에 맞는 솔루션을 제공할 수 있습니다.
+- `agent/factory.py`: Bedrock 모델, 봇의 도구·지시문·생성 파라미터·가드레일로 Strands `Agent`를 만듭니다.
+- `chat_strands.py`: 답변 하나에 대해 에이전트를 실행하고 텍스트, 추론, 도구 호출과 도구 결과를 클라이언트로 스트리밍합니다.
+- `utils.py`: 답변에 어떤 도구를 줄지 정합니다.
 
-이 구현은 AI 에이전트 구축을 위한 모델 중심 접근 방식을 취하는 오픈소스 SDK인 [Strands Agents](https://strandsagents.com/)를 기반으로 합니다. Strands는 Python 데코레이터를 사용하여 커스텀 도구를 만들 수 있는 경량의 유연한 프레임워크를 제공하며, Amazon Bedrock을 포함한 여러 모델 제공업체를 지원합니다.
+모든 답변에 적용되는 동작은 다음과 같습니다.
 
-## 사용 사례 예시
+- **도구 사용 지원.** 도구 사용을 지원하는 모델(`backend/app/model_registry.py`의 `supports_tool_use`)에만 도구를 줍니다. 다른 모델에서는 봇이 도구 없이 답하며, 봇에 지식이 있으면 백엔드가 답변 전에 검색해 결과를 프롬프트에 넣습니다.
+- **모델 호출 한도.** 답변 하나의 모델 호출은 최대 20회입니다(`handlers/model_call_limit.py`의 `MAX_MODEL_CALLS_PER_ANSWER`). 도구를 한 번 오갈 때마다 전체 컨텍스트를 다시 보내므로, 도구를 계속 호출하는 모델의 비용을 이 한도로 막습니다. 한도에 이르면 더 좁은 질문을 요청하는 안내로 답변을 끝내고 `ModelCallLimitReached` 지표를 기록합니다.
+- **재시도.** Strands의 재시도는 꺼져 있습니다. Bedrock 클라이언트가 스트림 시작 전의 요청 제한과 일시적 오류만 재시도하므로(botocore standard 모드, 최대 3회 시도) 도중에 끊긴 스트림을 다시 보내지 않습니다.
+- **컨텍스트.** 대화가 모델의 컨텍스트 길이를 넘어도 오래된 메시지를 버리지 않고, 오류 코드 `input_too_long`으로 답변이 실패합니다.
 
-ReAct를 사용하는 에이전트는 다양한 시나리오에서 적용될 수 있으며, 정확하고 효율적인 솔루션을 제공합니다.
+## 봇의 도구
 
-### Text-to-SQL
-
-사용자가 "지난 분기의 총 매출"을 요청합니다. 에이전트는 이 요청을 해석하여 SQL 쿼리로 변환하고, 데이터베이스에서 실행한 후 결과를 제시합니다.
-
-### 재무 예측
-
-재무 분석가가 다음 분기의 수익을 예측해야 합니다. 에이전트는 관련 데이터를 수집하고, 재무 모델을 사용하여 필요한 계산을 수행한 후, 예측의 정확성을 보장하는 상세한 예측 보고서를 생성합니다.
-
-## Agent 기능 사용하기
-
-맞춤형 챗봇에 Agent 기능을 활성화하려면 다음 단계를 따르세요:
-
-Agent 기능을 사용하는 두 가지 방법이 있습니다:
-
-### Tool Use 사용하기
-
-맞춤형 챗봇에 Tool Use를 통한 Agent 기능을 활성화하려면 다음 단계를 따르세요:
-
-1. 맞춤형 봇 화면에서 Agent 섹션으로 이동합니다.
-
-2. Agent 섹션에서 Agent가 사용할 수 있는 도구 목록을 확인할 수 있습니다. 기본적으로 모든 도구는 비활성화되어 있습니다.
-
-3. 도구를 활성화하려면 원하는 도구 옆의 토글 스위치를 켜면 됩니다. 도구가 활성화되면 Agent는 해당 도구에 접근하여 사용자 질의를 처리할 때 활용할 수 있습니다.
+봇 소유자는 봇 편집 화면의 **에이전트** 섹션에서 도구를 켭니다. 새 봇에는 도구가 없습니다. 도구 목록은 `GET /bot/{bot_id}/agent/available-tools`에서 가져옵니다.
 
 ![](./imgs/agent_tools.png)
 
-4. 예를 들어, "인터넷 검색" 도구를 사용하면 Agent가 사용자 질문에 답변하기 위해 인터넷에서 정보를 가져올 수 있습니다.
+| 도구(모델이 보는 이름) | 켜는 방법 | 설정 |
+|---|---|---|
+| 인터넷 검색(`internet_search`) | 에이전트 섹션의 토글 | 검색 엔진. API 키가 필요한 엔진은 키와 최대 결과 수 |
+| Bedrock Agent(`bedrock_agent`) | 에이전트 섹션의 토글 | 기존 [Amazon Bedrock 에이전트](https://aws.amazon.com/bedrock/agents/)의 에이전트 ID와 별칭 ID |
+| 지식 검색(`knowledge_base_tool`) | 봇에 지식이 있으면 자동으로 추가 | 없음 |
 
-   검색 설정에서 검색 엔진을 고릅니다. DuckDuckGo는 API 키가 필요 없지만 요청 한도가 낮습니다. [AgentCore Web Search](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/web-search-api.html)도 API 키가 필요 없습니다. 질의 수에 따라 AWS 계정에 요금이 청구되고, 배포의 `webSearchRegion`에서 실행됩니다([설정 방법](./README_ko-KR.md#봇-없는-대화의-인터넷-검색)). Firecrawl, [Tavily](https://www.tavily.com/), [Brave Search](https://brave.com/search/api/)는 봇 소유자의 API 키가 필요합니다. 키는 AWS Secrets Manager에 `<엔진>/<사용자 ID>/<봇 ID>`로 저장되고, 봇이 그 키를 더 쓰지 않거나 봇을 삭제하면 지워집니다. 엔진마다 키가 다르므로 엔진을 바꾸면 키를 다시 입력해야 합니다.
+### 인터넷 검색
 
-   배포에서 `defaultChatSearchEngine`을 설정하면 봇 없는 대화에서도 검색할 수 있습니다([설정 방법](./README_ko-KR.md#봇-없는-대화의-인터넷-검색)).
+모델은 `query`, `locale`(`{언어}-{국가}`, 기본값 `en-us`), `time_limit`(`d`, `w`, `m`, `y`. 비우면 날짜 없는 페이지를 포함한 모든 결과)을 넘깁니다. 검색 결과는 `content`, `source_name`, `source_link`를 가진 JSON 항목으로 돌아가며, `http`·`https`가 아닌 링크는 제외됩니다.
+
+| 엔진 | 값 | API 키 | 검색당 결과 수 | 비고 |
+|---|---|---|---|---|
+| DuckDuckGo | `duckduckgo` | 불필요 | 20 | 결과 요약문을 사용합니다. 요청 한도가 낮아 시험용입니다. |
+| [AgentCore Web Search](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/web-search-api.html) | `agentcore` | 불필요(IAM) | 10 | 페이지마다 본문 발췌를 돌려줍니다. 질의 수에 따라 AWS 계정에 과금됩니다. 배포의 `webSearchRegion`(기본값 `bedrockRegion`)에서 실행됩니다. 질의는 200자까지이고, locale은 무시하며, 기간을 지정하면 게시일이 없는 페이지는 빠집니다. 답변은 항상 출처를 인용합니다([인용](#인용) 참고). |
+| [Tavily](https://www.tavily.com/) | `tavily` | 필요 | 1-20(기본값 10) | 질의와 관련된 페이지 내용을 돌려줍니다. |
+| [Brave Search](https://brave.com/search/api/) | `brave` | 필요 | 1-20(기본값 10) | 결과 요약문을 사용합니다. locale의 국가를 Brave에 넘깁니다. |
+| [Firecrawl](https://www.firecrawl.dev/) | `firecrawl` | 필요 | 1-100(기본값 10) | 결과 페이지를 수집해 제목 생성 모델(`TITLE_MODEL`)로 하나씩 요약하므로 검색마다 모델 호출이 늘어납니다. |
+
+Tavily, Brave, Firecrawl API 호출은 HTTP 429와 5xx에 대해 최대 3회까지 시도하며, `Retry-After`가 5초 이하이면 그만큼 기다립니다. 시간 초과는 재시도하지 않습니다. 검색에 실패하면 엔진과 상태만 적은 오류를 모델에 돌려주므로 모델이 사용자에게 이유를 알릴 수 있고, `InternetSearchFailures` 지표에 집계됩니다. 이 알람은 1시간에 한 번이라도 실패하면 울립니다(`cdk/lib/constructs/monitoring.ts`). AgentCore Web Search가 잘못된 질의로 거부한 경우는 집계하지 않습니다.
+
+**API 키.** 봇 소유자의 키는 AWS Secrets Manager에 `<엔진>/<사용자 ID>/<봇 ID>`로 저장되고, 봇에는 시크릿 ARN만 남습니다. 엔진마다 시크릿이 따로 있어 엔진을 바꾸면 새 엔진의 키를 다시 입력해야 하며, 봇을 저장한 뒤 이전 엔진의 시크릿을 삭제합니다. 봇을 삭제하면 그 봇의 시크릿도 삭제됩니다.
+
+**봇 없는 대화**에는 도구가 없습니다. 배포에서 `defaultChatSearchEngine`을 설정하면 그 엔진의 인터넷 검색 도구를 쓰며, 키는 스택 출력 `DefaultChatSearchApiKeySecretName`이 가리키는 시크릿에 넣습니다([설정 방법](./README_ko-KR.md#봇-없는-채팅의-인터넷-검색)).
 
 ![](./imgs/agent1.png)
 ![](./imgs/agent2.png)
 
-5. Agent의 기능을 확장하기 위해 자체 맞춤형 도구를 개발하고 추가할 수 있습니다. 맞춤형 도구 생성 및 통합에 대한 자세한 내용은 [자체 도구 개발 방법](#자체-도구-개발-방법) 섹션을 참조하세요.
+### Bedrock Agent
 
-### Bedrock Agent 사용하기
+모델의 질의를 Amazon Bedrock 에이전트에 보내고, 호출마다 새 세션을 열어 에이전트의 답변과 추적 정보를 돌려줍니다. 에이전트는 Amazon Bedrock에서 먼저 만들어 둡니다. Bedrock에 등록한 에이전트 설명이 도구 설명이 되며, 모델은 이 설명을 보고 언제 호출할지 판단합니다.
 
-Amazon Bedrock에서 생성된 [Bedrock Agent](https://aws.amazon.com/bedrock/agents/)를 활용할 수 있습니다.
-
-먼저 Bedrock에서 Agent를 생성하고(예: Management Console을 통해), 관리자가 맞춤형 봇 설정 화면에서 Agent ID를 지정합니다. 다른 사용자는 Agent를 연결할 수 없습니다. 설정이 완료되면 챗봇은 사용자 질의를 처리하기 위해 Bedrock Agent를 활용하게 됩니다.
+에이전트는 애플리케이션의 역할로 호출되므로 봇에 Bedrock 에이전트를 추가하거나 다른 에이전트 ID로 바꾸는 일은 관리자(`Admin` 그룹)만 할 수 있습니다. 다른 소유자는 봇에 이미 연결된 에이전트를 그대로 유지할 수 있습니다.
 
 ![](./imgs/bedrock_agent_tool.png)
 
-## 자체 도구 개발 방법
+### 지식 검색
 
-Strands SDK를 사용하여 Agent용 커스텀 도구를 개발하려면 다음 가이드라인을 따르세요:
+지식(업로드한 파일, URL, 사이트맵, S3 데이터 소스 또는 기존 지식 기반)이 있는 봇은 지식 기반을 검색하는 `knowledge_base_tool`을 받고, 문서가 다룰 수 있는 질문에는 답하기 전에 검색하라는 지시문이 추가됩니다. 다음 두 경우에는 도구 대신 답변 전에 검색해 결과를 프롬프트에 넣습니다. 도구 사용을 지원하지 않는 모델, 그리고 가드레일로 근거성(grounding)이나 관련성을 검사하는 봇입니다. 이 검사는 답변을 검색한 구절과 비교하기 때문입니다.
 
-### Strands 도구 소개
+## 인용
 
-Strands는 일반 Python 함수를 AI 에이전트 도구로 변환하는 간단한 `@tool` 데코레이터를 제공합니다. 이 데코레이터는 함수의 docstring과 타입 힌트에서 정보를 자동으로 추출하여 LLM이 이해하고 사용할 수 있는 도구 명세를 생성합니다. 이 접근 방식은 Python의 기본 기능을 활용하여 깔끔하고 기능적인 도구 개발 경험을 제공합니다.
+봇 설정 **검색된 컨텍스트 인용**을 켜면 답변이 사용한 도구 결과를 인용합니다. 각 결과에 출처 ID(`<도구 사용 ID>@<순위>`)가 붙고, 모델은 본문에 `[^<출처 ID>]`로 인용하며, 앱은 인용마다 결과의 출처를 연결합니다. 끄면 결과를 ID 없이 모델에 넘기고 답변 본문에 인용을 넣지 않습니다.
 
-Strands 도구에 대한 자세한 정보는 [Python Tools 문서](https://strandsagents.com/latest/documentation/docs/user-guide/concepts/tools/python-tools/)를 참조하세요.
+AgentCore Web Search를 쓸 수 있는 답변은 설정과 관계없이 항상 인용합니다. 답변에 쓴 결과의 출처를 표시하는 것이 이용 약관의 조건이기 때문입니다. [게시된 API](./PUBLISH_API_ko-KR.md)의 클라이언트도 이 출처를 표시해야 하며, 출처는 답변의 `thinkingLog`에 있습니다.
 
-### 기본 도구 생성
+봇 없는 대화는 `agentcore`를 쓸 때만 본문에 인용합니다. 다른 엔진에서는 검색 결과를 답변과 함께 보여 줍니다.
 
-Strands의 `@tool` 데코레이터로 새 함수를 생성하세요:
+## 도구 직접 개발하기
 
-```python
-from strands import tool
+도구는 Strands의 [`@tool` 데코레이터](https://strandsagents.com/latest/documentation/docs/user-guide/concepts/tools/python-tools/)를 붙인 Python 함수입니다. Strands는 함수 이름, docstring, 타입 힌트로 도구 명세를 만들고, 모델은 이를 읽고 도구를 언제 어떻게 호출할지 정합니다. 따라서 목적과 각 파라미터를 정확하게 설명하세요. docstring의 첫 줄은 봇 편집 화면에 보이는 설명으로도 쓰입니다.
 
-@tool
-def calculator(expression: str) -> dict:
-    """
-    안전하게 수학 계산을 수행합니다.
-
-    Args:
-        expression: 계산할 수학 표현식 (예: "2+2", "10*5", "sqrt(16)")
-
-    Returns:
-        dict: toolUseId, status, content가 포함된 Strands 형식의 결과
-    """
-    try:
-        # 계산 로직 구현
-        result = eval(expression)  # 참고: 실제 운영 환경에서는 안전한 평가 사용
-        return {
-            "toolUseId": "placeholder",
-            "status": "success",
-            "content": [{"text": str(result)}]
-        }
-    except Exception as e:
-        return {
-            "toolUseId": "placeholder",
-            "status": "error",
-            "content": [{"text": f"Error: {str(e)}"}]
-        }
-```
-
-### 봇 컨텍스트가 있는 도구 (클로저 패턴)
-
-봇 정보(BotModel)에 접근하려면 봇 컨텍스트를 캡처하는 클로저 패턴을 사용하세요:
+도구에서 봇 설정을 쓰려면 봇을 캡처하는 팩토리에서 도구를 만듭니다.
 
 ```python
-from strands import tool
+import logging
+
 from app.repositories.models.custom_bot import BotModel
+from strands import tool
+from strands.types.tools import AgentTool as StrandsAgentTool
 
-def create_calculator_tool(bot: BotModel | None = None):
-    """봇 컨텍스트 클로저로 계산기 도구를 생성합니다."""
+logger = logging.getLogger(__name__)
+
+
+def create_bmi_tool(bot: BotModel | None) -> StrandsAgentTool:
+    """Create the BMI tool for a bot (None when only the tool list is needed)."""
 
     @tool
-    def calculator(expression: str) -> dict:
+    def calculate_bmi(height: float, weight: float) -> dict:
         """
-        안전하게 수학 계산을 수행합니다.
+        Calculate the Body Mass Index (BMI) from height and weight.
 
         Args:
-            expression: 계산할 수학 표현식 (예: "2+2", "10*5", "sqrt(16)")
+            height: Height in centimeters, for example 170.0
+            weight: Weight in kilograms, for example 70.0
 
         Returns:
-            dict: toolUseId, status, content가 포함된 Strands 형식의 결과
+            dict: The BMI and its category
         """
-        # 도구 내에서 봇 컨텍스트 접근
-        if bot:
-            print(f"Tool used by bot: {bot.id}")
-
-        try:
-            result = eval(expression)  # 실제 운영 환경에서는 안전한 평가 사용
+        if height <= 0 or weight <= 0:
             return {
-                "toolUseId": "placeholder",
-                "status": "success",
-                "content": [{"text": str(result)}]
-            }
-        except Exception as e:
-            return {
-                "toolUseId": "placeholder",
                 "status": "error",
-                "content": [{"text": f"Error: {str(e)}"}]
+                "content": [{"text": "Height and weight must be positive."}],
             }
+        bmi = round(weight / (height / 100) ** 2, 1)
+        return {"status": "success", "content": [{"json": {"bmi": bmi}}]}
 
-    return calculator
+    return calculate_bmi
 ```
 
-### 반환 형식 요구사항
+도구는 `status`(`"success"` 또는 `"error"`)와 `content`(`{"text": ...}` 또는 `{"json": {...}}` 항목의 목록)를 가진 딕셔너리를 반환합니다. 도구 사용 ID는 Strands가 채웁니다. 항목 하나가 답변의 출처 하나가 됩니다. 인용할 결과는 기본 도구처럼 `content`(텍스트), `source_name`, `source_link`를 가진 JSON 항목으로 반환하세요. 예외 메시지에는 내부 리소스 이름이 들어갈 수 있으므로 오류는 고정된 문구로 반환합니다.
 
-모든 Strands 도구는 다음 구조의 딕셔너리를 반환해야 합니다:
+전체 예제는 [examples/agents/tools/bmi](../examples/agents/tools/bmi/)에 있습니다.
 
-```python
-{
-    "toolUseId": "placeholder",  # Strands가 대체할 예정
-    "status": "success" | "error",
-    "content": [
-        {"text": "단순 텍스트 응답"} |
-        {"json": {"key": "복잡한 데이터 객체"}}
-    ]
-}
-```
+도구를 추가하는 순서는 다음과 같습니다.
 
-- 단순 텍스트 응답에는 `{"text": "메시지"}`를 사용
-- 구조화된 정보로 보존해야 하는 복잡한 데이터에는 `{"json": data}`를 사용
-- `status`는 항상 `"success"` 또는 `"error"`로 설정
-
-### 구현 가이드라인
-
-- 함수 이름과 docstring은 LLM이 어떤 도구를 사용할지 고려할 때 사용됩니다. docstring은 프롬프트에 포함되므로 도구의 목적과 매개변수를 정확하게 설명하세요.
-
-- [BMI 계산 도구](../examples/agents/tools/bmi/bmi_strands.py)의 샘플 구현을 참조하세요. 이 예제는 Strands `@tool` 데코레이터와 클로저 패턴을 사용하여 체질량 지수(BMI)를 계산하는 도구를 만드는 방법을 보여줍니다.
-
-- 개발을 완료한 후 구현 파일을 [backend/app/strands_integration/tools/](../backend/app/strands_integration/tools/) 디렉토리에 배치하세요. 그런 다음 [backend/app/strands_integration/utils.py](../backend/app/strands_integration/utils.py)를 열고 `get_strands_registered_tools`를 편집하여 새 도구를 포함시키세요.
-
-- [선택사항] 프론트엔드용 명확한 이름과 설명을 추가하세요. 이 단계는 선택사항이지만, 수행하지 않으면 함수의 도구 이름과 설명이 사용됩니다. 이들은 LLM 소비용이므로 더 나은 UX를 위해 사용자 친화적인 설명을 추가하는 것이 좋습니다.
-
-  - i18n 파일을 편집하세요. [en/index.ts](../frontend/src/i18n/en/index.ts)를 열고 `agent.tools`에 자신만의 `name`과 `description`을 추가하세요.
-  - `xx/index.ts`도 편집하세요. 여기서 `xx`는 원하는 국가 코드를 나타냅니다.
-
-- `npx cdk deploy --all`를 실행하여 변경 사항을 배포하세요. 이렇게 하면 커스텀 봇 화면에서 사용자 정의 도구를 사용할 수 있게 됩니다.
+1. 모듈을 [backend/app/strands_integration/tools/](../backend/app/strands_integration/tools/)에 둡니다.
+2. [backend/app/strands_integration/utils.py](../backend/app/strands_integration/utils.py)의 `_tool_factories`에 도구 이름을 키로 팩토리를 추가합니다. 팩토리는 도구 목록을 만들 때 `None`으로, 도구를 켠 봇의 답변마다 그 봇으로 호출되므로 봇이 `None`일 때는 외부 서비스를 호출하지 마세요.
+3. 도구가 다른 AWS 서비스를 호출하면 대화를 처리하는 역할, 즉 백엔드 API, WebSocket API, 게시된 API 핸들러의 역할에 권한을 추가합니다(`cdk/lib/utils/bedrock-policies.ts`의 `bedrockChatPolicyStatement`와 이를 쓰는 곳 참고).
+4. 선택 사항: [frontend/src/i18n/en/index.ts](../frontend/src/i18n/en/index.ts)와 `frontend/src/i18n/`의 다른 언어 파일에서 `agent.tools.<도구 이름>` 아래에 사용자용 `name`과 `description`을 추가합니다. 없으면 편집 화면에 함수 이름과 docstring 첫 줄이 보입니다.
+5. `npx cdk deploy --require-approval never --all`로 배포합니다. 게시된 API는 다시 게시하기 전까지 게시할 때의 코드를 그대로 씁니다([API 게시](./PUBLISH_API_ko-KR.md#게시된-api-업데이트)).
