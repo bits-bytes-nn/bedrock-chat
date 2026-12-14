@@ -7,7 +7,7 @@ Checks before deploying:
     request merged as HEAD passed, ci-ok among them (the workflow in
     .github/workflows/ci.yml); with --ci none the operator vouches for CI,
   - the alarm topic has at least one confirmed subscriber (--allow-unwatched
-    skips this).
+    skips this; a first deployment, before the topic exists, skips it too).
 Then it shows `cdk diff`, deploys after a confirmation and writes the release
 record to SSM (/ops/bedrock-chat/<stage>/release), whose version history is the
 release log.
@@ -164,7 +164,7 @@ def main() -> None:
         elif not options.allow_unwatched:
             # For example a failed first deployment that was rolled back.
             fail(f"expected one alarm topic in {chat_stack}, found {len(topics)}")
-        if int(confirmed or 0) < 1 and not options.allow_unwatched:
+        if (int(confirmed) if confirmed.isdigit() else 0) < 1 and not options.allow_unwatched:
             fail(
                 "the alarm topic has no confirmed subscriber (set alarmEmail and confirm "
                 "the email, or pass --allow-unwatched)"

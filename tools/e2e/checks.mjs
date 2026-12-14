@@ -61,6 +61,9 @@ export const ux = async ({ endpoints, session, model }) => {
   const saved =
     models.find((m) => m.modelId === model) ??
     others.find((m) => m.reasoning === 'toggle' && m.supportsDocuments) ??
+    // The upload checks the deployment (presigned URL, CSP), so documents first.
+    others.find((m) => m.supportsDocuments) ??
+    others.find((m) => m.reasoning === 'toggle') ??
     others[0] ??
     models.find((m) => m.modelId === modelId);
   await page.evaluate((m) => localStorage.setItem('recentUseModelId', m), saved.modelId);

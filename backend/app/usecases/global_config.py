@@ -103,20 +103,21 @@ def get_title_model() -> type_model_name:
     """The model for titles and page summaries: TITLE_MODEL, then DEFAULT_MODEL,
     then the registry's title model, then the cheapest model users can choose.
 
-    Titles are written by the backend, so a configured model only has to be
-    offered in the region; users need not be able to choose it.
+    A configured TITLE_MODEL only has to be offered in the region: titles are
+    backend calls, and the operator chose it. The fallbacks must also be models
+    that users can choose, so that GLOBAL_AVAILABLE_MODELS keeps a provider out.
     """
-    for candidate in (TITLE_MODEL, DEFAULT_MODEL, DEFAULT_TITLE_MODEL):
-        model = (candidate or "").strip()
-        if not model:
-            continue
-        if model in MODELS and filter_available_models([model]):
-            return model
+    title_model = (TITLE_MODEL or "").strip()
+    if title_model:
+        if title_model in MODELS and filter_available_models([title_model]):
+            return title_model
         logger.warning(
             "Ignoring title model %s: it is retired, unknown or not offered in the region",
-            model,
+            title_model,
         )
-    return _cheapest(get_selectable_models())
+    return _first_selectable_model(DEFAULT_MODEL, DEFAULT_TITLE_MODEL) or _cheapest(
+        get_selectable_models()
+    )
 
 
 def get_logo_path() -> str:
