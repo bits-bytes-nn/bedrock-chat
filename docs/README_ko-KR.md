@@ -192,7 +192,7 @@ CDK 앱([`cdk/bin/bedrock-chat.ts`](../cdk/bin/bedrock-chat.ts))은 다음 스�
 3. 새 배포이거나 이미 v3를 쓰는 배포라면 `y`를 입력합니다. v2 이하에서 올라온다면 멈추고 [마이그레이션 가이드](./migration/V2_TO_V3_ko-KR.md)를 먼저 읽으세요.
 
 > [!IMPORTANT]
-> CodeBuild는 `--repo-url`을 새로 복제해 배포하며, 기본값은 upstream aws-samples/bedrock-chat입니다. 이 포크(또는 여러분의 포크)를 배포하려면 그 URL을 넘기세요. 빌드가 끝나면 `bin.sh`는 관리자 권한을 가진 CodeBuild 프로젝트가 들어 있는 `CodeBuildForDeploy` 스택을 삭제합니다.
+> CodeBuild는 `--repo-url`을 새로 복제해 배포합니다. 기본값은 `bin.sh`를 실행한 클론의 `origin`이며(SSH 주소는 HTTPS 주소로 바꾸고, 없으면 upstream aws-samples/bedrock-chat), CodeBuild가 복제할 수 있도록 공개 저장소여야 하고 `--version`(기본값 `v3`) 브랜치가 그 저장소에 있어야 합니다. 빌드가 끝나면 `bin.sh`는 관리자 권한을 가진 CodeBuild 프로젝트가 들어 있는 `CodeBuildForDeploy` 스택을 삭제합니다.
 
 빌드가 성공하면 `bin.sh`가 웹 앱 URL을 출력합니다.
 
@@ -213,7 +213,7 @@ Frontend URL: https://xxxxxxxxx.cloudfront.net
 | `--disable-ipv6` | `allowedIpV6AddressRanges`를 `[]`로 설정합니다. IPv6 주소는 모두 차단되고 CloudFront는 IPv4로만 서비스합니다. | IPv6 켜짐 |
 | `--allowed-signup-email-domains` | 가입을 허용할 이메일 도메인, 쉼표로 구분(`allowedSignUpEmailDomains`). | 제한 없음 |
 | `--bedrock-region` | Bedrock을 호출할 리전(`bedrockRegion`). | `us-east-1` |
-| `--repo-url` | CodeBuild가 복제할 저장소. | upstream aws-samples URL |
+| `--repo-url` | CodeBuild가 복제할 저장소. | 클론의 `origin`(없으면 upstream aws-samples) |
 | `--version` | 배포할 `--repo-url`의 브랜치나 태그. | `v3` |
 | `--cdk-json-override` | 배포 전에 `cdk/cdk.json`에 병합할 JSON 객체로, 파일의 값보다 우선합니다. 모든 [파라미터](#파라미터)를 이 방법으로 설정할 수 있습니다. | `{}` |
 

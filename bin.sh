@@ -47,7 +47,17 @@ DISABLE_IPV6="false"
 ALLOWED_SIGN_UP_EMAIL_DOMAINS=""
 BEDROCK_REGION="us-east-1"
 CDK_JSON_OVERRIDE="{}"
+# The repository that CodeBuild clones: by default the one this script was
+# cloned from (its origin, as an HTTPS URL), so that a fork deploys its own code.
 REPO_URL="https://github.com/aws-samples/bedrock-chat.git"
+ORIGIN_URL="$(git -C "$(dirname "$0")" remote get-url origin 2>/dev/null || true)"
+case "$ORIGIN_URL" in
+    git@github.com:*) ORIGIN_URL="https://github.com/${ORIGIN_URL#git@github.com:}" ;;
+    ssh://git@github.com/*) ORIGIN_URL="https://github.com/${ORIGIN_URL#ssh://git@github.com/}" ;;
+esac
+case "$ORIGIN_URL" in
+    https://*) REPO_URL="${ORIGIN_URL%.git}.git" ;;
+esac
 VERSION="v3"
 
 # Parse command-line arguments for customization
@@ -70,6 +80,7 @@ while [[ "$#" -gt 0 ]]; do
     shift
 done
 
+echo "Deploying $REPO_URL ($VERSION); pass --repo-url and --version for another repository or branch."
 
 # Validate the template
 # Shows the cause, such as expired credentials or a wrong Region.
