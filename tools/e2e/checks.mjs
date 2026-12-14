@@ -342,12 +342,14 @@ export const recovery = async ({ endpoints, session, model }) => {
   const failures = [];
   const { modelId } = await checkModel(endpoints.apiUrl, token, model);
   let drop = false;
+  let ended = 0;
   // Between the page and the WebSocket API: when `drop` is set, close the
   // page's side after the first streamed text, as a lost network would.
   await page.routeWebSocket(/execute-api/, (ws) => {
     const server = ws.connectToServer();
     ws.onMessage((message) => server.send(message));
     server.onMessage((message) => {
+      if (typeof message === 'string' && message.includes('"STREAMING_END"')) ended += 1;
       ws.send(message);
       if (drop && typeof message === 'string' && message.includes('"STREAMING"')) {
         drop = false;
@@ -372,6 +374,16 @@ export const recovery = async ({ endpoints, session, model }) => {
       .first()
       .waitFor({ timeout: 180_000 })
       .then(() => true, () => false);
+  // Until an answer has ended, the page does not take the next message.
+  const settled = async (answers) => {
+    const until = Date.now() + 180_000;
+    while (ended < answers && Date.now() < until) await page.waitForTimeout(500);
+    // And no wait for a saved answer is shown.
+    await page
+      .waitForFunction(() => ![...document.querySelectorAll('[role="status"]')].some((e) => e.textContent?.trim()), null, { timeout: 180_000 })
+      .catch(() => {});
+    await page.waitForTimeout(1000);
+  };
   await ask('What is 6 times 7? Reply with the number only.');
   if (!(await shows('42'))) {
     const text = await page.evaluate(() => document.body.innerText.slice(-400));
@@ -380,6 +392,7 @@ export const recovery = async ({ endpoints, session, model }) => {
   await page.waitForFunction(() => /^\/[0-9A-Z]{26}$/.test(location.pathname), null, { timeout: 60_000 });
   const path = await page.evaluate(() => location.pathname);
   try {
+    await settled(1);
     drop = true;
     // A longer answer, so that the drop comes before its end: the shown text is
     // then the saved answer, not the streamed part.
@@ -387,7 +400,7 @@ export const recovery = async ({ endpoints, session, model }) => {
     if (!(await shows('52'))) failures.push('the recovered answer did not appear');
     if (drop) failures.push('the connection was not dropped, so recovery was not tested');
     // The page knows the saved messages: the next message is accepted.
-    await page.waitForFunction(() => !document.querySelector('[class*="animate-pulse"]'), null, { timeout: 60_000 }).catch(() => {});
+    await settled(1);
     await ask('Now add 1 to it. Reply with the number only.');
     if (!(await shows('53'))) failures.push('the message after the recovered answer failed');
   } finally {

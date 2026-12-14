@@ -178,12 +178,18 @@ while true; do
             echo "Cannot read the build status; see build $buildId in the CodeBuild console."
             exit 1
         fi
-    elif [[ "$buildStatus" != "IN_PROGRESS" ]]; then
-        # SUCCEEDED, FAILED, FAULT, STOPPED or TIMED_OUT
+    elif [[ "$buildStatus" =~ ^(SUCCEEDED|FAILED|FAULT|STOPPED|TIMED_OUT)$ ]]; then
         buildFinished="true"
         break
-    else
+    elif [[ "$buildStatus" == "IN_PROGRESS" ]]; then
         failedChecks=0
+    else
+        # For example "None" when the build is not found: not a final state.
+        failedChecks=$((failedChecks + 1))
+        if (( failedChecks >= 6 )); then
+            echo "Unexpected build status $buildStatus; see build $buildId in the CodeBuild console."
+            exit 1
+        fi
     fi
     sleep 10
 done
