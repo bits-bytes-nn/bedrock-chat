@@ -11,8 +11,8 @@ The decisions in force for this fork, newest first: design decisions that apply 
 ## 2026-12-14: Retry a Bedrock stream's server error before its first content
 
 - Decision: a stream that reports `internalServerException` or `serviceUnavailableException` before its first content is sent again, up to twice with growing, jittered waits; after content has reached the user, the error fails the answer.
-- Reason: Grok 4.7 follow-ups met it in about one of six runs (2026-12-14), while direct Converse calls of the same turns succeeded 24 of 24, so it is transient; before any content a new request repeats nothing. This replaces the decision of #114 not to retry, taken when it had been seen once.
-- Status: accepted.
+- Reason: Grok 4.7 follow-ups met it in about one of six runs (2026-12-14), while direct Converse calls of the same turns succeeded 24 of 24, so it is transient; before any content a new request repeats nothing. This replaces the decision of #114 not to retry, taken when it had been seen once. A stop during the wait sends no new request. Bedrock reports no usage for a failed attempt, so its cost, if any, is not recorded.
+- Status: accepted (#119).
 
 ## 2026-12-13: Budget, sign-in and memory
 

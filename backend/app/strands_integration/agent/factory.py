@@ -30,6 +30,22 @@ from app.strands_integration.agent.config import (
 logger = logging.getLogger(__name__)
 
 
+# Server errors that a Bedrock stream can report before any content, and that
+# a new request may not meet (seen with xai.grok-4.7, about one follow-up in six).
+RETRIED_STREAM_ERRORS = frozenset(
+    {"internalServerException", "serviceUnavailableException"}
+)
+STREAM_RETRIES = 2
+STREAM_RETRY_DELAY_SECONDS = 0.5
+
+
+def _is_content(event: Any) -> bool:
+    """Whether a Strands stream event carries content that the user sees."""
+    return isinstance(event, dict) and (
+        "contentBlockStart" in event or "contentBlockDelta" in event
+    )
+
+
 class StoppableBedrockModel(BedrockModel):
     """Closes its Bedrock stream when `stop_signal` is set.
 
@@ -79,29 +95,16 @@ class StoppableBedrockModel(BedrockModel):
                 )
                 logger.warning(
                     "Retrying a Bedrock stream after %s before its first content "
-                    "(attempt %d of %d, %.1f s)",
+                    "(retry %d of %d, in %.1f s)",
                     code,
                     attempt + 1,
                     STREAM_RETRIES,
                     delay,
                 )
                 await asyncio.sleep(delay)
-
-
-# Server errors that a Bedrock stream can report before any content, and that
-# a new request may not meet (seen with xai.grok-4.7, about one follow-up in six).
-RETRIED_STREAM_ERRORS = frozenset(
-    {"internalServerException", "serviceUnavailableException"}
-)
-STREAM_RETRIES = 2
-STREAM_RETRY_DELAY_SECONDS = 0.5
-
-
-def _is_content(event: Any) -> bool:
-    """Whether a Strands stream event carries content that the user sees."""
-    return isinstance(event, dict) and (
-        "contentBlockStart" in event or "contentBlockDelta" in event
-    )
+                # A stop during the wait ends the answer; no new request is sent.
+                if self.stop_signal is not None and self.stop_signal.is_set():
+                    return
 
 
 BEDROCK_REGION = os.environ.get("BEDROCK_REGION", "us-east-1")

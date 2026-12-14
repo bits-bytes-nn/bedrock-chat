@@ -6,6 +6,7 @@ import threading
 from unittest.mock import MagicMock, patch
 
 import pytest
+from botocore.exceptions import EventStreamError
 
 from app.strands_integration import chat_strands
 from strands import Agent
@@ -199,8 +200,6 @@ def test_an_answer_records_its_usage_once(capsys):
 
 
 def _stream_error(code: str):
-    from botocore.exceptions import EventStreamError
-
     return EventStreamError({"Error": {"Code": code, "Message": "x"}}, "ConverseStream")
 
 
@@ -249,12 +248,84 @@ def test_a_server_error_before_any_content_is_retried_once_seen():
 
 
 def test_an_error_after_content_is_not_retried():
-    with pytest.raises(Exception, match="internalServerException"):
+    with pytest.raises(EventStreamError, match="internalServerException"):
         _run_stream([[START, DELTA, _stream_error("internalServerException")]])
 
 
 def test_other_errors_and_exhausted_retries_pass_through():
-    with pytest.raises(Exception, match="ValidationException"):
+    with pytest.raises(EventStreamError, match="ValidationException"):
         _run_stream([[_stream_error("ValidationException")]])
-    with pytest.raises(Exception, match="internalServerException"):
+    with pytest.raises(EventStreamError, match="internalServerException"):
         _run_stream([[_stream_error("internalServerException")]] * 3)
+
+
+def test_a_stop_during_the_wait_sends_no_new_request():
+    from app.strands_integration.agent import factory
+    from strands.models import BedrockModel
+
+    requests = []
+
+    async def fake_stream(self, *args, cancel_signal=None, **kwargs):
+        requests.append(1)
+        raise _stream_error("internalServerException")
+        yield  # pragma: no cover
+
+    model = factory.StoppableBedrockModel.__new__(factory.StoppableBedrockModel)
+    model.stop_signal = threading.Event()
+
+    async def stop_and_sleep(_delay):
+        model.stop_signal.set()
+
+    with (
+        patch.object(BedrockModel, "stream", fake_stream),
+        patch.object(factory.asyncio, "sleep", stop_and_sleep),
+    ):
+
+        async def consume():
+            return [event async for event in model.stream([])]
+
+        assert asyncio.run(consume()) == []
+    assert requests == [1]
+
+
+def test_strands_passes_a_stream_server_error_through_to_the_retry():
+    """Through the real Strands stream: the client's event stream fails once."""
+    from app.strands_integration.agent import factory
+
+    attempts = []
+
+    def converse_stream(**request):
+        attempts.append(1)
+
+        def events():
+            yield {"messageStart": {"role": "assistant"}}
+            if len(attempts) == 1:
+                raise _stream_error("internalServerException")
+            yield {
+                "contentBlockDelta": {"delta": {"text": "61"}, "contentBlockIndex": 0}
+            }
+            yield {"contentBlockStop": {"contentBlockIndex": 0}}
+            yield {"messageStop": {"stopReason": "end_turn"}}
+
+        return {"stream": events()}
+
+    model = factory.StoppableBedrockModel(
+        model_id="test-model", region_name="us-east-1"
+    )
+    model.stop_signal = threading.Event()
+    with (
+        patch.object(model.client, "converse_stream", side_effect=converse_stream),
+        patch.object(factory, "STREAM_RETRY_DELAY_SECONDS", 0),
+    ):
+
+        async def consume():
+            return [
+                event
+                async for event in model.stream(
+                    [{"role": "user", "content": [{"text": "x"}]}]
+                )
+            ]
+
+        events = asyncio.run(consume())
+    assert len(attempts) == 2
+    assert any("contentBlockDelta" in e for e in events)
