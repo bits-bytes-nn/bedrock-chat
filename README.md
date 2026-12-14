@@ -329,7 +329,7 @@ bedrockChatParams.set("default", {
 
 ### Deploying Multiple Environments
 
-Environments other than `default` are defined in `cdk/parameter.ts` and selected with `-c envName=<name>` (letters and digits, up to 10 characters):
+Environments other than `default` are defined in `cdk/parameter.ts` and selected with `-c envName=<name>` (a letter followed by letters and digits, up to 10 characters):
 
 ```typescript
 bedrockChatParams.set("dev", {
@@ -378,8 +378,8 @@ Defaults come from `cdk/cdk.json` or, for the keys it does not define, from `par
 | `enableBedrockGlobalInference` | `true` | Use global cross-Region inference profiles. |
 | `enableBedrockCrossRegionInference` | `true` | Use geographic cross-Region inference profiles. |
 | `globalAvailableModels` | `[]` (all) | Model IDs that users can choose. |
-| `defaultModel` | `""` (= `claude-v5.5-sonnet`) | Model preselected for new chats. |
-| `titleModel` | `""` (= `defaultModel`, then `claude-v5.5-haiku`) | Model for conversation titles and search result summaries. |
+| `defaultModel` | `""` (= `claude-v5.5-sonnet`, else the first offered model) | Model preselected for new chats. |
+| `titleModel` | `""` (= `defaultModel`, then `claude-v5.5-haiku`, else the cheapest offered model) | Model for conversation titles and search result summaries. |
 | `defaultChatSearchEngine` | `""` (off) | Internet search of chats without a bot. |
 | `selfSignUpEnabled` | `false` | Allow self sign-up. |
 | `allowedSignUpEmailDomains` | `[]` | Email domains allowed to sign up. |
@@ -493,8 +493,8 @@ The deployment then creates an ACM certificate with DNS validation in `us-east-1
 The model IDs are the keys of `MODELS` in [`backend/app/model_registry.py`](./backend/app/model_registry.py).
 
 - `globalAvailableModels`: the models that users can choose in chats and bots. Empty (the default) offers every model. Either way, models that Bedrock does not offer in `bedrockRegion` are hidden; retired or unknown IDs are ignored.
-- `defaultModel`: the model preselected when a user starts a new chat. Empty means `claude-v5.5-sonnet`.
-- `titleModel`: the model that writes conversation titles and summarizes internet search results. Empty means `defaultModel`, then `claude-v5.5-haiku`. A small, inexpensive model is enough.
+- `defaultModel`: the model preselected when a user starts a new chat. Empty means `claude-v5.5-sonnet`. A model that the deployment does not offer (not in `globalAvailableModels`, or not in `bedrockRegion`) is skipped, down to the first offered model.
+- `titleModel`: the model that writes conversation titles and summarizes internet search results. Empty means `defaultModel`, then `claude-v5.5-haiku`, skipping models that the deployment does not offer, down to the cheapest offered model. A small, inexpensive model is enough.
 
 ```json
 "globalAvailableModels": ["claude-v5.5-sonnet", "claude-v5.5-haiku", "amazon-nova-pro", "gpt-6.1-terra"],
@@ -529,11 +529,11 @@ rm key.json
 
 Until the key is set, searches fail and the model answers without them. Changing the engine replaces the secret, so put the key of the new engine in again. Models without tool use get no search. Answers of chats without a bot do not cite their sources inline, except with `agentcore`; the search results are shown with the answer.
 
-[AgentCore Web Search](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/web-search-api.html) (`agentcore`) is authorized with IAM and billed to the AWS account per query ([AgentCore pricing](https://aws.amazon.com/bedrock/agentcore/pricing/)). It is offered in fewer Regions than Bedrock models: when `bedrockRegion` does not have it, set `webSearchRegion` to a Region that does (the search query then leaves `bedrockRegion`). Like `defaultChatSearchEngine`, `webSearchRegion` is not in `cdk.json`. Bots can choose this engine too, so the chat handlers can always call it in that Region. It takes no locale, and a time limit keeps only pages with a publication date. Its terms require showing the sources of the results with an answer that uses them, so such answers cite their sources whatever the bot's setting, and a client of a published API must show the sources in `thinking_log` too.
+[AgentCore Web Search](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/web-search-api.html) (`agentcore`) is authorized with IAM and billed to the AWS account per query ([AgentCore pricing](https://aws.amazon.com/bedrock/agentcore/pricing/)). It is offered in fewer Regions than Bedrock models: when `bedrockRegion` does not have it, set `webSearchRegion` to a Region that does (the search query then leaves `bedrockRegion`). Like `defaultChatSearchEngine`, `webSearchRegion` is not in `cdk.json`. Bots can choose this engine too, so the chat handlers can always call it in that Region. It takes no locale, and a time limit keeps only pages with a publication date. Its terms require showing the sources of the results with an answer that uses them, so such answers cite their sources whatever the bot's setting, and a client of a published API must show the sources in `thinkingLog` too.
 
 ### Alarms and API Throttling
 
-CloudWatch alarms notify an SNS topic (output `AlarmTopicArn`) on failure and again on recovery. They are named `bedrock-chat-<stage>-<condition>`, for example `bedrock-chat-prod-chat-errors` ([stage](#deploying-multiple-environments)). They go off when:
+CloudWatch alarms notify an SNS topic (stack output `AlarmTopicArnExport`) on failure and again on recovery. They are named `bedrock-chat-<stage>-<condition>`, for example `bedrock-chat-prod-chat-errors` ([stage](#deploying-multiple-environments)). They go off when:
 
 - the HTTP API answers with a server error (5xx);
 - generating a chat answer fails;
@@ -551,7 +551,7 @@ CloudWatch alarms notify an SNS topic (output `AlarmTopicArn`) on failure and ag
 
 Error alarms go off on a single failure in their period (5 minutes, or an hour for bot usage updates and internet searches). Set `alarmEmail` to subscribe an email address; AWS sends a confirmation email first. To recover a bot from a failed or stuck sync, see [Knowledge sync recovery](./docs/ADMINISTRATOR.md#knowledge-sync-recovery).
 
-The CloudWatch dashboard `bedrock-chat-<stage>-<region>` (output `DashboardName`) shows the alarms, the daily cost by component (metric `CostUSD` in the `Ops` namespace), the chat handler, answers by model, the HTTP API and knowledge syncs. The Lambda functions write JSON logs; the answer metrics are described in [Answer metrics](./docs/ADMINISTRATOR.md#answer-metrics).
+The CloudWatch dashboard `bedrock-chat-<stage>-<region>` (stack output `MonitoringDashboardName…`) shows the alarms, the daily cost by component (metric `CostUSD` in the `Ops` namespace), the chat handler, answers by model, the HTTP API and knowledge syncs. The Lambda functions write JSON logs; the answer metrics are described in [Answer metrics](./docs/ADMINISTRATOR.md#answer-metrics).
 
 The HTTP and WebSocket APIs are limited to `apiThrottleRateLimit` requests per second (default 500) with a burst of `apiThrottleBurstLimit` (default 1000); raise them for large deployments. Published APIs have their own usage plan, 10 requests per second with a burst of 20 unless the publisher sets other values.
 

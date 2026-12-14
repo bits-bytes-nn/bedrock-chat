@@ -83,7 +83,7 @@ curl -X POST "$ENDPOINT/conversation" \
 |---|---|
 | `conversationId` | Optional. Omit it to start a conversation; pass the returned ID to continue one. The new message follows the latest message of the conversation. |
 | `message.content` | A list of items: `{"contentType": "text", "body": "..."}`, `{"contentType": "image", "mediaType": "image/png", "body": "<base64>"}` or `{"contentType": "attachment", "fileName": "report.pdf", "body": "<base64>"}`. |
-| `message.model` | A model name of this application, such as `claude-v5.5-sonnet` (see `backend/app/model_registry.py`), not a Bedrock model ID. It must be available in the deployment and to the bot; otherwise the request is rejected with 400. |
+| `message.model` | A model name of this application, such as `claude-v5.5-sonnet` (see `backend/app/model_registry.py`), not a Bedrock model ID. It must be available in the deployment and to the bot: a retired model is rejected with 400, a model the deployment or the bot does not offer with 403, and a name the application does not know with 422. |
 | `enableReasoning` | Optional, default `false`. Turns on reasoning for models that support it. |
 | `continueGenerate` | Not supported; `true` is rejected with 400. |
 
@@ -122,7 +122,7 @@ A published API keeps the backend code and stack settings it was published with.
 
 ## Alarms
 
-Each published API stack has four CloudWatch alarms. They notify the chat stack's alarm topic (output `AlarmTopicArn`) when they go off and when they recover. Their names follow OPS-1, `bedrock-chat-<stage>-api-<bot id in lowercase>-<condition>`, where `<stage>` is `prod` for the `default` environment and the environment name otherwise (`opsAlarmName` in `cdk/lib/utils/ops-tags.ts`).
+Each published API stack has four CloudWatch alarms. They notify the chat stack's alarm topic (stack output `AlarmTopicArnExport`) when they go off and when they recover. Their names are `bedrock-chat-<stage>-api-<bot id in lowercase>-<condition>`, where `<stage>` is `prod` for the `default` environment and the environment name otherwise (`opsAlarmName` in `cdk/lib/utils/ops-tags.ts`).
 
 | Condition | Goes off when, within 5 minutes |
 |---|---|

@@ -68,7 +68,7 @@ The backend unit tests run in CI with fake AWS credentials; `backend/tests/conft
 
 Update the docs in the same pull request as the change:
 
-- [README.md](README.md): features, parameters, defaults, alarms and the "Changes from upstream" section. The Korean translations of the README, [ADMINISTRATOR](docs/ADMINISTRATOR.md) and [LOCAL_DEVELOPMENT](docs/LOCAL_DEVELOPMENT.md) (`docs/*_ko-KR.md`) are maintained with them; the other translations describe upstream and are not updated.
+- [README.md](README.md): features, parameters, defaults and alarms; user-visible changes go to [CHANGELOG.md](CHANGELOG.md). The Korean translations of the README, [ADMINISTRATOR](docs/ADMINISTRATOR.md), [LOCAL_DEVELOPMENT](docs/LOCAL_DEVELOPMENT.md), [AGENT](docs/AGENT.md) and [PUBLISH_API](docs/PUBLISH_API.md) (`docs/*_ko-KR.md`) are maintained with them; the other translations describe upstream and are not updated.
 - [docs/ADMINISTRATOR.md](docs/ADMINISTRATOR.md): operation, deploys, upgrades, recovery runbooks and monitoring.
 - [CHANGELOG.md](CHANGELOG.md): one line for a change that users or operators notice, with its pull request number, under the month it was deployed.
 - [docs/decisions.md](docs/decisions.md): a decision with its reason, such as a measured choice or an operator decision, so that it is not reopened without new evidence. Procedures belong in ADMINISTRATOR.md, not there.

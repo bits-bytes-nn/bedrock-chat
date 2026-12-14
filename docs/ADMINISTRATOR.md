@@ -130,7 +130,7 @@ The `TableAccessRole` of the chat stack reads and writes the conversation and bo
 
 ### First deployment
 
-Deploy with the CDK as in the [README](../README.md#deploy-using-cdk) (`npm ci` and `npx cdk bootstrap` in `cdk`, then `npx cdk deploy --all`, with `-c envName=<env-name>` for a named environment). Set `alarmEmail` before, and confirm the subscription email from AWS afterwards; `scripts/deploy.py` refuses to deploy until the alarm topic has a confirmed subscriber.
+Deploy with the CDK as in the [README](../README.md#deploy-using-cdk) (`npm ci` and `npx cdk bootstrap` in `cdk`, then `npx cdk deploy --all`, with `-c envName=<env-name>` for a named environment). `scripts/deploy.py` can also make the first deployment: it skips the alarm topic check while the chat stack does not exist. Set `alarmEmail` before and confirm the subscription email from AWS afterwards; later deploys refuse to run while the alarm topic has no confirmed subscriber, unless `--allow-unwatched` is passed.
 
 Where the deployment's values go depends on where the parameters come from ([README](../README.md#alarms-and-api-throttling)). With `cdk.json`, keep the deployment's own values (for example `bedrockRegion`, `enableBotStore`, `dailyChatCostAlarmUsd`, `alarmEmail`) in `cdk/cdk.context.json`, which Git ignores; `cdk.json` wins for the keys that it defines. Do not run `cdk context --clear`, which empties that file. A deploy without a value that you passed with `-c` before reverts it, and an empty `alarmEmail` removes the email subscription.
 
@@ -146,7 +146,7 @@ It needs Python 3, the AWS CLI, the [GitHub CLI](https://cli.github.com/) signed
 
 1. The working tree has no changes, untracked files included (`git status --porcelain` is empty).
 2. After `git fetch origin <branch>`, HEAD is `origin/<branch>` (default `v3`).
-3. CI passed: the check runs of HEAD and, if HEAD is the merge commit of a pull request, those of the pull request's head commit. A check named `ci-ok` must be among them and have succeeded, and every other check must be completed with success, skipped or neutral. A merge commit runs only the push workflows of the packages it changes, which is why the pull request's checks count.
+3. CI passed (`--ci github`, the default; `--ci none` skips this step for other CI systems, and the release record then has no `ci_run`): the check runs of HEAD and, if HEAD is the merge commit of a pull request, those of the pull request's head commit. A check named `ci-ok` must be among them and have succeeded, and every other check must be completed with success, skipped or neutral. A merge commit runs only the push workflows of the packages it changes, which is why the pull request's checks count.
 4. `npx cdk ls --long --json` lists the stacks of the environment and their regions; one must end in `BedrockChatStack`.
 5. That stack has exactly one SNS topic, and the topic has at least one confirmed subscription.
 6. It shows `npx cdk diff --all` and asks `Deploy these changes? [y/N]` (`--yes` skips the question), then runs `npx cdk deploy --all --require-approval never`.
@@ -246,7 +246,7 @@ Every chat answer, also a failed one (`stop_reason` `error`) or one the user sto
 | Field | Meaning |
 |---|---|
 | `event` | `answer_metrics` |
-| `project`, `stage`, `run_id` | The OPS-1 project and stage, and the answer's run id. |
+| `project`, `stage`, `run_id` | The project and stage (tags of the deployment), and the answer's run id. |
 | `model` | The app's model ID, as in `MODELS` of [model_registry.py](../backend/app/model_registry.py). |
 | `stop_reason` | The model's stop reason, or `error` or `cancelled`. |
 | `ttft_ms` | Time from the start of the agent run to the first streamed text or reasoning, after any tools that ran before it; null if nothing was streamed. |
@@ -257,12 +257,12 @@ Every chat answer, also a failed one (`stop_reason` `error`) or one the user sto
 
 ### Usage events and cost metrics
 
-Every paid call that the app prices writes a usage event, one JSON line in the OPS-1 format ([metrics.py](../backend/app/metrics.py), [ops_helper.py](../backend/app/ops_helper.py)):
+Every paid call that the app prices writes a usage event, one JSON line ([metrics.py](../backend/app/metrics.py), [ops_helper.py](../backend/app/ops_helper.py)):
 
 - `event` `usage`, `ts`, `project`, `stage`, `run_id`;
 - `component`: `answer`, `title`, `page_summary` (summarising a page found by internet search) or `internet_search`;
 - `provider` (`bedrock`, `aws` or `tavily`), `model` (the Bedrock model ID, or the search product), `kind` (`llm` or `search`);
-- the counts: `input`, `output`, `cache_read`, and `cache_write_5m` or `cache_write_1h` with `cache_ttl` for Claude cache writes, or `units` for searches;
+- the counts: `input`, `output`, `cache_read`, and `cache_write_5m` or `cache_write_1h` with `cache_ttl` for cache writes, or `units` for searches;
 - `usd_micros`, null when the price is unknown (never 0 for unknown), and `price_version`, the date of the price table.
 
 The calls of one answer share its `run_id`; a title is generated in a request of its own. With each event the app publishes:

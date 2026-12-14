@@ -329,7 +329,7 @@ bedrockChatParams.set("default", {
 
 ### 여러 환경 배포
 
-`default` 이외의 환경은 `cdk/parameter.ts`에 정의하고 `-c envName=<이름>`(영문자와 숫자, 최대 10자)으로 선택합니다.
+`default` 이외의 환경은 `cdk/parameter.ts`에 정의하고 `-c envName=<이름>`(영문자로 시작하는 영문자와 숫자, 최대 10자)으로 선택합니다.
 
 ```typescript
 bedrockChatParams.set("dev", {
@@ -378,8 +378,8 @@ scripts/deploy.py --profile <profile> --region <region> [--branch v3] [--env-nam
 | `enableBedrockGlobalInference` | `true` | 글로벌 교차 리전 추론 프로파일 사용 |
 | `enableBedrockCrossRegionInference` | `true` | 지역 단위 교차 리전 추론 프로파일 사용 |
 | `globalAvailableModels` | `[]`(전체) | 사용자가 고를 수 있는 모델 ID |
-| `defaultModel` | `""`(= `claude-v5.5-sonnet`) | 새 채팅에 미리 선택되는 모델 |
-| `titleModel` | `""`(= `defaultModel`, 그다음 `claude-v5.5-haiku`) | 대화 제목과 검색 결과 요약에 쓰는 모델 |
+| `defaultModel` | `""`(= `claude-v5.5-sonnet`, 없으면 제공되는 첫 모델) | 새 채팅에 미리 선택되는 모델 |
+| `titleModel` | `""`(= `defaultModel`, 그다음 `claude-v5.5-haiku`, 없으면 제공되는 가장 저렴한 모델) | 대화 제목과 검색 결과 요약에 쓰는 모델 |
 | `defaultChatSearchEngine` | `""`(꺼짐) | 봇 없는 채팅의 인터넷 검색 |
 | `selfSignUpEnabled` | `false` | 자체 가입 허용 |
 | `allowedSignUpEmailDomains` | `[]` | 가입을 허용할 이메일 도메인 |
@@ -493,8 +493,8 @@ CloudFront에 사용자 지정 도메인을 설정합니다.
 모델 ID는 [`backend/app/model_registry.py`](../backend/app/model_registry.py)의 `MODELS` 키입니다.
 
 - `globalAvailableModels`: 사용자가 채팅과 봇에서 고를 수 있는 모델. 비어 있으면(기본값) 모든 모델을 제공합니다. 어느 경우든 `bedrockRegion`에서 Bedrock이 제공하지 않는 모델은 숨기고, 지원이 종료되었거나 알 수 없는 ID는 무시합니다.
-- `defaultModel`: 새 채팅을 시작할 때 미리 선택되는 모델. 비어 있으면 `claude-v5.5-sonnet`입니다.
-- `titleModel`: 대화 제목을 짓고 인터넷 검색 결과를 요약하는 모델. 비어 있으면 `defaultModel`, 그다음 `claude-v5.5-haiku`를 씁니다. 작고 저렴한 모델로 충분합니다.
+- `defaultModel`: 새 채팅을 시작할 때 미리 선택되는 모델. 비어 있으면 `claude-v5.5-sonnet`입니다. 배포가 제공하지 않는 모델(`globalAvailableModels`에 없거나 `bedrockRegion`에 없음)은 건너뛰고, 끝까지 없으면 제공되는 첫 모델을 씁니다.
+- `titleModel`: 대화 제목을 짓고 인터넷 검색 결과를 요약하는 모델. 비어 있으면 `defaultModel`, 그다음 `claude-v5.5-haiku`를 쓰되 배포가 제공하지 않는 모델은 건너뛰고, 끝까지 없으면 제공되는 가장 저렴한 모델을 씁니다. 작고 저렴한 모델로 충분합니다.
 
 ```json
 "globalAvailableModels": ["claude-v5.5-sonnet", "claude-v5.5-haiku", "amazon-nova-pro", "gpt-6.1-terra"],
@@ -529,11 +529,11 @@ rm key.json
 
 키를 넣기 전까지는 검색이 실패하고 모델은 검색 없이 답합니다. 엔진을 바꾸면 시크릿이 새로 만들어지므로 새 엔진의 키를 다시 넣으세요. 도구 사용을 지원하지 않는 모델은 검색하지 않습니다. 봇 없는 채팅의 답변은 `agentcore`를 제외하면 본문에 출처를 표시하지 않으며, 검색 결과는 답변과 함께 보여 줍니다.
 
-[AgentCore Web Search](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/web-search-api.html)(`agentcore`)는 IAM으로 인증하고 쿼리마다 AWS 계정에 과금됩니다([AgentCore 요금](https://aws.amazon.com/bedrock/agentcore/pricing/)). Bedrock 모델보다 제공 리전이 적으므로, `bedrockRegion`에서 제공되지 않으면 `webSearchRegion`을 제공 리전으로 설정하세요(이때 검색 쿼리는 `bedrockRegion` 밖으로 나갑니다). `webSearchRegion`도 `defaultChatSearchEngine`처럼 `cdk.json`에 없습니다. 봇도 이 엔진을 고를 수 있으므로 채팅 핸들러는 항상 그 리전에서 호출할 수 있게 설정됩니다. 로캘은 지정할 수 없고, 기간 제한을 걸면 게시일이 있는 페이지만 남습니다. 이용 약관상 검색 결과를 쓴 답변에는 출처를 함께 보여 줘야 하므로, 이런 답변은 봇 설정과 관계없이 출처를 표시하고 게시된 API의 클라이언트도 `thinking_log`의 출처를 보여 줘야 합니다.
+[AgentCore Web Search](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/web-search-api.html)(`agentcore`)는 IAM으로 인증하고 쿼리마다 AWS 계정에 과금됩니다([AgentCore 요금](https://aws.amazon.com/bedrock/agentcore/pricing/)). Bedrock 모델보다 제공 리전이 적으므로, `bedrockRegion`에서 제공되지 않으면 `webSearchRegion`을 제공 리전으로 설정하세요(이때 검색 쿼리는 `bedrockRegion` 밖으로 나갑니다). `webSearchRegion`도 `defaultChatSearchEngine`처럼 `cdk.json`에 없습니다. 봇도 이 엔진을 고를 수 있으므로 채팅 핸들러는 항상 그 리전에서 호출할 수 있게 설정됩니다. 로캘은 지정할 수 없고, 기간 제한을 걸면 게시일이 있는 페이지만 남습니다. 이용 약관상 검색 결과를 쓴 답변에는 출처를 함께 보여 줘야 하므로, 이런 답변은 봇 설정과 관계없이 출처를 표시하고 게시된 API의 클라이언트도 `thinkingLog`의 출처를 보여 줘야 합니다.
 
 ### 알람과 API 요청 제한
 
-CloudWatch 알람은 장애 때와 복구 때 SNS 토픽(출력 `AlarmTopicArn`)으로 알립니다. 이름은 `bedrock-chat-<stage>-<condition>` 형식입니다(예: `bedrock-chat-prod-chat-errors`, [스테이지](#여러-환경-배포)). 다음 경우에 알람이 울립니다.
+CloudWatch 알람은 장애 때와 복구 때 SNS 토픽(스택 출력 `AlarmTopicArnExport`)으로 알립니다. 이름은 `bedrock-chat-<stage>-<condition>` 형식입니다(예: `bedrock-chat-prod-chat-errors`, [스테이지](#여러-환경-배포)). 다음 경우에 알람이 울립니다.
 
 - HTTP API가 서버 오류(5xx)로 응답할 때
 - 채팅 답변 생성이 실패할 때
@@ -551,7 +551,7 @@ CloudWatch 알람은 장애 때와 복구 때 SNS 토픽(출력 `AlarmTopicArn`)
 
 오류 알람은 기간(5분, 봇 사용 업데이트와 인터넷 검색은 1시간) 안에 실패가 한 번만 있어도 울립니다. `alarmEmail`을 설정하면 이메일 주소가 구독되며, AWS가 먼저 확인 메일을 보냅니다. 동기화가 실패했거나 멈춘 봇을 복구하는 방법은 [지식 동기화 복구](./ADMINISTRATOR_ko-KR.md#지식-동기화-복구)를 참고하세요.
 
-CloudWatch 대시보드 `bedrock-chat-<stage>-<region>`(출력 `DashboardName`)은 알람, 구성 요소별 일일 비용(`Ops` 네임스페이스의 `CostUSD` 지표), 채팅 핸들러, 모델별 답변, HTTP API, 지식 동기화를 보여 줍니다. Lambda 함수는 JSON 로그를 남기며, 답변 지표는 [답변 지표](./ADMINISTRATOR_ko-KR.md#답변-지표)에 설명되어 있습니다.
+CloudWatch 대시보드 `bedrock-chat-<stage>-<region>`(스택 출력 `MonitoringDashboardName…`)은 알람, 구성 요소별 일일 비용(`Ops` 네임스페이스의 `CostUSD` 지표), 채팅 핸들러, 모델별 답변, HTTP API, 지식 동기화를 보여 줍니다. Lambda 함수는 JSON 로그를 남기며, 답변 지표는 [답변 지표](./ADMINISTRATOR_ko-KR.md#답변-지표)에 설명되어 있습니다.
 
 HTTP·WebSocket API의 요청은 초당 `apiThrottleRateLimit`건(기본값 500), 버스트 `apiThrottleBurstLimit`건(기본값 1000)으로 제한됩니다. 규모가 큰 배포라면 값을 올리세요. 게시된 API는 별도 사용량 계획을 쓰며, 게시자가 다른 값을 정하지 않으면 초당 10건, 버스트 20건입니다.
 

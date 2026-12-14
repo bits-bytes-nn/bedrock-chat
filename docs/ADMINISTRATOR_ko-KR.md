@@ -130,7 +130,7 @@ ORDER BY
 
 ### 첫 배포
 
-[README](../README.md#deploy-using-cdk)대로 CDK로 배포합니다(`cdk`에서 `npm ci`와 `npx cdk bootstrap`을 실행한 뒤 `npx cdk deploy --all`, 명명된 환경은 `-c envName=<env-name>` 추가). 그 전에 `alarmEmail`을 설정하고, 배포 뒤 AWS가 보내는 구독 확인 메일을 승인하세요. 알람 주제에 확인된 구독자가 없으면 `scripts/deploy.py`가 배포하지 않습니다.
+[README](../README.md#deploy-using-cdk)대로 CDK로 배포합니다(`cdk`에서 `npm ci`와 `npx cdk bootstrap`을 실행한 뒤 `npx cdk deploy --all`, 명명된 환경은 `-c envName=<env-name>` 추가). `scripts/deploy.py`로도 첫 배포를 할 수 있습니다. 채팅 스택이 아직 없으면 알람 주제 확인을 건너뜁니다. 그 전에 `alarmEmail`을 설정하고 배포 뒤 AWS가 보내는 구독 확인 메일을 승인하세요. 이후 배포는 알람 주제에 확인된 구독자가 없으면 실행되지 않으며, `--allow-unwatched`를 주면 그대로 진행합니다.
 
 배포 값을 어디에 둘지는 매개변수를 어디서 읽는지에 따라 다릅니다([README](../README.md#alarms-and-api-throttling)). `cdk.json`을 쓰는 경우 배포별 값(예: `bedrockRegion`, `enableBotStore`, `dailyChatCostAlarmUsd`, `alarmEmail`)은 Git이 무시하는 `cdk/cdk.context.json`에 둡니다. `cdk.json`에 정의된 키는 `cdk.json` 값이 우선합니다. 이 파일을 비우는 `cdk context --clear`는 실행하지 마세요. 전에 `-c`로 넘긴 값 없이 배포하면 그 값이 기본값으로 돌아가고, `alarmEmail`이 비면 이메일 구독이 삭제됩니다.
 
@@ -146,7 +146,7 @@ Python 3, AWS CLI, 저장소의 검사 결과를 읽을 수 있게 로그인한 
 
 1. 작업 트리에 추적하지 않는 파일을 포함해 변경이 없어야 합니다(`git status --porcelain` 출력이 비어 있음).
 2. `git fetch origin <브랜치>` 뒤 HEAD가 `origin/<브랜치>`(기본값 `v3`)여야 합니다.
-3. CI를 통과해야 합니다. HEAD의 검사와, HEAD가 풀 리퀘스트의 병합 커밋이면 그 풀 리퀘스트 head 커밋의 검사를 봅니다. 그중 `ci-ok` 검사가 있고 성공해야 하며, 나머지 검사도 모두 끝나 success, skipped, neutral 중 하나여야 합니다. 병합 커밋에서는 바뀐 패키지의 push 워크플로만 실행되므로 풀 리퀘스트의 검사도 함께 봅니다.
+3. CI를 통과해야 합니다(`--ci github`가 기본값입니다. 다른 CI를 쓰면 `--ci none`으로 이 단계를 건너뛰며, 이때 배포 기록에 `ci_run`이 없습니다). HEAD의 검사와, HEAD가 풀 리퀘스트의 병합 커밋이면 그 풀 리퀘스트 head 커밋의 검사를 봅니다. 그중 `ci-ok` 검사가 있고 성공해야 하며, 나머지 검사도 모두 끝나 success, skipped, neutral 중 하나여야 합니다. 병합 커밋에서는 바뀐 패키지의 push 워크플로만 실행되므로 풀 리퀘스트의 검사도 함께 봅니다.
 4. `npx cdk ls --long --json`으로 환경의 스택과 리전을 읽습니다. 이름이 `BedrockChatStack`으로 끝나는 스택이 있어야 합니다.
 5. 그 스택에 SNS 주제가 정확히 하나 있고, 확인된 구독이 하나 이상 있어야 합니다.
 6. `npx cdk diff --all`을 보여 주고 `Deploy these changes? [y/N]`를 묻습니다(`--yes`는 묻지 않음). 이어서 `npx cdk deploy --all --require-approval never`를 실행합니다.
@@ -246,7 +246,7 @@ CloudWatch 대시보드 `bedrock-chat-<stage>-<스택 리전>`(출력 `Monitorin
 | 필드 | 의미 |
 |---|---|
 | `event` | `answer_metrics` |
-| `project`, `stage`, `run_id` | OPS-1 프로젝트와 stage, 답변의 실행 ID |
+| `project`, `stage`, `run_id` | 프로젝트와 stage(배포의 태그), 답변의 실행 ID |
 | `model` | 앱의 모델 ID([model_registry.py](../backend/app/model_registry.py)의 `MODELS` 키) |
 | `stop_reason` | 모델의 종료 이유, 또는 `error`, `cancelled` |
 | `ttft_ms` | 에이전트 실행 시작부터 첫 텍스트나 추론이 스트리밍되기까지의 시간. 그 전에 실행된 도구 시간을 포함하며, 스트리밍된 것이 없으면 null |
@@ -257,12 +257,12 @@ CloudWatch 대시보드 `bedrock-chat-<stage>-<스택 리전>`(출력 `Monitorin
 
 ### 사용량 이벤트와 비용 지표
 
-앱이 가격을 매기는 유료 호출마다 OPS-1 형식의 사용량 이벤트가 JSON 한 줄로 남습니다([metrics.py](../backend/app/metrics.py), [ops_helper.py](../backend/app/ops_helper.py)).
+앱이 가격을 매기는 유료 호출마다 사용량 이벤트가 JSON 한 줄로 남습니다([metrics.py](../backend/app/metrics.py), [ops_helper.py](../backend/app/ops_helper.py)).
 
 - `event`(`usage`), `ts`, `project`, `stage`, `run_id`
 - `component`: `answer`, `title`, `page_summary`(인터넷 검색으로 찾은 페이지 요약), `internet_search`
 - `provider`(`bedrock`, `aws`, `tavily`), `model`(Bedrock 모델 ID 또는 검색 상품), `kind`(`llm` 또는 `search`)
-- 수량: `input`, `output`, `cache_read`, Claude 캐시 쓰기에는 `cache_write_5m` 또는 `cache_write_1h`와 `cache_ttl`, 검색에는 `units`
+- 수량: `input`, `output`, `cache_read`, 캐시 쓰기에는 `cache_write_5m` 또는 `cache_write_1h`와 `cache_ttl`, 검색에는 `units`
 - `usd_micros`(가격을 모르면 0이 아니라 null), `price_version`(가격표 날짜)
 
 한 답변의 호출은 같은 `run_id`를 씁니다. 제목은 별도 요청에서 생성됩니다. 이벤트마다 다음 지표도 게시합니다.
