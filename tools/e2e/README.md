@@ -21,7 +21,7 @@ node run.mjs smoke --profile <profile> --region <region> [model ...]
 node run.mjs ux --profile <profile> --region <region>
 node run.mjs instructions --profile <profile> --region <region>
 node run.mjs history --profile <profile> --region <region>
-node run.mjs eval --profile <profile> --region <region> [model ...]
+node run.mjs eval --profile <profile> --region <region> [--judge-model <id>] [model ...]
 node run.mjs search-off --profile <profile> --region <region>
 SCREENS_DIR=<folder> node run.mjs screens --profile <profile> --region <region>
 ```
@@ -34,7 +34,7 @@ The single-model checks (`ux`, `instructions`, `history`, `screens`, and `eval` 
 | `ux` | The model picker shows a saved model other than the default one (or `--model`), the reasoning toggle survives a reload, a presentation uploads to S3 through its presigned URL and is converted, a new chat gets its address and a reload shows it, with no console errors. |
 | `instructions` | Custom instructions saved from the menu dialog are stored as typed and reach a new chat, that chat keeps them after they change, and a chat started after the change uses the new ones. |
 | `history` | The history page's title filter finds a chat (ignoring case) and hides it for another title, and the chat's Markdown export holds its title, question and answer under the file name `<title>.md`. With the bot store's search on, the filter is not checked, only the export. |
-| `eval` | The fixed eval set ([fixtures/eval.json](fixtures/eval.json), ten first turns) for each listed model (default: the deployment's default model, or `--model`): the cases passed by rules that do not depend on wording (facts, language, formats) and the median time to first text. A failed request is a failure; a low score is a result. Compare models or prompt changes on the same set, and do not tune the rules to one model's answers. `EVAL_OUT=<file>` writes every answer and the rules it broke. |
+| `eval` | The fixed eval set ([fixtures/eval.json](fixtures/eval.json), ten first turns) for each listed model (default: the deployment's default model, or `--model`): the cases passed by rules that do not depend on wording (facts, language, formats) and the median time to first text. A failed request is a failure; a low score is a result. Compare models or prompt changes on the same set, and do not tune the rules to one model's answers. `EVAL_OUT=<file>` writes every answer and the rules it broke. The case about invented facts is a question of meaning, so a judge model (`--judge-model`, default the deployment's default model; a run says when a model judges itself) grades it by a fixed rubric and answers `{"pass": true|false}`, which the script parses strictly; the judge's call goes through the deployment like a chat. |
 | `search-off` | With the bot store off, the page shows no Discover link or conversation search, the Discover page says the bot store is off, and no request fails. With search on, it fails with "nothing to check". |
 | `screens` | Screenshots for a design review, into `SCREENS_DIR`: a conversation with a table, code, math and a list, the empty chat and the history page, at 1440 and 390 pixels wide, light and dark, plus the open model picker. It fails only when `SCREENS_DIR` is not set. |
 
