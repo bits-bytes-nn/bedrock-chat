@@ -9,6 +9,8 @@ import boto3
 from botocore.config import Config
 from botocore.exceptions import ClientError
 
+from app.metrics import OPS_PROJECT, OPS_STAGE
+
 logger = logging.getLogger(__name__)
 
 REGION = os.environ.get("REGION", "us-east-1")
@@ -269,7 +271,12 @@ def store_api_key_to_secret_manager(
                 response = secrets_client.create_secret(
                     Name=secret_name,
                     SecretString=secret_value,
-                    Tags=[{"Key": "CDKEnvironment", "Value": ENV_NAME}],
+                    # The OPS-1 tags of the stack's resources; the app manages it.
+                    Tags=[
+                        {"Key": "Project", "Value": OPS_PROJECT},
+                        {"Key": "Stage", "Value": OPS_STAGE},
+                        {"Key": "ManagedBy", "Value": "app"},
+                    ],
                 )
                 logger.info(f"Created new secret: {secret_name}")
                 return response["ARN"]
