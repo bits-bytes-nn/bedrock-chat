@@ -186,13 +186,13 @@ At runtime, the application creates more stacks with CodeBuild: `BrChatKbStack<b
    git clone https://github.com/bits-bytes-nn/bedrock-chat.git
    cd bedrock-chat
    chmod +x bin.sh
-   ./bin.sh --repo-url https://github.com/bits-bytes-nn/bedrock-chat.git
+   ./bin.sh
    ```
 
 3. Answer `y` if this is a new deployment or one that already runs v3. If you come from v2 or earlier, stop and read the [migration guide](./docs/migration/V2_TO_V3.md).
 
 > [!IMPORTANT]
-> CodeBuild deploys a fresh clone of `--repo-url`, which defaults to upstream aws-samples/bedrock-chat. Pass the URL of this fork (or your own fork) to deploy it. When the build finishes, `bin.sh` deletes the `CodeBuildForDeploy` stack, whose CodeBuild project has administrator access.
+> CodeBuild deploys a fresh clone of `--repo-url`, which defaults to the `origin` of the clone you run `bin.sh` from (an SSH remote is turned into its HTTPS URL; without one, upstream aws-samples/bedrock-chat). The repository must be public for CodeBuild to clone it, and `--version` (default `v3`) must exist there. When the build finishes, `bin.sh` deletes the `CodeBuildForDeploy` stack, whose CodeBuild project has administrator access.
 
 When the build succeeds, `bin.sh` prints the web app URL:
 
@@ -213,7 +213,7 @@ If it reports a build status other than `SUCCEEDED` or prints no URL, find the f
 | `--disable-ipv6` | Sets `allowedIpV6AddressRanges` to `[]`: no IPv6 address is allowed and CloudFront serves IPv4 only. | IPv6 on |
 | `--allowed-signup-email-domains` | Comma-separated email domains allowed to sign up (`allowedSignUpEmailDomains`). | no restriction |
 | `--bedrock-region` | Region where Bedrock is called (`bedrockRegion`). | `us-east-1` |
-| `--repo-url` | The repository that CodeBuild clones. | upstream aws-samples URL |
+| `--repo-url` | The repository that CodeBuild clones. | the clone's `origin` (else upstream aws-samples) |
 | `--version` | The branch or tag of `--repo-url` to deploy. | `v3` |
 | `--cdk-json-override` | A JSON object merged into `cdk/cdk.json` before the deployment; it wins over the values in the file. Any [parameter](#parameters) can be set this way. | `{}` |
 

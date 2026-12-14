@@ -8,6 +8,12 @@ The decisions in force for this fork, newest first: design decisions that apply 
 - Reason: in the maintainer's deployment, in the 30 days to 2026-12-13, no alarm fired and the APIs answered no 5xx, so one failure is an answer a user did not get, not noise. The peak day cost 4.01 USD.
 - Status: accepted (#110).
 
+## 2026-12-14: bin.sh deploys the repository it was cloned from
+
+- Decision: `bin.sh --repo-url` defaults to the clone's `origin` (as HTTPS), falling back to upstream aws-samples; the fork has no `CODEOWNERS` (upstream's named upstream maintainers).
+- Reason: a fork's user who runs `bin.sh` from their clone expects their own code; the old default deployed upstream silently. This replaces the earlier choice to keep the upstream default.
+- Status: accepted.
+
 ## 2026-12-14: Grok does not get earlier reasoning back
 
 - Decision: stored reasoning is not sent back to Grok 4.7 (`replays_reasoning` in `backend/app/model_registry.py`), also not that of an answer being continued; answers and tool steps still are.
