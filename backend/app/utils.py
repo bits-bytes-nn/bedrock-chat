@@ -193,7 +193,13 @@ def delete_s3_prefix(client, bucket: str, prefix: str):
     for page in paginator.paginate(Bucket=bucket, Prefix=prefix):
         keys = [{"Key": obj["Key"]} for obj in page.get("Contents", [])]
         if keys:
-            client.delete_objects(Bucket=bucket, Delete={"Objects": keys})
+            response = client.delete_objects(Bucket=bucket, Delete={"Objects": keys})
+            # DeleteObjects answers 200 even when objects were not deleted.
+            if errors := response.get("Errors"):
+                codes = sorted({error.get("Code", "") for error in errors})
+                raise RuntimeError(
+                    f"{len(errors)} objects under s3://{bucket}/{prefix} were not deleted: {codes}"
+                )
 
 
 def delete_files_with_prefix_from_s3(bucket: str, prefix: str):

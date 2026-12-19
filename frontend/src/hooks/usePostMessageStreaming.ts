@@ -138,11 +138,19 @@ const usePostMessageStreaming = create<{
         // Once asked, the button goes back to the spinner until the answer ends.
         const allowStop = () =>
           set({
-            stop: () => {
-              ws.send(
-                JSON.stringify({ step: PostStreamingStatus.STOP, token: token })
-              );
+            stop: async () => {
               set({ stop: null });
+              // A long answer can outlive the token taken when posting started,
+              // and the server refuses a STOP with an expired token.
+              const fresh = await fetchAuthSession()
+                .then((session) => session.tokens?.idToken?.toString())
+                .catch(() => undefined);
+              ws.send(
+                JSON.stringify({
+                  step: PostStreamingStatus.STOP,
+                  token: fresh ?? token,
+                })
+              );
             },
           });
 

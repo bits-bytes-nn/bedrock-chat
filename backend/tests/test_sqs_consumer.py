@@ -127,3 +127,17 @@ class TestSqsConsumer(unittest.TestCase):
         store.assert_not_called()
         self.emit.assert_not_called()
         self.assertEqual(self.response, {"batchItemFailures": []})
+
+    def test_an_invalid_message_is_a_failed_answer_without_a_retry(self):
+        for body in ["not json", json.dumps({"conversationId": "c"})]:
+            with (
+                patch.object(sqs_consumer, "chat") as chat,
+                patch.object(sqs_consumer, "PUBLISHED_API_ID", "bot"),
+                patch.object(sqs_consumer, "emit_metric") as emit,
+            ):
+                response = sqs_consumer.handler(
+                    {"Records": [{"messageId": "sqs-1", "body": body}]}, None
+                )
+            chat.assert_not_called()
+            emit.assert_called_once_with("FailedAnswers", 1, {"PublishedApiId": "bot"})
+            self.assertEqual(response, {"batchItemFailures": []})

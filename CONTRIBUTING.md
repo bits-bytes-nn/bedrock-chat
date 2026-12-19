@@ -43,6 +43,7 @@ It runs these commands, the same ones CI runs:
 | Backend | `backend/` | `poetry run black --check .`, `poetry run mypy --config-file mypy.ini .`, `poetry run pytest` |
 | Frontend | `frontend/` | `npm run lint`, `npx vitest run`, `npm run build` |
 | CDK | `cdk/` | `npx tsc --noEmit -p .`, `npm test` |
+| E2E scoring | `tools/e2e/` | `node --test "lib/**/*.test.mjs"` |
 
 CI also runs these, which `lefthook run check` does not:
 
@@ -51,7 +52,7 @@ CI also runs these, which `lefthook run check` does not:
 
 The backend unit tests run in CI with fake AWS credentials; `backend/tests/conftest.py` sets the same fake credentials locally whenever the `aws` tests are deselected, so a local profile is never used. Some backend tests read frontend and CDK files (the model list, error codes, attachment limits, stack names, alarm log terms; see the `paths` in [backend.yml](.github/workflows/backend.yml)), so a frontend or CDK change can fail a backend test.
 
-`tools/e2e` is not part of CI. When you change its scoring rules or [fixtures/eval.json](tools/e2e/fixtures/eval.json), run `node --test lib/score.test.mjs` in `tools/e2e`.
+The checks of `tools/e2e` need a deployment and are not part of CI; its scoring rules are.
 
 `lefthook install` adds a pre-commit hook that runs `black` (and stages its fixes) and `mypy` on staged backend Python files, and `eslint --fix` on staged frontend `.ts`/`.tsx` files. Prettier is not run, because CI does not check it.
 

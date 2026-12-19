@@ -305,10 +305,14 @@ def create_new_bot(user: User, bot_input: BotInput) -> BotOutput:
         _update_s3_documents_by_diff(
             user.id, user.id, bot_input.id, bot_input.knowledge.filenames, []
         )
-        # Delete files from upload temp directory
-        delete_files_with_prefix_from_s3(
-            DOCUMENT_BUCKET, compose_upload_temp_s3_prefix(user.id, bot_input.id)
-        )
+        # The upload temp directory expires after a day, so its cleanup is best
+        # effort: the documents are moved already and the bot must still be stored.
+        try:
+            delete_files_with_prefix_from_s3(
+                DOCUMENT_BUCKET, compose_upload_temp_s3_prefix(user.id, bot_input.id)
+            )
+        except Exception:
+            logger.exception("Failed to clean up the upload temp directory")
         filenames = bot_input.knowledge.filenames
 
     knowledge = KnowledgeModel(
@@ -432,10 +436,14 @@ def modify_owned_bot(
             added_filenames,
             deleted_filenames,
         )
-        # Delete files from upload temp directory
-        delete_files_with_prefix_from_s3(
-            DOCUMENT_BUCKET, compose_upload_temp_s3_prefix(user.id, bot_id)
-        )
+        # The upload temp directory expires after a day, so its cleanup is best
+        # effort: the documents are moved already and the bot must still be stored.
+        try:
+            delete_files_with_prefix_from_s3(
+                DOCUMENT_BUCKET, compose_upload_temp_s3_prefix(user.id, bot_id)
+            )
+        except Exception:
+            logger.exception("Failed to clean up the upload temp directory")
 
         filenames = added_filenames + unchanged_filenames
 

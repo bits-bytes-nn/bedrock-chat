@@ -104,8 +104,9 @@ export class Frontend extends Construct {
         "style-src 'self' 'unsafe-inline'",
         `img-src 'self' data: blob:${logoOrigin}`,
         "font-src 'self' data:",
-        // Requests go to the app's APIs only, so injected content (such as CSS
-        // in a Mermaid diagram) cannot send data elsewhere.
+        // Requests go to AWS endpoints of the app's Regions only (API Gateway,
+        // Cognito, S3), so injected content (such as CSS in a Mermaid diagram)
+        // cannot send data to other hosts.
         `connect-src 'self' ${connectSources.join(" ")}`.trim(),
         "worker-src 'self' blob:",
         "manifest-src 'self'",

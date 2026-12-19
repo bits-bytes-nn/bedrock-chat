@@ -169,10 +169,10 @@ aws ssm get-parameter-history --profile <profile> --region <stack region> \
 ```sh
 git push origin <git_sha>:refs/heads/rollback-<date>
 git fetch origin rollback-<date> && git checkout --detach origin/rollback-<date>
-scripts/deploy.py --profile <profile> --region <stack region> --branch rollback-<date>
+scripts/deploy.py --profile <profile> --region <stack region> --branch rollback-<date> [--env-name <env-name>]
 ```
 
-The CI checks of that commit are the ones it got when it was merged. A rollback across a change of the tables' indexes or a data migration needs the same care as an [upgrade](#upgrading).
+The `scripts/deploy.py` that runs is the one of that commit: commits before #118 do not know `--ci` and `--allow-unwatched`, and commits before #95 have no `scripts/deploy.py`. For those, run `npx cdk deploy --all` in `cdk/` (with `-c envName=<env-name>` for a named environment) and write the release record by hand, or leave it. The CI checks of that commit are the ones it got when it was merged. A rollback across a change of the tables' indexes or a data migration needs the same care as an [upgrade](#upgrading).
 
 ### After deploying
 
@@ -182,7 +182,7 @@ Run the end-to-end checks in [tools/e2e](../tools/e2e/README.md). They call Bedr
 
 ### Alarms
 
-The chat stack's alarms notify its SNS topic (output `AlarmTopicArn…`, also exported as `AlarmTopicArnExport`) when they go into ALARM and again when they return to OK. `alarmEmail` subscribes one email address; other subscribers can be added to the topic. Every alarm evaluates one period, treats missing data as not breaching, and is named `bedrock-chat-<stage>-<condition>` ([monitoring.ts](../cdk/lib/constructs/monitoring.ts)). Alarm names are unique per region, so an environment named `prod`, which shares the stage of `default`, must be in another account or region.
+The chat stack's alarms notify its SNS topic (outputs `MonitoringAlarmTopicArn…` and `AlarmTopicArnExport`, the latter exported as `BedrockClaudeChatAlarmTopicArn`, with `<env-name>-` in front for a named environment) when they go into ALARM and again when they return to OK. `alarmEmail` subscribes one email address; other subscribers can be added to the topic. Every alarm email has an unsubscribe link, and one click stops all alarms until `scripts/deploy.py` notices it. To prevent that, do not open the link in the confirmation email: copy its `Token` parameter and confirm with `aws sns confirm-subscription --topic-arn <arn> --token <token> --authenticate-on-unsubscribe true`; unsubscribing then needs AWS credentials. Opening the link confirms the subscription without this protection; for a subscription confirmed that way, subscribe the address again with `aws sns subscribe`, confirm it as above, and remove the old subscription. Every alarm evaluates one period, treats missing data as not breaching, and is named `bedrock-chat-<stage>-<condition>` ([monitoring.ts](../cdk/lib/constructs/monitoring.ts)). Alarm names are unique per region, so an environment named `prod`, which shares the stage of `default`, must be in another account or region.
 
 | Alarm | Fires when | First check |
 |---|---|---|

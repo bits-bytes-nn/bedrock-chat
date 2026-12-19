@@ -22,10 +22,21 @@ jobs:
     uses: ./.github/workflows/cdk.yml
   frontend:
     uses: ./.github/workflows/frontend.yml
+  # The scoring rules of tools/e2e; the e2e checks themselves need a deployment.
+  e2e-score:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22.x"
+      - run: node --test "lib/**/*.test.mjs"
+        working-directory: tools/e2e
 
   ci-ok:
     if: always()
-    needs: [backend, cdk, frontend]
+    needs: [backend, cdk, frontend, e2e-score]
     runs-on: ubuntu-latest
     steps:
       - name: All checks passed

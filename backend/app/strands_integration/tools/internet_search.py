@@ -133,6 +133,16 @@ def _search_with_firecrawl_standalone(
         for page in response.get("data", [])
     ]
     pages = [(title, url, content) for title, url, content in pages if title or content]
+    # Firecrawl bills credits on the account's plan, so the price is unknown.
+    record_usage(
+        component="internet_search",
+        provider="firecrawl",
+        model="credit",
+        kind="search",
+        usd=None,
+        price_version=PRICE_VERSION,
+        units=1,
+    )
     # The summaries are independent model calls, so they run at once.
     summaries = _summarize_pages(pages, query)
     logger.info("Firecrawl search completed. Found %d results", len(pages))
@@ -358,6 +368,16 @@ def _search_with_brave(
         )
         .get("web", {})
         .get("results", [])
+    )
+    # Brave bills requests on the account's plan, so the price is unknown.
+    record_usage(
+        component="internet_search",
+        provider="brave",
+        model="request",
+        kind="search",
+        usd=None,
+        price_version=PRICE_VERSION,
+        units=1,
     )
     logger.info("Brave search completed. Found %d results", len(results))
     return [

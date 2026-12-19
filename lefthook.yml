@@ -49,3 +49,6 @@ check:
     cdk-jest:
       root: "cdk/"
       run: npm test
+    e2e-score:
+      root: "tools/e2e/"
+      run: node --test "lib/**/*.test.mjs"

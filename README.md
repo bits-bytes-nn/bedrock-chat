@@ -364,7 +364,7 @@ It refuses to deploy unless the working tree is clean, HEAD equals `origin/<bran
 
 ### Checking a deployment
 
-[`tools/e2e`](./tools/e2e/README.md) runs end-to-end checks (smoke, ux, instructions, history, recovery, eval, search-off) against a deployment as a temporary Cognito user, which is deleted afterwards. They call Bedrock and write to the deployment, so run them only where you may test.
+[`tools/e2e`](./tools/e2e/README.md) runs end-to-end checks against a deployment as a temporary Cognito user, which is deleted afterwards. They call Bedrock and write to the deployment, so run them only where you may test.
 
 ## Configuration
 

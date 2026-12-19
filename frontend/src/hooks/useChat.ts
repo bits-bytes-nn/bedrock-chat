@@ -505,24 +505,28 @@ const useChat = () => {
     );
   };
 
+  /** A saved answer is a new last message from the assistant. */
+  const isNewAnswer =
+    (previousLastMessageId: string | undefined) => (stored: Conversation) =>
+      stored.lastMessageId !== previousLastMessageId &&
+      stored.messageMap[stored.lastMessageId]?.role === 'assistant';
+
   /**
    * After the connection was lost while the server generated, wait for the
-   * answer that it saves: a last message other than `previousLastMessageId`.
+   * answer that it saves, as `isSaved` tells.
    *
    * @returns Whether the saved answer came; if not, the error is shown.
    */
   const recoverAnswer = async (
     id: string,
-    previousLastMessageId: string | undefined
+    isSaved: (stored: Conversation) => boolean
   ): Promise<boolean> => {
     // The streamed text and the cursor stay meanwhile; the chat page says why.
     setRecovering(id);
     let signedOut = false;
     const saved = await waitForSavedAnswer(
       () => conversationApi.fetchConversation(id),
-      (stored) =>
-        stored.lastMessageId !== previousLastMessageId &&
-        stored.messageMap[stored.lastMessageId]?.role === 'assistant',
+      isSaved,
       { isFatal: (error) => (signedOut = isAuthError(error)) }
     ).finally(() => setRecovering(null));
     if (saved === undefined) {
@@ -562,6 +566,10 @@ const useChat = () => {
       currentMessageId
     );
 
+    if (!isNewChat && tmpMessages.length === 0) {
+      // The conversation has not loaded; the chat page disables sending then.
+      return;
+    }
     const parentMessageId = isNewChat
       ? 'system'
       : tmpMessages[tmpMessages.length - 1].id;
@@ -719,7 +727,7 @@ const useChat = () => {
           e instanceof ConnectionLostError &&
           (await recoverAnswer(
             isNewChat ? newConversationId : conversationId,
-            previousLastMessageId
+            isNewAnswer(previousLastMessageId)
           ))
         ) {
           answered();
@@ -778,17 +786,25 @@ const useChat = () => {
         streamingSend(event);
       },
     })
-      .catch((e) => {
+      .catch(async (e) => {
         console.error(e);
-        // The streaming hook rejects with the message to show. A lost
-        // connection is followed by the refetch below, which shows the answer
-        // if the server has saved it by then.
+        if (e instanceof ConnectionLostError) {
+          // The server goes on writing; wait for the continued answer, which
+          // keeps its id, so that no other post can overwrite it meanwhile.
+          // On failure recoverAnswer shows the error, and the refetch below
+          // the answer as saved.
+          await recoverAnswer(conversationId, (stored) => {
+            const answer = stored.messageMap[currentMessage.id];
+            return (
+              answer !== undefined &&
+              getTextContentBody(answer.content) !== currentContentBody
+            );
+          });
+          return;
+        }
+        // The streaming hook rejects with the message to show.
         openSnackbar(
-          typeof e === 'string'
-            ? e
-            : e instanceof ConnectionLostError
-              ? i18next.t('error.predict.connectionClosed')
-              : i18next.t('error.answerResponse')
+          typeof e === 'string' ? e : i18next.t('error.answerResponse')
         );
       })
       // The continued conversation, even if another one is shown by now.
@@ -905,7 +921,7 @@ const useChat = () => {
         console.error(e);
         if (
           e instanceof ConnectionLostError &&
-          (await recoverAnswer(conversationId, data?.lastMessageId))
+          (await recoverAnswer(conversationId, isNewAnswer(data?.lastMessageId)))
         ) {
           return;
         }
