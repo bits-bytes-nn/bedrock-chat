@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
+const auth = vi.hoisted(() => ({ idToken: 'header.pay+load/sig=' }));
 vi.mock('aws-amplify/auth', () => ({
-  fetchAuthSession: async () => ({ tokens: { idToken: 'header.pay+load/sig=' } }),
+  fetchAuthSession: async () => ({ tokens: { idToken: auth.idToken } }),
 }));
 
 import i18next from 'i18next';
@@ -107,11 +108,12 @@ describe('usePostMessageStreaming', () => {
     const { stop } = usePostMessageStreaming.getState();
     expect(stop).not.toBeNull();
 
+    // The token of the post may have expired by now; STOP takes a fresh one.
+    auth.idToken = 'refreshed';
     stop!();
-    expect(ws.sent.at(-1)).toEqual({
-      step: 'STOP',
-      token: 'header.pay+load/sig=',
-    });
+    await flush();
+    auth.idToken = 'header.pay+load/sig=';
+    expect(ws.sent.at(-1)).toEqual({ step: 'STOP', token: 'refreshed' });
     // Asked once; a failed stop leaves the answer streaming.
     expect(usePostMessageStreaming.getState().stop).toBeNull();
     ws.receive('Stop failed.');

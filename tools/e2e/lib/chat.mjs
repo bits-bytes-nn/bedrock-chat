@@ -4,6 +4,7 @@ export const api = (apiUrl, token) => async (method, path, body) => {
     method,
     headers: { Authorization: `Bearer ${token}`, ...(body && { 'Content-Type': 'application/json' }) },
     body: body && JSON.stringify(body),
+    signal: AbortSignal.timeout(60_000),
   });
   if (!response.ok) throw new Error(`${method} ${path}: ${response.status}`);
   return response.status === 204 ? null : response.json();
@@ -24,6 +25,7 @@ export const post = (wsUrl, token, input, { timeoutMs = 5 * 60_000 } = {}) =>
   new Promise((resolve) => {
     const started = Date.now();
     const result = { ttftMs: null, text: '', reasoningEvents: 0, error: null };
+    let ended = false;
     const ws = new WebSocket(`${wsUrl}?token=${encodeURIComponent(token)}`);
     const timer = setTimeout(() => {
       result.error ??= `no end after ${timeoutMs} ms`;
@@ -46,7 +48,10 @@ export const post = (wsUrl, token, input, { timeoutMs = 5 * 60_000 } = {}) =>
         result.ttftMs ??= Date.now() - started;
         result.text += frame.completion;
       } else if (frame.status === 'REASONING') result.reasoningEvents += 1;
-      else if (frame.status === 'STREAMING_END') ws.close();
+      else if (frame.status === 'STREAMING_END') {
+        ended = true;
+        ws.close();
+      }
       else if (frame.status === 'ERROR') {
         result.error = `${frame.code}: ${frame.reason}`;
         ws.close();
@@ -57,6 +62,8 @@ export const post = (wsUrl, token, input, { timeoutMs = 5 * 60_000 } = {}) =>
     };
     ws.onclose = () => {
       clearTimeout(timer);
+      // A network drop or a closing API Gateway ends the answer early.
+      if (!ended) result.error ??= 'closed before STREAMING_END';
       resolve({ ...result, totalMs: Date.now() - started });
     };
   });

@@ -819,6 +819,9 @@ const ChatPage: React.FC = () => {
             hasError ||
             isLastAssistantMessageEmpty ||
             onRetiredModel ||
+            // A conversation that is loading or failed to load has no message
+            // to answer yet.
+            (!!conversationId && messages.length === 0) ||
             // Until the bot loads, its model allowlist is unknown.
             (botId !== null && isLoadingBot)
           }

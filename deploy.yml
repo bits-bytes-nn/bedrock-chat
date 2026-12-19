@@ -169,9 +169,9 @@ Resources:
                   "if [ \"$DISABLE_IPV6\" = \"true\" ]; then jq '.context.allowedIpV6AddressRanges = []' cdk/cdk.json > temp.json && mv temp.json cdk/cdk.json; elif [ ! -z \"$IPV6_RANGES\" ]; then jq --arg ipv6 \"$IPV6_RANGES\" '.context.allowedIpV6AddressRanges = ($ipv6 | split(\",\") | map(gsub(\"^\\\\s+|\\\\s+$\"; \"\")))' cdk/cdk.json > temp.json && mv temp.json cdk/cdk.json; fi",
                   "if [ ! -z \"$ALLOWED_SIGN_UP_EMAIL_DOMAINS\" ]; then jq --arg domains \"$ALLOWED_SIGN_UP_EMAIL_DOMAINS\" '.context.allowedSignUpEmailDomains = ($domains | split(\",\") | map(gsub(\"^\\\\s+|\\\\s+$\"; \"\")))' cdk/cdk.json > temp.json && mv temp.json cdk/cdk.json; fi",
                   "jq --arg region \"$BEDROCK_REGION\" '.context.bedrockRegion = $region' cdk/cdk.json > temp.json && mv temp.json cdk/cdk.json",
-                  "echo \"$CDK_JSON_OVERRIDE\" | jq '.' && jq --argjson override \"$CDK_JSON_OVERRIDE\" '. * $override' cdk/cdk.json > temp.json && mv temp.json cdk/cdk.json",
+                  "echo \"$CDK_JSON_OVERRIDE\" | jq -c '[paths(scalars) | map(tostring) | join(\".\")]' && jq --argjson override \"$CDK_JSON_OVERRIDE\" '. * $override' cdk/cdk.json > temp.json && mv temp.json cdk/cdk.json",
                   "cd cdk",
-                  "cat cdk.json",
+                  "jq '.context | keys' cdk.json",
                   "npm ci",
                   "npx cdk bootstrap",
                   "npx cdk deploy --require-approval never --all"

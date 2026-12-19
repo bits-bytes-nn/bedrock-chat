@@ -246,3 +246,31 @@ class TestParsingModelLists(unittest.TestCase):
         backend = set(get_args(type_kb_parsing_model))
         self.assertEqual(set(re.findall(r'case "([^"]+)":', switch)), backend)
         self.assertEqual(set(re.findall(r"'([^']+)'", union)), backend)
+
+
+class _PastCleanup(Exception):
+    """Stops create_new_bot when it builds the bot after the cleanup."""
+
+
+class TestUploadTempCleanup(unittest.TestCase):
+    def test_a_failed_cleanup_does_not_stop_the_bot(self):
+        user = MagicMock(id="user")
+        user.is_admin.return_value = True
+        bot_input = MagicMock(id="new", bedrock_knowledge_base=None)
+        bot_input.has_knowledge.return_value = True
+        bot_input.knowledge.source_urls = []
+        bot_input.knowledge.sitemap_urls = []
+        bot_input.knowledge.s3_urls = []
+        bot_input.knowledge.filenames = ["a.pdf"]
+        with patch.multiple(
+            bot_usecase,
+            validate_external_resource_references=MagicMock(),
+            validate_new_bot_id=MagicMock(),
+            _update_s3_documents_by_diff=MagicMock(),
+            delete_files_with_prefix_from_s3=MagicMock(
+                side_effect=RuntimeError("1 objects were not deleted")
+            ),
+            KnowledgeModel=MagicMock(side_effect=_PastCleanup),
+        ):
+            with self.assertRaises(_PastCleanup):
+                bot_usecase.create_new_bot(user, bot_input)

@@ -63,6 +63,14 @@ def _is_answered(user_id: str, conversation_id: str, message_id: str) -> bool:
     return message_id in conversation.message_map
 
 
+def _emit_failed_answer() -> None:
+    emit_metric(
+        "FailedAnswers",
+        1,
+        {"PublishedApiId": PUBLISHED_API_ID} if PUBLISHED_API_ID else None,
+    )
+
+
 def handler(event, context):
     """SQS consumer.
     This is used for async invocation for published api.
@@ -72,10 +80,16 @@ def handler(event, context):
     for record in event["Records"]:
         # The run id of the last message's answer ends with it.
         current_run_id.set("")
-        message_body = json.loads(record["body"])
-        chat_input = ChatInput(**message_body)
-
-        assert chat_input.bot_id is not None, "bot_id is required for published api"
+        try:
+            chat_input = ChatInput(**json.loads(record["body"]))
+            if chat_input.bot_id is None:
+                raise ValueError("bot_id is required for published api")
+        except (TypeError, ValueError):
+            # Invalid JSON, a body that is no object, or pydantic's ValidationError. A retry would fail
+            # the same way, and without ids no failure can be stored for the client.
+            logger.exception("Invalid message %s", record.get("messageId"))
+            _emit_failed_answer()
+            continue
 
         user = User.from_published_api_id(chat_input.bot_id)
         message_id = chat_input.message.message_id or ""
@@ -118,11 +132,7 @@ def handler(event, context):
                 message_id,
                 _failure_reason(e),
             )
-            emit_metric(
-                "FailedAnswers",
-                1,
-                {"PublishedApiId": PUBLISHED_API_ID} if PUBLISHED_API_ID else None,
-            )
+            _emit_failed_answer()
             continue
         logger.info(
             "Processed message: conversation_id=%s, message_id=%s",

@@ -35,9 +35,15 @@ import ops_helper  # noqa: E402  (backend/app/ops_helper.py)
 PROJECT = "bedrock-chat"
 
 
-def run(*args: str, cwd: Path = ROOT, capture: bool = True) -> str:
+# Seconds for a gh, git or aws call; CDK commands run without a limit.
+CALL_TIMEOUT = 300
+
+
+def run(
+    *args: str, cwd: Path = ROOT, capture: bool = True, timeout: float | None = CALL_TIMEOUT
+) -> str:
     result = subprocess.run(
-        args, cwd=cwd, check=True, text=True, capture_output=capture
+        args, cwd=cwd, check=True, text=True, capture_output=capture, timeout=timeout
     )
     return result.stdout.strip() if capture else ""
 
@@ -126,7 +132,8 @@ def main() -> None:
     app_stacks = [
         (stack["name"], stack["environment"]["region"])
         for stack in json.loads(
-            run(*env_args, "npx", "cdk", "ls", "--long", "--json", *context, cwd=cdk)
+            run(*env_args, "npx", "cdk", "ls", "--long", "--json", *context, cwd=cdk,
+                timeout=None)
         )
     ]
     chat_stack = next((n for n, _ in app_stacks if n.endswith("BedrockChatStack")), None)
@@ -170,26 +177,41 @@ def main() -> None:
                 "the email, or pass --allow-unwatched)"
             )
 
-    run(*env_args, "npx", "cdk", "diff", "--all", *context, cwd=cdk, capture=False)
-    if not options.yes and input("Deploy these changes? [y/N] ").strip().lower() != "y":
-        fail("not deployed")
-    run(*env_args, "npx", "cdk", "deploy", "--all", "--require-approval", "never",
-        *context, cwd=cdk, capture=False)
-
-    def deployed(name: str, region: str) -> bool:
+    run(*env_args, "npx", "cdk", "diff", "--all", *context, cwd=cdk, capture=False,
+        timeout=None)
+    if not options.yes:
         try:
-            status = run("aws", "cloudformation", "describe-stacks", "--stack-name", name,
-                         "--query", "Stacks[0].StackStatus", "--output", "text",
-                         "--profile", options.profile, "--region", region)
+            answer = input("Deploy these changes? [y/N] ")
+        except EOFError:
+            answer = ""
+        if answer.strip().lower() != "y":
+            fail("not deployed")
+
+    def stack_status(name: str, region: str) -> str | None:
+        try:
+            return run("aws", "cloudformation", "describe-stacks", "--stack-name", name,
+                       "--query", "Stacks[0].StackStatus", "--output", "text",
+                       "--profile", options.profile, "--region", region)
+        except subprocess.TimeoutExpired:
+            fail(f"reading the status of {name} in {region} timed out")
         except subprocess.CalledProcessError as error:
             # Not deployed (CDK skips a stack without resources); any other
             # failure (an expired session, throttling) stops the record.
             if "does not exist" in (error.stderr or ""):
-                return False
+                return None
             fail(f"cannot read the status of {name} in {region}: {error.stderr}")
-        return status in ("CREATE_COMPLETE", "UPDATE_COMPLETE")
 
-    stacks = [name for name, region in app_stacks if deployed(name, region)]
+    try:
+        run(*env_args, "npx", "cdk", "deploy", "--all", "--require-approval", "never",
+            *context, cwd=cdk, capture=False, timeout=None)
+    except subprocess.CalledProcessError:
+        statuses = {name: stack_status(name, region) for name, region in app_stacks}
+        fail(f"cdk deploy failed; no release recorded. Stack statuses: {statuses}")
+
+    stacks = [
+        name for name, region in app_stacks
+        if stack_status(name, region) in ("CREATE_COMPLETE", "UPDATE_COMPLETE")
+    ]
     record = ops_helper.release_record(
         project=PROJECT,
         stage=stage,

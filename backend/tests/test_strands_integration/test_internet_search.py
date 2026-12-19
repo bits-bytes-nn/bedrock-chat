@@ -490,3 +490,20 @@ def test_retrieved_text_cannot_close_its_prompt_block():
     # Other tags, and the text of escaped ones, stay.
     assert _as_data("<source-map> a<b") == "<source-map> a<b"
     assert "src=a" in _as_data("<source src=a>")
+
+
+@pytest.mark.parametrize(
+    "engine, provider, payload",
+    [
+        ("tavily", "tavily", {"results": []}),
+        ("brave", "brave", {"web": {"results": []}}),
+        ("firecrawl", "firecrawl", {"data": []}),
+    ],
+)
+def test_every_keyed_search_records_its_usage(engine, provider, payload):
+    with patch.object(internet_search, "record_usage") as record:
+        search(engine, payload)
+
+    record.assert_called_once()
+    assert record.call_args.kwargs["provider"] == provider
+    assert record.call_args.kwargs["usd"] is None

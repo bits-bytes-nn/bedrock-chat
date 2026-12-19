@@ -169,10 +169,10 @@ aws ssm get-parameter-history --profile <프로필> --region <스택 리전> \
 ```sh
 git push origin <git_sha>:refs/heads/rollback-<날짜>
 git fetch origin rollback-<날짜> && git checkout --detach origin/rollback-<날짜>
-scripts/deploy.py --profile <프로필> --region <스택 리전> --branch rollback-<날짜>
+scripts/deploy.py --profile <프로필> --region <스택 리전> --branch rollback-<날짜> [--env-name <환경 이름>]
 ```
 
-CI 검사는 그 커밋이 병합될 때 받은 결과를 씁니다. 테이블 인덱스 변경이나 데이터 마이그레이션을 거슬러 되돌릴 때는 [업그레이드](#업그레이드)와 같이 주의하세요.
+실행되는 `scripts/deploy.py`는 그 커밋의 것입니다. #118 이전 커밋은 `--ci`와 `--allow-unwatched`를 모르고, #95 이전 커밋에는 `scripts/deploy.py`가 없습니다. 이때는 `cdk/`에서 `npx cdk deploy --all`(이름 있는 환경이면 `-c envName=<환경 이름>`)을 실행하고, 릴리스 기록은 직접 쓰거나 생략합니다. CI 검사는 그 커밋이 병합될 때 받은 결과를 씁니다. 테이블 인덱스 변경이나 데이터 마이그레이션을 거슬러 되돌릴 때는 [업그레이드](#업그레이드)와 같이 주의하세요.
 
 ### 배포 뒤 확인
 
@@ -182,7 +182,7 @@ CI 검사는 그 커밋이 병합될 때 받은 결과를 씁니다. 테이블 �
 
 ### 알람
 
-채팅 스택의 알람은 ALARM 상태가 될 때와 OK로 돌아올 때 모두 SNS 주제(출력 `AlarmTopicArn…`, 내보내기 `AlarmTopicArnExport`)로 알립니다. `alarmEmail`은 이메일 주소 하나를 구독시키며, 다른 구독자는 주제에 직접 추가할 수 있습니다. 모든 알람은 기간 하나를 평가하고, 데이터가 없으면 정상으로 보며, 이름은 `bedrock-chat-<stage>-<조건>`입니다([monitoring.ts](../cdk/lib/constructs/monitoring.ts)). 알람 이름은 리전 안에서 고유하므로 `default`와 stage가 같은 `prod` 환경은 다른 계정이나 리전에 배포해야 합니다.
+채팅 스택의 알람은 ALARM 상태가 될 때와 OK로 돌아올 때 모두 SNS 주제(출력 `MonitoringAlarmTopicArn…`과 `AlarmTopicArnExport`, 뒤의 것은 `BedrockClaudeChatAlarmTopicArn`으로 내보내며 이름 있는 환경은 앞에 `<환경 이름>-`이 붙음)로 알립니다. `alarmEmail`은 이메일 주소 하나를 구독시키며, 다른 구독자는 주제에 직접 추가할 수 있습니다. 알람 이메일마다 구독 취소 링크가 있어 한 번 누르면 `scripts/deploy.py`가 알아챌 때까지 모든 알람이 끊깁니다. 이를 막으려면 확인 이메일의 링크를 열지 말고, 링크의 `Token` 파라미터를 복사해 `aws sns confirm-subscription --topic-arn <arn> --token <토큰> --authenticate-on-unsubscribe true`로 구독을 확인하세요. 그러면 구독 취소에 AWS 자격 증명이 필요합니다. 링크를 열면 이 보호 없이 구독이 확인됩니다. 구독은 스택이 소유하므로, 이렇게 확인된 구독을 보호하려면 `alarmEmail` 없이 한 번 배포해 구독을 지우고 다시 넣어 배포(구독자가 없으므로 `--allow-unwatched` 사용)한 뒤 새 이메일을 위와 같이 확인하세요. 구독을 직접 취소하거나 추가하지 마세요. 모든 알람은 기간 하나를 평가하고, 데이터가 없으면 정상으로 보며, 이름은 `bedrock-chat-<stage>-<조건>`입니다([monitoring.ts](../cdk/lib/constructs/monitoring.ts)). 알람 이름은 리전 안에서 고유하므로 `default`와 stage가 같은 `prod` 환경은 다른 계정이나 리전에 배포해야 합니다.
 
 | 알람 | 울리는 조건 | 먼저 볼 곳 |
 |---|---|---|

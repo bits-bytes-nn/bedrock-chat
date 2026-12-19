@@ -227,7 +227,10 @@ export const evaluate = async ({ endpoints, session, models, model, judgeModel }
         return [`judge ${judge}: no verdict`];
       }
       const verdict = parseVerdict(reply.text);
-      if (verdict === null) return [`judge ${judge}: no verdict`];
+      if (verdict === null) {
+        failures.push(`judge ${judge} on ${item.id}: no verdict`);
+        return [`judge ${judge}: no verdict`];
+      }
       return verdict ? [] : [`judge ${judge}: fails the rubric`];
     } finally {
       await call('DELETE', `/conversation/${id}`).catch(() => {});
@@ -418,14 +421,28 @@ export const searchOff = async ({ endpoints, session }) => {
   const failures = [];
   const config = await api(endpoints.apiUrl, session.token)('GET', '/config/global');
   if (config.searchEnabled) return ['search is on in this deployment; nothing to check'];
-  await page.getByRole('button', { name: 'Reasoning' }).waitFor({ timeout: 60_000 });
+  // Each absence is checked once the page has the configuration that decides it
+  // and shows what it always has.
+  const shown = (locator) =>
+    locator
+      .first()
+      .waitFor({ timeout: 60_000 })
+      .then(() => true, () => false);
+  const open = async (path, always) => {
+    const configured = page
+      .waitForResponse((r) => r.url().endsWith('/config/global') && r.ok(), { timeout: 60_000 })
+      .then(() => true, () => false);
+    await page.goto(`${endpoints.appUrl}${path}`);
+    return (await configured) && (await shown(always));
+  };
+  if (!(await open('/', page.locator('textarea')))) return ['the chat page did not load'];
   if (await page.getByRole('link', { name: 'Discover Bot' }).count()) failures.push('Discover link shown');
-  await page.goto(`${endpoints.appUrl}/conversations`);
-  await page.waitForTimeout(4000);
-  if (await page.getByPlaceholder(/Search/i).count()) failures.push('conversation search box shown');
-  await page.goto(`${endpoints.appUrl}/bot/discover`);
-  await page.waitForTimeout(4000);
-  if (!(await page.getByText('Bot store is turned off').count())) failures.push('no notice on the Discover page');
+  if (!(await open('/conversations', page.getByText('Chat History', { exact: true })))) {
+    failures.push('the history page did not load');
+  } else if (await page.getByPlaceholder(/Search/i).count()) failures.push('conversation search box shown');
+  if (!(await open('/bot/discover', page.getByText('Bot store is turned off')))) {
+    failures.push('no notice on the Discover page');
+  }
   if (failedRequests.length) failures.push(`failed requests: ${failedRequests.join(', ')}`);
   if (consoleErrors.length) failures.push(`console errors: ${consoleErrors.slice(0, 3).join(' | ')}`);
   return failures;
@@ -442,7 +459,7 @@ export const screens = async ({ endpoints, session, model }) => {
   const { page, token } = session;
   const { modelId } = await checkModel(endpoints.apiUrl, token, model);
   const id = ulid();
-  await post(endpoints.wsUrl, token, {
+  const answer = await post(endpoints.wsUrl, token, {
     conversationId: id,
     message: userMessage(
       modelId,
@@ -452,6 +469,10 @@ export const screens = async ({ endpoints, session, model }) => {
     ),
     enableReasoning: false,
   });
+  if (answer.error || !answer.text) {
+    await api(endpoints.apiUrl, token)('DELETE', `/conversation/${id}`).catch(() => {});
+    return [`the answer to screenshot failed: ${answer.error ?? 'empty'}`];
+  }
   const shots = [];
   const capture = async (name, width, height, theme, path) => {
     await page.setViewportSize({ width, height });

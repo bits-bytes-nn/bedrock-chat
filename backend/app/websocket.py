@@ -28,8 +28,9 @@ from strands.types.exceptions import (
 WEBSOCKET_SESSION_TABLE_NAME = os.environ["WEBSOCKET_SESSION_TABLE_NAME"]
 
 # Consecutive tokens are merged into one frame while the sender is busy, which keeps
-# the number of post_to_connection calls bounded for fast models. The limit keeps a
-# merged frame well below the API Gateway WebSocket frame size (32 KB).
+# the number of post_to_connection calls bounded for fast models. JSON escapes
+# non-ASCII text, so 8K Korean characters take about 48 KB; post_to_connection accepts
+# up to 128 KB and API Gateway splits a message into frames.
 MAX_MERGED_COMPLETION_CHARS = 8 * 1024
 
 # Time reserved for Lambda to return after the sender has drained.
