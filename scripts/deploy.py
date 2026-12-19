@@ -192,6 +192,8 @@ def main() -> None:
             return run("aws", "cloudformation", "describe-stacks", "--stack-name", name,
                        "--query", "Stacks[0].StackStatus", "--output", "text",
                        "--profile", options.profile, "--region", region)
+        except subprocess.TimeoutExpired:
+            fail(f"reading the status of {name} in {region} timed out")
         except subprocess.CalledProcessError as error:
             # Not deployed (CDK skips a stack without resources); any other
             # failure (an expired session, throttling) stops the record.
